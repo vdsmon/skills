@@ -1,35 +1,63 @@
 #!/usr/bin/env bash
-# Ask the reviewer (Codex, the newest Astra or $REVIEW_MODEL) for a read-only review of a clean copy.
+# Ask a fresh, read-only session of a model family that wrote none of what it reads
+# for a review of a clean copy.
 #
-#   review.sh plan <plan-file> [<out-dir>]
-#   review.sh grilling <plan-file> [<out-dir>]
-#   review.sh diff <plan-file|purpose-file> <repo> <base> <head> [<out-dir>]
+#   review.sh plan [--wrote <agent>]... <plan-file> [<out-dir>]
+#   review.sh grilling [--wrote <agent>]... <plan-file> [<out-dir>]
+#   review.sh diff [--wrote <agent>]... <plan-file|purpose-file> <repo> <base> <head> [<out-dir>]
 #   review.sh follow-up <folder> <question-file>
 #
 # A read is judged against the plan file's "## Principle" section. A grilling whose
 # principle is not proposed yet is read against "## What this is for", and a diff
-# with no plan takes a file that holds one sentence on what the change is for. plan,
-# grilling and diff make a fresh folder under <out-dir>, by default reviews/ beside
-# their first file; follow-up asks again in one. The last line of stdout is the
-# answer file's path on exit 0, and on exit 3, when Codex refused for usage (limit
-# or quota), the folder that holds what the fallback reviewer reads. Exit 4: any
-# other failure, with the log tail on stderr. A plan, diff or grilling answer ends
-# with the crew's reminder, which is not the reviewer's.
+# with no plan takes a file that holds one sentence on what the change is for.
+#
+# Who wrote what it reads: for a plan or a grilling, the agent in the plan file's
+# "Held by" line (a bare id is a Claude session's); for a diff, the "Agent:" trailer
+# of every commit in it, merges aside. --wrote adds a writer the file or the commits
+# do not show, and lets a diff hold commits with no trailer. The reviewer is the first
+# of codex, claude and antigravity that wrote none of it, is installed and is not out
+# of usage; codex reads as the newest Astra or $REVIEW_MODEL.
+#
+# plan, grilling and diff make a fresh folder under <out-dir>, by default reviews/
+# beside their first file; follow-up asks again in one, the family that read it first
+# if it can. The last line of stdout is the answer file's path on exit 0; the answer
+# ends with a line naming the family that read it and any that was out of usage. Exit
+# 3: no family is free, with why on stderr and the prepared folder as the last line.
+# Exit 4: any other failure, with the log tail on stderr. A plan, diff or grilling
+# answer carries the crew's reminder, which is not the reviewer's.
 set -u
 set -o pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
+# The order a reviewer is picked in.
+FAMILIES="codex claude antigravity"
 # The line in a prompt template that the principle replaces.
 PRINCIPLE_TOKEN='{{PRINCIPLE}}'
 # What record.py writes under "## Principle" until the grilling proposes one.
 NO_PRINCIPLE='Not proposed yet.'
+# Each family's words for a refusal for usage, from its CLI: codex-cli 0.167.2, Claude
+# Code 2.1.332, and agy's changelog. A capacity error (503) is not usage: it passes.
+USAGE_CODEX="usage limit|usage_limit_reached|usage_not_included|quota exceeded|insufficient_quota|upgrade to plus"
+USAGE_CLAUDE="you've hit your ([a-z]+ )?limit|usage limit reached|out of extra usage"
+USAGE_ANTIGRAVITY="exhausted your quota|quota exhausted|resource_exhausted|prepaid balance is insufficient|out of credits"
+
+wrote=""
 
 fail() { echo "review.sh: $*" >&2; exit 4; }
 
 usage() {
-  sed -n '4,7p' "$0" | sed 's/^#  *//' >&2
+  sed -n '5,8p' "$0" | sed 's/^#  *//' >&2
   exit 4
 }
+
+has_word() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
+
+add_writer() { # <agent>
+  has_word "$1" "$FAMILIES" || fail "'$1' is not an agent: one of $FAMILIES"
+  has_word "$1" "$wrote" || wrote="${wrote:+$wrote }$1"
+}
+
+cli_of() { case $1 in antigravity) echo agy ;; *) echo "$1" ;; esac; }
 
 # Codex has no alias that follows the newest Astra, so read it from the model list
 # Codex keeps; REVIEW_MODEL pins one.
@@ -88,6 +116,35 @@ principle_of() { # <plan|grilling|diff> <file>
   printf '%s\n' "$text"
 }
 
+# Adds the family of the plan file's holder, from its first lines (above the first "## ").
+holder_of() { # <plan-file>
+  local v
+  v=$(awk '/^## /{ exit } /^Held by:/{ sub(/^Held by:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit }' "$1")
+  if [ -z "$v" ]; then
+    [ -n "$wrote" ] || fail "$1 names no holder, so who wrote it is unknown: pass --wrote <agent>"
+    return
+  fi
+  case $v in
+    *" "*) add_writer "${v%% *}" ;;
+    *) add_writer claude ;;
+  esac
+}
+
+# Adds the family in each commit's Agent: trailer, from <fork> to <head>.
+commit_writers() { # <repo> <fork> <head>
+  local sha agents a bare="" out
+  out=$(git -C "$1" log --no-merges --format='%h%x09%(trailers:key=Agent,valueonly,separator=%x20)' "$2..$3") \
+    || fail "cannot read the commits $2..$3 in $1"
+  while IFS=$'\t' read -r sha agents; do
+    [ -n "$sha" ] || continue
+    [ -n "$agents" ] || { bare="${bare:+$bare }$sha"; continue; }
+    for a in $agents; do add_writer "$a"; done
+  done <<< "$out"
+  # A commit with no trailer has no known writer; only the caller can name one.
+  [ -z "$bare" ] || [ -n "$given" ] \
+    || fail "commits with no \"Agent:\" trailer: $bare. Pass --wrote <agent> for whoever wrote them"
+}
+
 # Splits on the token instead of sed or ${//}: the principle may hold & / or \.
 build_prompt() { # <template-name> <principle-file> <folder>
   local tpl_file="$here/$1" tpl principle
@@ -126,46 +183,91 @@ add_reminder() { # <folder>
   } >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
 }
 
-# Runs one read-only Codex session in <folder> and exits with the script's code.
-# With a fifth argument, a good answer gets the reminder.
-run_codex() { # <folder> <answer-file> <log-file> <prompt> [remind]
-  local folder=$1 answer=$2 log=$3 prompt=$4 rc sid refusal model
+# Each run_<family> runs one fresh read-only session in <folder>, with stdin closed.
+# It returns 0 with an answer, 3 when refused for usage, 4 on any other failure.
+run_codex() { # <folder> <answer-file> <log-file> <prompt>
+  local folder=$1 answer=$2 log=$3 prompt=$4 rc sid model
   model=$(review_model)
   [ -n "$model" ] || fail "no Astra model in Codex's model list; run codex once, or set REVIEW_MODEL"
   codex exec -C "$folder" --skip-git-repo-check --sandbox read-only \
     -m "$model" -c model_reasoning_effort='"high"' --color never \
     -o "$answer" "$prompt" </dev/null >"$log" 2>&1
   rc=$?
-
   # Informational only: follow-ups start a fresh session (see cmd_follow_up).
   sid=$(sed -n 's/^session id: *//p' "$log" | head -n 1)
   [ -n "$sid" ] && [ ! -e "$folder/session-id" ] && printf '%s\n' "$sid" > "$folder/session-id"
-
-  if [ "$rc" -eq 0 ] && [ -s "$answer" ]; then
-    [ -z "${5:-}" ] || add_reminder "$folder"
-    printf '%s\n' "$answer"
-    exit 0
-  fi
-
+  [ "$rc" -eq 0 ] && [ -s "$answer" ] && return 0
   # Judge only Codex's last error line, skipping lines the prompt itself holds: the
   # log also echoes the prompt and whatever the reviewer read, and either may quote
-  # a usage message. Wording from the strings of codex-cli 0.167.2.
-  refusal=$(printf '%s\n' "$prompt" | grep -vxFf - "$log" | grep -E '^(\[[^]]*\] *)?ERROR:' | tail -n 1 \
-    | grep -iE "usage limit|usage_limit_reached|usage_not_included|quota exceeded|insufficient_quota|upgrade to plus")
-  if [ -n "$refusal" ]; then
-    echo "review.sh: Codex refused for usage:" >&2
-    printf '%s\n' "$refusal" >&2
-    printf '%s\n' "$folder"
-    exit 3
+  # a usage message.
+  if printf '%s\n' "$prompt" | grep -vxFf - "$log" | grep -E '^(\[[^]]*\] *)?ERROR:' | tail -n 1 \
+    | grep -qiE "$USAGE_CODEX"; then
+    return 3
   fi
+  return 4
+}
 
-  if [ "$rc" -eq 0 ]; then
-    echo "review.sh: Codex exited 0 but $answer is missing or empty. Log tail ($log):" >&2
-  else
-    echo "review.sh: Codex exited $rc. Log tail ($log):" >&2
+# Plan mode lets Claude read and never edit; no session is saved for a resume.
+run_claude() { # <folder> <answer-file> <log-file> <prompt>
+  (cd "$1" && claude -p --permission-mode plan --model opus --effort xhigh --no-session-persistence "$4") \
+    </dev/null >"$2" 2>"$3"
+  printed_verdict $? "$2" "$3" "$USAGE_CLAUDE"
+}
+
+# Plan mode lets Antigravity read and never edit. --mode comes before -p, which may
+# take the prompt as its value.
+run_antigravity() { # <folder> <answer-file> <log-file> <prompt>
+  (cd "$1" && agy --mode plan -p "$4") </dev/null >"$2" 2>"$3"
+  printed_verdict $? "$2" "$3" "$USAGE_ANTIGRAVITY"
+}
+
+# For a CLI that prints its answer on stdout: a refusal for usage is a failed run, or
+# a run of two lines at most, whose last lines carry the family's usage words. A real
+# review may quote those words; it is longer than that.
+printed_verdict() { # <rc> <answer-file> <log-file> <usage-pattern>
+  local rc=$1 lines
+  lines=$(grep -c '[^[:space:]]' "$2")
+  if [ "$rc" -ne 0 ] || [ "$lines" -le 2 ]; then
+    cat "$2" "$3" | grep '[^[:space:]]' | tail -n 3 | grep -qiE "$4" && return 3
   fi
-  tail -n 30 "$log" >&2
-  exit 4
+  [ "$rc" -eq 0 ] && [ "$lines" -gt 0 ] && return 0
+  return 4
+}
+
+# Runs the first free family in <order> on <folder> and exits with the script's code.
+# With a sixth argument, a good answer gets the reminder.
+review() { # <folder> <answer-file> <log-base> <prompt> <order> [remind]
+  local folder=$1 answer=$2 log fam rc skipped="" why=""
+  for fam in $5; do
+    if has_word "$fam" "$wrote"; then why="$why$fam wrote some of it. "; continue; fi
+    if ! command -v "$(cli_of "$fam")" >/dev/null 2>&1; then why="$why$fam is not installed. "; continue; fi
+    log="$3-$fam.log"
+    rm -f "$answer"
+    "run_$fam" "$folder" "$answer" "$log" "$4"; rc=$?
+    case $rc in
+      0)
+        [ -e "$folder/reader" ] || printf '%s\n' "$fam" > "$folder/reader"
+        [ -z "${6:-}" ] || add_reminder "$folder"
+        { printf '\nRead by %s, a family that wrote none of it (written by %s).' "$fam" "$wrote"
+          [ -z "$skipped" ] || printf ' %s was out of usage.' "$skipped"
+          printf '\n'; } >> "$answer" || fail "cannot write into $answer"
+        [ -z "$skipped" ] || echo "review.sh: $skipped was out of usage; $fam read it." >&2
+        printf '%s\n' "$answer"
+        exit 0 ;;
+      3)
+        echo "review.sh: $fam refused for usage. Log tail ($log):" >&2
+        tail -n 3 "$log" >&2
+        rm -f "$answer"
+        skipped="${skipped:+$skipped and }$fam"; why="$why$fam is out of usage. " ;;
+      *)
+        echo "review.sh: $fam failed (exit $rc), with no answer. Log tail ($log):" >&2
+        tail -n 30 "$log" >&2
+        exit 4 ;;
+    esac
+  done
+  echo "review.sh: no family is free to read this: ${why% }" >&2
+  printf '%s\n' "$folder"
+  exit 3
 }
 
 # A grilling's record and a plan are one file at two moments, read with different
@@ -176,10 +278,12 @@ cmd_plan_file() { # <plan|grilling> <name-in-folder> <plan-file> [<out-dir>]
   { [ $# -ge 1 ] && [ $# -le 2 ]; } || usage
   readable "$1" "plan file"
   principle=$(principle_of "$kind" "$1") || exit 4
+  holder_of "$1"
   folder=$(new_folder "${2:-$(dirname "$1")/reviews}" "$kind") || exit 4
-  { printf '%s\n' "$principle" > "$folder/principle.md" && cp "$1" "$folder/$name"; } || fail "cannot copy into $folder"
+  { printf '%s\n' "$principle" > "$folder/principle.md" && cp "$1" "$folder/$name" \
+    && printf '%s\n' "$wrote" > "$folder/wrote"; } || fail "cannot copy into $folder"
   build_prompt "review-prompt-$kind.md" "$folder/principle.md" "$folder"
-  run_codex "$folder" "$folder/answer.md" "$folder/codex.log" "$(cat "$folder/prompt.md")" remind
+  review "$folder" "$folder/answer.md" "$folder/review" "$(cat "$folder/prompt.md")" "$FAMILIES" remind
 }
 
 cmd_diff() {
@@ -200,8 +304,10 @@ cmd_diff() {
       fail "$base is behind $upstream, and $head left $upstream later than it left $base: pass $upstream as the base"
     fi
   fi
+  commit_writers "$repo" "$fork_sha" "$head_sha"
   folder=$(new_folder "$out" diff) || exit 4
-  printf '%s\n' "$principle" > "$folder/principle.md" || fail "cannot write into $folder"
+  { printf '%s\n' "$principle" > "$folder/principle.md" && printf '%s\n' "$wrote" > "$folder/wrote"; } \
+    || fail "cannot write into $folder"
   # Objects only, never the working tree: archive the commit, diff two commits, and
   # take .gitattributes from <head>, not from whatever the checkout holds.
   mkdir "$folder/tree" || fail "cannot create $folder/tree"
@@ -211,31 +317,53 @@ cmd_diff() {
     || fail "cannot diff $base...$head in $repo"
   printf 'base %s %s\nfork %s\nhead %s %s\n' "$base" "$base_sha" "$fork_sha" "$head" "$head_sha" > "$folder/revs.txt"
   build_prompt review-prompt-diff.md "$folder/principle.md" "$folder"
-  run_codex "$folder" "$folder/answer.md" "$folder/codex.log" "$(cat "$folder/prompt.md")" remind
+  review "$folder" "$folder/answer.md" "$folder/review" "$(cat "$folder/prompt.md")" "$FAMILIES" remind
 }
 
-# `codex exec resume` takes no --sandbox flag, so nothing shows it stays read-only.
-# A follow-up is a fresh read-only session that reads the earlier turns as files.
+# A resume cannot be shown to stay read-only (`codex exec resume` takes no --sandbox),
+# so a follow-up is a fresh read-only session that reads the earlier turns as files.
 cmd_follow_up() {
   [ $# -eq 2 ] || usage
-  local folder question=$2 n=2 i earlier=answer.md prompt
+  local folder question=$2 n=2 i earlier=answer.md prompt first order fam w
   folder=$(cd "$1" 2>/dev/null && pwd -P) || fail "no such folder: $1"
   { [ -f "$folder/prompt.md" ] && [ -s "$folder/answer.md" ]; } || fail "not a review folder with an answer: $folder"
+  [ -s "$folder/wrote" ] || fail "$folder does not record who wrote what it reads"
+  for w in $(cat "$folder/wrote"); do add_writer "$w"; done
   readable "$question" "question file"
+  # The family that read it first answers again when it can.
+  first=$(cat "$folder/reader" 2>/dev/null)
+  order=$first
+  for fam in $FAMILIES; do [ "$fam" = "$first" ] || order="$order $fam"; done
   # A failed follow-up leaves no answer, so asking again reuses its number.
   while [ -s "$folder/answer-$n.md" ]; do n=$((n + 1)); done
   cp "$question" "$folder/question-$n.md" || fail "cannot copy into $folder"
   for ((i = 2; i < n; i++)); do earlier="$earlier, question-$i.md, answer-$i.md"; done
-  prompt="This is a follow-up to a review you gave in this folder. The original request is in prompt.md; the earlier turns, in order, are $earlier. Read them first, then answer the question below (also saved as question-$n.md). Stay a reviewer: read, do not change anything.
+  prompt="This is a follow-up to a review given in this folder. The original request is in prompt.md; the earlier turns, in order, are $earlier. Read them first, then answer the question below (also saved as question-$n.md). Stay a reviewer: read, do not change anything.
 
 $(cat "$question")"
-  run_codex "$folder" "$folder/answer-$n.md" "$folder/codex-$n.log" "$prompt"
+  review "$folder" "$folder/answer-$n.md" "$folder/review-$n" "$prompt" "$order"
 }
 
-case ${1:-} in
-  plan) shift; cmd_plan_file plan plan.md "$@" ;;
-  grilling) shift; cmd_plan_file grilling record.md "$@" ;;
-  diff) shift; cmd_diff "$@" ;;
-  follow-up) shift; cmd_follow_up "$@" ;;
+# --wrote may come anywhere after the command; the rest keep their order.
+given=""
+cmd=${1:-}
+[ $# -eq 0 ] || shift
+args=()
+while [ $# -gt 0 ]; do
+  if [ "$1" = --wrote ]; then
+    [ "$cmd" != follow-up ] || fail "follow-up takes no --wrote: the folder records who wrote what it reads"
+    [ $# -ge 2 ] || fail "--wrote takes an agent: one of $FAMILIES"
+    add_writer "$2"; given=1; shift 2
+  else
+    args+=("$1"); shift
+  fi
+done
+set -- ${args[@]+"${args[@]}"}
+
+case $cmd in
+  plan) cmd_plan_file plan plan.md "$@" ;;
+  grilling) cmd_plan_file grilling record.md "$@" ;;
+  diff) cmd_diff "$@" ;;
+  follow-up) cmd_follow_up "$@" ;;
   *) usage ;;
 esac

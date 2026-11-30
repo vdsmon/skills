@@ -28,7 +28,7 @@ Name things by what they are. Number only what will be referred to, and write sh
 
 ## 2. Have it reviewed
 
-Send the plan to the reviewer: run, in the background, `"<skill-base-dir>/../../scripts/review.sh" plan <plan.md>`. It reads the principle from the file and puts its answers in `reviews/` beside it; the last line it prints is the answer file. Exit 3 means Codex is out of usage: the last line is then the folder the script prepared, and that folder goes to `crew:reviewer-fallback`. Weigh what comes back before fixing anything: is the failure real, and is the guard worth it? A pass with no blocker ends the review. A second fix to the same spot is a stop: the design is in question, so change the design or drop the fix. A third pass that still finds a blocker goes to the user.
+Send the plan to the reviewer: run, in the background, `"<skill-base-dir>/../../scripts/review.sh" plan <plan.md>`. It reads the principle from the file and puts its answers in `reviews/` beside it; the last line it prints is the answer file. Exit 3 means no family that wrote none of the plan is free: tell the user, since how that review proceeds is theirs to decide. Weigh what comes back before fixing anything: is the failure real, and is the guard worth it? A pass with no blocker ends the review. A second fix to the same spot is a stop: the design is in question, so change the design or drop the fix. A third pass that still finds a blocker goes to the user.
 
 ## 3. Build the page
 
