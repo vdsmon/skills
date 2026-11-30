@@ -958,9 +958,10 @@ def page_url(value):
 
 
 def mentions_victor(who):
-    """Whether a Waiting on line's who names Victor, alone or among others. A hyphen belongs to the name,
-    so a plan or service called victor-api is not him."""
-    return re.search(r"(?<![\w-])victor(?![\w-])", who, re.I) is not None
+    """Whether a Waiting on line's who names Victor, alone or among others: one of the names it lists,
+    split on " and ", ",", "&" and "+", is exactly Victor. So "Victor and Caique" is his move, and
+    victor-api, Victor's CI job and Victoria are not."""
+    return any(name.strip().lower() == "victor" for name in re.split(r",|&|\+|\s+and\s+", who, flags=re.I))
 
 
 def plan_record(plan, named):

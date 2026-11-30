@@ -221,6 +221,7 @@ check "a name that only starts with Victor is not his" '[ "$out" = " · kettle �
 run wait "$f" victor-api: its merge
 run badge sess-a
 check "a hyphenated name that holds victor is not his" '[ "$out" = " · kettle · 🔨 0/3" ]'
+check "Victor waits only when one of the names listed is exactly his" 'python3 -c "import importlib.util as u, sys; s = u.spec_from_file_location(\"plans\", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m); sys.exit(0 if [m.mentions_victor(w) for w in (\"Victor\", \"victor\", \"Victor and Caique\", \"Caique, Victor\", \"Caique & victor\", \"Ana+Victor\", \"victor-api\", \"Victor\x27s CI job\", \"Victoria\", \"Victor Hugo\")] == [True, True, True, True, True, True, False, False, False, False] else 1)" "$plans"'
 run go "$f"
 check "go removes the line" '[ "$rc" -eq 0 ] && ! grep -q "^Waiting on:" "$f"'
 run go "$f"
