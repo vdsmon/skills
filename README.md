@@ -6,9 +6,9 @@ Each feature ships as one plugin, which may hold several skills.
 
 ## Naming convention
 
-Plugins prefixed with **`cc-`** are Claude-Code-specific: they use features (SessionStart hooks, `` !`cmd` `` dynamic context injection, `${CLAUDE_SKILL_DIR}`, `context: fork`) that don't exist on other [Agent Skills](https://agentskills.io) hosts.
+Plugins prefixed with **`cc-`** are Claude-Code-specific: they use features (hooks they cannot work without, `` !`cmd` `` dynamic context injection, `${CLAUDE_SKILL_DIR}`, `context: fork`) that don't exist on other [Agent Skills](https://agentskills.io) hosts.
 
-Plugins **without** the `cc-` prefix are portable. They follow the open Agent Skills format and work on any SKILL.md-native host: Claude Code, OpenAI Codex CLI, Gemini CLI, Cursor, Goose, OpenCode, Copilot, Amp, Roo Code, and [many more](https://agentskills.io/clients).
+Plugins **without** the `cc-` prefix are portable. They follow the open Agent Skills format and work on any SKILL.md-native host, with optional hooks for the agents that have them: Claude Code, OpenAI Codex CLI, Gemini CLI, Cursor, Goose, OpenCode, Copilot, Amp, Roo Code, and [many more](https://agentskills.io/clients).
 
 The [Plugins](#plugins) table below lists every plugin and its host: `Host: CC only` is a `cc-` plugin, `Host: any` is portable.
 
@@ -84,7 +84,7 @@ plugins/<plugin>/
   .claude-plugin/plugin.json        # manifest: name, version, description, hooks
   .codex-plugin -> .claude-plugin   # symlink, portable plugins only (generated)
   skills/<skill>/SKILL.md           # the skill itself
-  hooks/                            # cc- plugins only
+  hooks/                            # cc- plugins, or optional hooks per agent
 scripts/                            # sync-codex.sh, bump-plugin.sh, check.py
 ```
 

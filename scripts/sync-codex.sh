@@ -7,7 +7,7 @@
 #   4. plugins/<p>/skills/<s>/agents/openai.yaml -> Codex policy for user-only skills
 #   5. README.md plugin table between the BEGIN/END PLUGINS markers
 #
-# cc-* plugins are Claude-Code-only (hooks, dynamic ` !cmd ` injection, ${CLAUDE_SKILL_DIR},
+# cc-* plugins are Claude-Code-only (mods, dynamic ` !cmd ` injection, ${CLAUDE_SKILL_DIR},
 # session-JSONL parsing) and won't function on Codex, so they get NO .codex-plugin symlink and
 # are excluded from the Codex marketplace. A .codex-plugin dir means "Codex-installable".
 #
