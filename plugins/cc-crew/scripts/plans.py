@@ -969,6 +969,7 @@ def plan_record(plan, named):
         "waits_on_victor": bool(waiting and mentions_victor(waiting[0])) or phase == "awaiting approval",
         "items_done": done, "items_total": total,
         "holder_session": held,
+        "holder_name": seen[0] if seen else None,
         "holder_last_write": iso(seen[1]) if seen else None,
         "holder_cwd": seen[2] if seen else None,
         "page": page_url(plan.first("Page")),
