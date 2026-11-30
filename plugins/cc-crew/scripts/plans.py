@@ -952,7 +952,9 @@ def page_url(value):
 
 
 def mentions_victor(who):
-    return re.search(r"\bvictor\b", who, re.I) is not None
+    """Whether a Waiting on line's who names Victor, alone or among others. A hyphen belongs to the name,
+    so a plan or service called victor-api is not him."""
+    return re.search(r"(?<![\w-])victor(?![\w-])", who, re.I) is not None
 
 
 def plan_record(plan, named):

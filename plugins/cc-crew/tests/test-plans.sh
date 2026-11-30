@@ -218,6 +218,9 @@ check "a wait on Victor and someone else is Victor's move too" '[ "$out" = " · 
 run wait "$f" Victoria: her review
 run badge sess-a
 check "a name that only starts with Victor is not his" '[ "$out" = " · kettle · 🔨 0/3" ]'
+run wait "$f" victor-api: its merge
+run badge sess-a
+check "a hyphenated name that holds victor is not his" '[ "$out" = " · kettle · 🔨 0/3" ]'
 run go "$f"
 check "go removes the line" '[ "$rc" -eq 0 ] && ! grep -q "^Waiting on:" "$f"'
 run go "$f"
@@ -430,7 +433,7 @@ plan ended <<'EOF'
 # ended
 
 Phase: building.
-Waiting on: teapot: its merge
+Waiting on: victor-api: its merge
 Repository: /another/place
 Held by: sess-old
 EOF
@@ -479,7 +482,7 @@ jq() { python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); p={x["name"]
 check "report --all --json exits 0 with version 1" '[ "$rc" -eq 0 ] && jq "r[\"version\"] == 1 and r[\"generated\"][:2] == \"20\""'
 check "every open plan of every repository, done and dropped left out" 'jq "sorted(p) == [\"duo\", \"ended\", \"gone\", \"signed\"]"'
 check "waiting on Victor and a teammate waits on Victor" 'jq "p[\"duo\"][\"waits_on_victor\"] is True and p[\"duo\"][\"waiting_on\"] == {\"who\": \"Victor and a teammate\", \"what\": \"the switch\"}"'
-check "a wait on someone else does not" 'jq "p[\"ended\"][\"waits_on_victor\"] is False and p[\"gone\"][\"waits_on_victor\"] is False and p[\"gone\"][\"waiting_on\"] is None"'
+check "a wait on someone else does not, a hyphenated victor-api among them" 'jq "p[\"ended\"][\"waits_on_victor\"] is False and p[\"gone\"][\"waits_on_victor\"] is False and p[\"gone\"][\"waiting_on\"] is None"'
 check "awaiting approval with no Waiting on line waits on Victor" 'jq "p[\"signed\"][\"waits_on_victor\"] is True and p[\"signed\"][\"waiting_on\"] is None and p[\"signed\"][\"holder_session\"] is None"'
 check "phase, its sentence, counts, repository and the page link" 'jq "[p[\"duo\"][k] for k in (\"phase\", \"phase_text\", \"items_done\", \"items_total\", \"repository\", \"page\")] == [\"building\", \"The second half.\", 1, 2, \"$tmp/work\", \"https://claude.ai/artifact/duo\"] and p[\"gone\"][\"items_total\"] == 0"'
 check "a live holder: its session, name, last write and the folder its transcript stands for" 'jq "p[\"duo\"][\"holder_session\"] == \"sess-live\" and p[\"duo\"][\"holder_name\"] == \"duo\" and p[\"duo\"][\"holder_cwd\"] == \"$wt\" and p[\"duo\"][\"holder_last_write\"] is not None"'
