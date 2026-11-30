@@ -6,6 +6,7 @@ Usage:
   plans.py phase <plan.md> <grilling|awaiting approval|building> [sentence...]
   plans.py wait <plan.md> <who or what>: <what for>
   plans.py go <plan.md>
+  plans.py run <plan.md> <run id>      (the Orca Run its workers are in, so a successor can run-use it)
   plans.py progress <plan.md>          (again after work items are added to or taken out of the plan)
   plans.py item <plan.md> <n> <not started|under way|done> [note...]
   plans.py close <plan.md> <done|dropped> <sentence...>
@@ -20,7 +21,7 @@ agent's variable ($CLAUDE_CODE_SESSION_ID, $CODEX_THREAD_ID, $ANTIGRAVITY_CONVER
 ~/.claude/plans, are read too: a plan under way stays there until it is done or handed over.
 
 A plan file's first lines sit between its "# " title and its first "## " heading: Phase,
-Waiting on, Repository, Held by, Page. Held by is "<agent> <id>"; a bare id is a Claude session's,
+Waiting on, Repository, Held by, Run, Page. Held by is "<agent> <id>"; a bare id is a Claude session's,
 as every plan held before other agents could hold one says. The script writes those lines and the "## Progress"
 section and nothing else. After every write it derives each touched session's held-name
 file, ~/.claude/.cc-autotitle/held/<session id>, from the plan files as they now stand; only a
@@ -43,8 +44,9 @@ from pathlib import Path
 PHASES = ("grilling", "awaiting approval", "building", "done", "dropped")
 OPEN_PHASES = ("grilling", "awaiting approval", "building")
 STATES = ("not started", "under way", "done")
-KEYS = ("Phase", "Waiting on", "Repository", "Held by", "Page")
-KEY_RE = re.compile(r"^(Phase|Waiting on|Repository|Held by|Page):[ \t]*(.*?)\s*$")
+KEYS = ("Phase", "Waiting on", "Repository", "Held by", "Run", "Page")
+KEY_RE = re.compile(r"^(" + "|".join(KEYS) + r"):[ \t]*(.*?)\s*$")
+RUN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 PHASE_RE = re.compile(r"^(" + "|".join(PHASES) + r")(?:\.(?:\s+(.*))?)?$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 HEADING_RE = re.compile(r"^### Work item (\d+)\b")
@@ -747,6 +749,13 @@ def cmd_go(plan, args, session):
     print(f"{plan.name}: Waiting on removed")
 
 
+def cmd_run(plan, args, session):
+    if len(args) != 1 or not RUN_RE.match(args[0]):
+        raise Unusable("run takes the plan file and one Orca Run id, for example: run_76e99b91d37a")
+    write(plan, lambda p: p.set_first("Run", args[0]), session)
+    print(f"{plan.name}: Run: {args[0]}")
+
+
 def cmd_progress(plan, args, session):
     if args:
         raise Unusable("progress takes only the plan file")
@@ -900,6 +909,9 @@ def report_line(plan, session, now, repo_named=True, repo_shown=False):
         parts.append("names no repository")
     elif repo_shown:
         parts.append(plan.first("Repository"))
+    run = plan.first("Run")
+    if run:
+        parts.append(f"run {run}")
     page = plan.first("Page")
     if page:
         parts.append(page)
@@ -1038,6 +1050,7 @@ def plan_record(plan, named):
         "holder_name": seen[0] if seen else None,
         "holder_last_write": iso(seen[1]) if seen else None,
         "holder_cwd": seen[2] if seen else None,
+        "run": plan.first("Run") or None,
         "page": page_url(plan.first("Page")),
         "old_folder": in_old_folder(plan.path),
         "reviews": reviews(plan),
@@ -1262,7 +1275,7 @@ def badge(session, transcript=None):
 # -- entry ---------------------------------------------------------------------
 
 WRITERS = {
-    "hold": cmd_hold, "phase": cmd_phase, "wait": cmd_wait, "go": cmd_go,
+    "hold": cmd_hold, "phase": cmd_phase, "wait": cmd_wait, "go": cmd_go, "run": cmd_run,
     "progress": cmd_progress, "item": cmd_item, "close": cmd_close,
 }
 USAGE = __doc__.split("\n\n")[1]

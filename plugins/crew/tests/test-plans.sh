@@ -561,6 +561,36 @@ CLAUDE_CODE_SESSION_ID=sess-q run hold "$CREW_PLANS/bare/plan.md"
 check "holding it again writes the agent, and takes nothing over" '[ "$rc" -eq 0 ] && grep -qxF "Held by: claude sess-q" "$CREW_PLANS/bare/plan.md" && ! printf "%s" "$out" | grep -q "taken over"'
 export CREW_PLANS="$tmp/plans"
 
+echo "--- the plan's Orca Run"
+export CREW_PLANS="$tmp/rplans"
+plan jug <<EOF
+# jug
+
+Phase: building.
+Repository: $tmp/work
+Held by: claude sess-a
+Page: https://claude.ai/artifact/jug
+
+## Progress
+EOF
+j="$CREW_PLANS/jug/plan.md"
+run run "$j" run_76e99b91d37a
+check "run writes a Run first line, after the others" '[ "$rc" -eq 0 ] && [ "$(sed -n 4,7p "$j")" = "Repository: $tmp/work
+Held by: claude sess-a
+Page: https://claude.ai/artifact/jug
+Run: run_76e99b91d37a" ]'
+run run "$j" run_second
+check "a second run replaces it in place" '[ "$(grep -c "^Run:" "$j")" = 1 ] && grep -qxF "Run: run_second" "$j"'
+cp "$j" "$tmp/jug-before.md"
+run run "$j" "two words"
+check "a run id that is not one word is refused" '[ "$rc" -eq 2 ] && cmp -s "$tmp/jug-before.md" "$j"'
+run report
+check "the report shows the Run, so a successor finds it" 'has "$out" "- jug · building · held by this session · run run_second · https://claude.ai/artifact/jug"'
+run report --json
+printf '%s' "$out" > "$tmp/report.json"
+check "and report --json" 'jq "p[\"jug\"][\"run\"] == \"run_second\""'
+export CREW_PLANS="$tmp/plans"
+
 echo "--- the old folder"
 export CREW_PLANS="$tmp/oplans"
 old="$HOME/.claude/plans"
