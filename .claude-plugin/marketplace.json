@@ -1,7 +1,7 @@
 {
   "name": "vdsmon-skills",
   "metadata": {
-    "description": "Personal Agent Skills by vdsmon, packaged as a plugin marketplace. Each feature ships as one plugin, which may hold several skills. Plugins prefixed with cc- are Claude-Code-specific (hooks, dynamic context injection, or ${CLAUDE_SKILL_DIR}), and unprefixed plugins port cleanly to other SKILL.md-native hosts (OpenAI Codex, Gemini CLI, Cursor, Goose, Copilot, etc.)."
+    "description": "Personal Agent Skills by vdsmon, packaged as a plugin marketplace. Each feature ships as one plugin, which may hold several skills. Plugins prefixed with cc- are Claude-Code-specific (mods, hooks they cannot work without, dynamic context injection, or ${CLAUDE_SKILL_DIR}), and unprefixed plugins port cleanly to other SKILL.md-native hosts (OpenAI Codex, Gemini CLI, Cursor, Goose, Copilot, etc.)."
   },
   "owner": {
     "name": "Victor De Simone",
@@ -31,13 +31,13 @@
       "name": "cc-quiet-watch",
       "source": "./plugins/cc-quiet-watch",
       "description": "Watches long jobs on a timer and asks Haiku only when the output changed. It wakes the session only when the job is done, failed, stuck or needs you. Trackers keep watching a thread or page and wake it each time there is news. Claude Code only.",
-      "version": "1.1.3"
+      "version": "1.1.4"
     },
     {
-      "name": "cc-crew",
-      "source": "./plugins/cc-crew",
-      "description": "A small crew for Claude Code: a chief engineer role for the main session, with a builder, a helper and a reviewer it briefs from one plan file. A grilling settles the design, the plan becomes a page to align on and briefs for the builders, and two commands file and apply feedback on the crew. Claude Code only.",
-      "version": "0.18.0"
+      "name": "crew",
+      "source": "./plugins/crew",
+      "description": "A small crew any agent can lead: a chief engineer role for a Claude, Codex or Antigravity session, with builders and a reviewer briefed from one plan file. A grilling settles the design, the plan becomes a page to align on and briefs for builders, and two commands file and apply feedback on it. Portable across SKILL.md-native hosts.",
+      "version": "1.0.0"
     },
     {
       "name": "humanize",
@@ -66,8 +66,8 @@
     {
       "name": "cc-autotitle",
       "source": "./plugins/cc-autotitle",
-      "description": "Names each Claude Code session on its own: after a few turns it picks a short kebab-case name from the whole session, and renames it again when the work moves on. A name another plugin holds for the session, such as a cc-crew plan, wins; otherwise a name you set by hand stays. Claude Code only.",
-      "version": "1.1.1"
+      "description": "Names each Claude Code session on its own: after a few turns it picks a short kebab-case name from the whole session, and renames it again when the work moves on. A name another plugin holds for the session, such as a crew plan, wins; otherwise a name you set by hand stays. Claude Code only.",
+      "version": "1.1.2"
     },
     {
       "name": "cc-dazzle",

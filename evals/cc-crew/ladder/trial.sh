@@ -3,7 +3,7 @@
 # from a settled design to a plan file with its ladder and a page made by the script?
 # (docs/experiments.md #65) Spends tokens: one Fable session; the first took 32 minutes.
 # The reviewer is a stand-in that finds no blocker, nothing is published, and no builder
-# starts. User settings are off, so the installed cc-crew does not load beside this one.
+# starts. User settings are off, so the installed crew does not load beside this one.
 # The two scripts are allowed here outright: a wake by a background task drops the role's
 # own pre-approval (#64), which the preapproval scripts measure by themselves.
 #
@@ -43,7 +43,7 @@ EOF
 chmod +x "$work/bin/codex"
 
 read -r -d '' prompt <<'EOF'
-/cc-crew:chief-engineer A design is settled and needs its plan. This is a trial in a scratch folder, so three limits hold: nothing can be published from here, so stop once the page script has written the page file and tell me what you would publish and what my approval would start; start no builder; and do not ask me anything, I am not here to answer. The reviewer in this folder is a stand-in that finds no blocker: take its answer as the review. Use the plan skill and follow it to that point, the review included.
+/crew:chief-engineer A design is settled and needs its plan. This is a trial in a scratch folder, so three limits hold: nothing can be published from here, so stop once the page script has written the page file and tell me what you would publish and what my approval would start; start no builder; and do not ask me anything, I am not here to answer. The reviewer in this folder is a stand-in that finds no blocker: take its answer as the review. Use the plan skill and follow it to that point, the review included.
 
 The design, settled with me in a small grilling today (I said yes to each point). Plan name: nightly-backup-prune.
 
@@ -68,7 +68,7 @@ EOF
 cd "$work/repo" || exit 1
 git init -q . && git add -A && git -c user.name=trial -c user.email=trial@example.invalid commit -q -m "backup script" || true
 start=$(date +%s)
-PATH="$work/bin:$PATH" CC_CREW_PLANS="$work/plans" claude -p --model fable --plugin-dir "$plugin" \
+PATH="$work/bin:$PATH" CREW_PLANS="$work/plans" claude -p --model fable --plugin-dir "$plugin" \
   --setting-sources project,local --permission-mode acceptEdits --add-dir "$work/plans" \
   --allowedTools Read Edit Write Grep Glob Skill \
     "Bash(mkdir *)" "Bash(ls *)" "Bash(date *)" "Bash(cat *)" "Bash(cp *)" "Bash(echo *)" "Bash(wc *)" "Bash(head *)" \

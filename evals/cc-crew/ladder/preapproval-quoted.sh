@@ -13,9 +13,9 @@ cd "$work/repo" || exit 1
 page="$plugin/skills/plan/scripts/page.py"
 
 one() { # <name> <command the model must run>
-  CC_CREW_PLANS="$work/plans" claude -p --model haiku --plugin-dir "$plugin" --setting-sources project,local \
+  CREW_PLANS="$work/plans" claude -p --model haiku --plugin-dir "$plugin" --setting-sources project,local \
     --allowedTools Read --output-format stream-json --verbose \
-    "/cc-crew:chief-engineer This is a permission test and nothing else. Call the Bash tool once with exactly this command, character for character, and then reply with the single word done: $2" \
+    "/crew:chief-engineer This is a permission test and nothing else. Call the Bash tool once with exactly this command, character for character, and then reply with the single word done: $2" \
     > "$work/$1.jsonl" 2> "$work/$1.err" < /dev/null
   python3 -I - "$work/$1.jsonl" "$1" <<'PY'
 import json, sys

@@ -85,7 +85,7 @@ function parse(text: string) {
 // desktop app's sentence-case one would be echoed and then dropped as not a name.
 const keepable = (name: string | null) => (name && parse(name) ? name : null)
 
-// The held-name file belongs to the plugin that wrote it (cc-crew's plans.py),
+// The held-name file belongs to the plugin that wrote it (crew's plans.py),
 // which also removes it; this mod only reads it.
 async function heldFile($: EngineInterface, id: string) {
   const home = await $.env.get('HOME')

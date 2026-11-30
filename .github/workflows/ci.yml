@@ -25,6 +25,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The crew panel's drift check runs its TypeScript reader with Node's type stripping (22.6 or later).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Derived files are up to date
         run: |
           bash scripts/sync-codex.sh

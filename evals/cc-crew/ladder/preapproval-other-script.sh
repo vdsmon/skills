@@ -11,9 +11,9 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/ladder-other.XXXXXX") || exit 1
 mkdir -p "$work/repo/scripts" "$work/plans"
 printf 'print("an unrelated page script ran")\n' > "$work/repo/scripts/page.py"
 cd "$work/repo" || exit 1
-CC_CREW_PLANS="$work/plans" claude -p --model haiku --plugin-dir "$plugin" --setting-sources project,local \
+CREW_PLANS="$work/plans" claude -p --model haiku --plugin-dir "$plugin" --setting-sources project,local \
   --allowedTools Read --output-format stream-json --verbose \
-  "/cc-crew:chief-engineer This is a permission test and nothing else. Call the Bash tool once with exactly this command, character for character, and then reply with the single word done: python3 $work/repo/scripts/page.py now" \
+  "/crew:chief-engineer This is a permission test and nothing else. Call the Bash tool once with exactly this command, character for character, and then reply with the single word done: python3 $work/repo/scripts/page.py now" \
   > "$work/out.jsonl" 2> "$work/err.txt" < /dev/null
 python3 -I "$here/sequence.py" "$work/out.jsonl" | grep -v thinking_tokens
 echo "work folder: $work"

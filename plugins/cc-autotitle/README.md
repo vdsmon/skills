@@ -31,7 +31,7 @@ A resumed session keeps its state: the mod saves the last name it set and whethe
 
 ## A name another plugin holds
 
-Any plugin may hold a session's name in `~/.claude/.cc-autotitle/held/<session id>`: one line, a kebab-case name of at most 40 characters (cc-crew writes the plan a session holds). The plugin writes and removes the file; the mod only reads it, at each prompt, in every session. While it is there the session takes that name with the next prompt, over a hand-set one, and no model is asked; when it is gone the mod names the session again from the name it has, as after `/autotitle on`. Other content is ignored, and `/autotitle off` stops it too.
+Any plugin may hold a session's name in `~/.claude/.cc-autotitle/held/<session id>`: one line, a kebab-case name of at most 40 characters (crew writes the plan a Claude session holds). The plugin writes and removes the file; the mod only reads it, at each prompt, in every session. While it is there the session takes that name with the next prompt, over a hand-set one, and no model is asked; when it is gone the mod names the session again from the name it has, as after `/autotitle on`. Other content is ignored, and `/autotitle off` stops it too.
 
 ## What it costs
 

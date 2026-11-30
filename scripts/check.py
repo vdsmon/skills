@@ -17,14 +17,12 @@ PLUGIN_DESC_MAX = 300
 FIRST_SENTENCE_MAX = 170
 SKILL_LINES_AIM = 100
 
-# Claude-Code-only features that an unprefixed (portable) plugin must not use.
+# Claude-only syntax a portable plugin may not use: no other host expands it. A portable plugin may
+# carry hooks for each agent, so the plugin-root variable is allowed in hook declarations and hook
+# scripts; its scripts may read any agent's session variables and run any agent's CLI.
 INJECTION = re.compile(r"(?:^|\s)!`[^`\n]+`|^```!", re.MULTILINE)
-CC_ONLY_TEXT = [
-    (re.compile(r"\$\{?CLAUDE_SKILL_DIR\b"), "${CLAUDE_SKILL_DIR}"),
-    (re.compile(r"\$\{?CLAUDE_PLUGIN_ROOT\b"), "${CLAUDE_PLUGIN_ROOT}"),
-    (re.compile(r"\bclaude\s+(?:-p|--print)\b|[\"']claude[\"']\s*,\s*[\"'](?:-p|--print)[\"']"),
-     "a `claude -p` call"),
-]
+SKILL_DIR = re.compile(r"\$\{?CLAUDE_SKILL_DIR\b")
+PLUGIN_ROOT = re.compile(r"\$\{?CLAUDE_PLUGIN_ROOT\b")
 
 fails, warns = [], []
 
@@ -135,17 +133,26 @@ def check_portable(manifests):
         if rm.is_cc(name):
             continue
         plugin_dir = ROOT / "plugins" / name
-        if "hooks" in pj or (plugin_dir / "hooks").exists():
-            fail(f"plugins/{name}", "hooks are Claude-Code-only; rename the plugin to cc-* or drop them")
+        manifest = plugin_dir / ".claude-plugin" / "plugin.json"
+        undeclared = {k: v for k, v in pj.items() if k != "hooks"}
+        if PLUGIN_ROOT.search(json.dumps(undeclared)):
+            fail(rel(manifest), "uses ${CLAUDE_PLUGIN_ROOT} outside its hook declarations")
+        hooks_dir = plugin_dir / "hooks"
         for path in sorted(p for p in plugin_dir.rglob("*") if p.is_file() and not p.is_symlink()):
+            if path == manifest:
+                continue
             text = read_text(path)
             if text is None:
                 continue
+            hits = []
             if path.suffix == ".md" and INJECTION.search(text):
-                fail(rel(path), "uses !`cmd` dynamic injection, which is Claude-Code-only")
-            for pattern, label in CC_ONLY_TEXT:
-                if pattern.search(text):
-                    fail(rel(path), f"uses {label}, which is Claude-Code-only")
+                hits.append("!`cmd` dynamic injection")
+            if path.suffix == ".md" and SKILL_DIR.search(text):
+                hits.append("${CLAUDE_SKILL_DIR}")
+            if PLUGIN_ROOT.search(text) and (path.suffix == ".md" or hooks_dir not in path.parents):
+                hits.append("${CLAUDE_PLUGIN_ROOT} outside a hook")
+            for label in hits:
+                fail(rel(path), f"uses {label}, which is Claude-only syntax in a portable plugin")
 
 
 def main():

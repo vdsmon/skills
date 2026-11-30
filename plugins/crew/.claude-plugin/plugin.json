@@ -1,0 +1,26 @@
+{
+  "name": "crew",
+  "version": "1.0.0",
+  "description": "A small crew any agent can lead: a chief engineer role for a Claude, Codex or Antigravity session, with builders and a reviewer briefed from one plan file. A grilling settles the design, the plan becomes a page to align on and briefs for builders, and two commands file and apply feedback on it.",
+  "author": {
+    "name": "Victor De Simone",
+    "email": "victorsmoliveira@gmail.com",
+    "url": "https://github.com/vdsmon"
+  },
+  "homepage": "https://github.com/vdsmon/skills",
+  "repository": "https://github.com/vdsmon/skills",
+  "license": "MIT",
+  "skills": "./skills",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/turn-end.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

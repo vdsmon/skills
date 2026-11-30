@@ -6,9 +6,9 @@ Each feature ships as one plugin, which may hold several skills.
 
 ## Naming convention
 
-Plugins prefixed with **`cc-`** are Claude-Code-specific: they use features (SessionStart hooks, `` !`cmd` `` dynamic context injection, `${CLAUDE_SKILL_DIR}`, `context: fork`) that don't exist on other [Agent Skills](https://agentskills.io) hosts.
+Plugins prefixed with **`cc-`** are Claude-Code-specific: they use features (hooks they cannot work without, `` !`cmd` `` dynamic context injection, `${CLAUDE_SKILL_DIR}`, `context: fork`) that don't exist on other [Agent Skills](https://agentskills.io) hosts.
 
-Plugins **without** the `cc-` prefix are portable. They follow the open Agent Skills format and work on any SKILL.md-native host: Claude Code, OpenAI Codex CLI, Gemini CLI, Cursor, Goose, OpenCode, Copilot, Amp, Roo Code, and [many more](https://agentskills.io/clients).
+Plugins **without** the `cc-` prefix are portable. They follow the open Agent Skills format and work on any SKILL.md-native host, with optional hooks for the agents that have them: Claude Code, OpenAI Codex CLI, Gemini CLI, Cursor, Goose, OpenCode, Copilot, Amp, Roo Code, and [many more](https://agentskills.io/clients).
 
 The [Plugins](#plugins) table below lists every plugin and its host: `Host: CC only` is a `cc-` plugin, `Host: any` is portable.
 
@@ -48,7 +48,7 @@ Skills that only run on a `/slash` call in Claude Code stay manual on Codex too:
 
 ## Install on other hosts (portable plugins only)
 
-Clone this repo and copy the skill folder into the host's skills directory. Each host's path is listed at [agentskills.io/clients](https://agentskills.io/clients).
+Clone this repo and copy the skill folder into the host's skills directory. A plugin whose skills call its own scripts (crew) needs its whole folder: on Antigravity, `agy plugin install skills/plugins/<plugin>`. Each host's path is listed at [agentskills.io/clients](https://agentskills.io/clients).
 
 ```bash
 git clone https://github.com/vdsmon/skills
@@ -66,7 +66,7 @@ Generated from each plugin's `plugin.json` by `scripts/sync-codex.sh`, so do not
 | `cc-wrap-up` | CC only | Wraps up a long session: /better-compact saves what compaction would lose and compacts, /handoff leaves a resume note, /close saves for good and ends the session. |
 | `cc-pitstop` | CC only | Pauses Claude Code before the 5-hour or weekly usage limit, across every session on the machine, and resumes the paused work on its own when the window resets. |
 | `cc-quiet-watch` | CC only | Watches long jobs on a timer and asks Haiku only when the output changed. It wakes the session only when the job is done, failed, stuck or needs you. |
-| `cc-crew` | CC only | A small crew for Claude Code: a chief engineer role for the main session, with a builder, a helper and a reviewer it briefs from one plan file. |
+| `crew` | any | A small crew any agent can lead: a chief engineer role for a Claude, Codex or Antigravity session, with builders and a reviewer briefed from one plan file. |
 | `humanize` | any | Strip AI-writing tells from text. Detects em-dash overuse, AI vocabulary, inflated significance, rule-of-three, sycophancy, compound coinages, and 20+ more patterns. |
 | `git-cleanup` | any | Removes local git branches and worktrees that are safely merged into dev/develop/master/main, skipping dirty worktrees and the main checkout. |
 | `thinking` | any | Modes of talking that build nothing: idea sharpens a raw idea thought aloud, and question answers a question with no edits. |
@@ -84,7 +84,7 @@ plugins/<plugin>/
   .claude-plugin/plugin.json        # manifest: name, version, description, hooks
   .codex-plugin -> .claude-plugin   # symlink, portable plugins only (generated)
   skills/<skill>/SKILL.md           # the skill itself
-  hooks/                            # cc- plugins only
+  hooks/                            # cc- plugins, or optional hooks per agent
 scripts/                            # sync-codex.sh, bump-plugin.sh, check.py
 ```
 
