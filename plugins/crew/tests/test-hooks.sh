@@ -18,9 +18,9 @@ check() { # name, condition...
   local name=$1; shift
   if "$@" >/dev/null 2>&1; then echo "ok   $name"; else echo "FAIL $name"; fails=$((fails + 1)); fi
 }
-# A recorded input with its placeholders filled: @SESSION@, @TRANSCRIPT@, @CWD@, @SOURCE@.
-input() { # file, session, transcript, cwd, source
-  sed -e "s|@SESSION@|$2|g" -e "s|@TRANSCRIPT@|$3|g" -e "s|@CWD@|$4|g" -e "s|@SOURCE@|${5:-compact}|g" "$here/hook-input/$1"
+# A recorded input with its placeholders filled: @SESSION@, @TRANSCRIPT@, @CWD@, and @SOURCE@ or @INVOCATION@.
+input() { # file, session, transcript, cwd, source or invocation number
+  sed -e "s|@SESSION@|$2|g" -e "s|@TRANSCRIPT@|$3|g" -e "s|@CWD@|$4|g" -e "s|@SOURCE@|${5:-compact}|g" -e "s|@INVOCATION@|${5:-0}|g" "$here/hook-input/$1"
 }
 mark() { mkdir -p "$CREW_HOME/chiefs" && : >"$CREW_HOME/chiefs/$1"; }
 
@@ -82,6 +82,50 @@ check "and the report for its own holder" grep -qxF -- "- kettle · building · 
 check "the delivery is logged as Codex's" grep -qE ' keep-chief codex 019a-cx$' "$log"
 check "an unmarked Codex session gets nothing" test -z "$(codex 019a-other)"
 check "nor a Codex start that is not a compaction" test -z "$(codex 019a-cx resume)"
+
+echo "--- remind-chief, Antigravity"
+agy() { # conversation, [invocation number]
+  input antigravity-pre-invocation.json "$1" "" "$work" "${2:-0}" | bash "$hooks/remind-chief.sh"
+}
+reminder() { python3 -c 'import json, sys; print(json.load(sys.stdin)["injectSteps"][0]["systemMessage"]["systemMessage"])'; }
+mark antigravity-c2cb-ag
+rm -f "$log"
+out=$(agy c2cb-ag | reminder)
+check "a marked Antigravity chief gets the one-line reminder as a system message" grep -qx "<crew-chief>You are the chief engineer; if the role text is no longer in front of you, re-read it: .*/skills/chief-engineer/SKILL.md</crew-chief>" <<<"$out"
+check "the reminder names a role file that exists" test -r "$(sed 's/.*re-read it: \(.*\)<\/crew-chief>/\1/' <<<"$out")"
+check "the delivery is logged as Antigravity's" grep -qE ' remind-chief antigravity c2cb-ag$' "$log"
+check "the log carries the line" grep -qF '  You are the chief engineer; if the role text' "$log"
+check "a later model call in the same turn gets {}" test "$(agy c2cb-ag 1)" = '{}'
+check "an unmarked conversation gets {}" test "$(agy c2cb-other)" = '{}'
+check "a Codex chief's conversation id gets {}: only Antigravity's marker counts" test "$(agy 019a-cx)" = '{}'
+check "the off switch gives {}" test "$(CREW_KEEP_CHIEF=0 agy c2cb-ag)" = '{}'
+check "no input gives {}" test "$(bash "$hooks/remind-chief.sh" </dev/null)" = '{}'
+check "the log holds one delivery" test "$(grep -c ' remind-chief ' "$log")" = 1
+
+echo "--- declarations"
+# Every command each agent's hooks file declares runs a script of the plugin that exists and is executable.
+plugin=$(cd "$here/.." && pwd)
+declared() { python3 - "$plugin" <<'PY'
+import json, re, sys
+root = sys.argv[1]
+hooks_of = {
+    ".claude-plugin/plugin.json": lambda d: d["hooks"],
+    "hooks/hooks.json": lambda d: d["hooks"],
+    "hooks.json": lambda d: {e: v for h in d.values() for e, v in h.items() if e != "enabled"},
+}
+for name, get in hooks_of.items():
+    for event, entries in get(json.load(open(f"{root}/{name}"))).items():
+        for entry in entries:
+            for h in entry.get("hooks", [entry]):
+                path = re.sub(r'^"?(\$\{CLAUDE_PLUGIN_ROOT\}|\.)/([^"]*)"?$', r"\2", h["command"])
+                print(name, event, path)
+PY
+}
+while read -r file event path; do
+  check "$file $event runs $path" test -x "$plugin/$path"
+done < <(declared)
+check "keep-chief runs on compactions only" python3 -c "import json; assert json.load(open('$plugin/hooks/hooks.json'))['hooks']['SessionStart'][0]['matcher'] == 'compact'"
+check "Codex keeps the role in context, never in a file" python3 -c "import json; h = json.load(open('$plugin/hooks/hooks.json'))['hooks']['SessionStart'][0]['hooks'][0]; assert h['additionalContextLimit'] == 0"
 
 echo "--- turn-end, Claude Code"
 stop() { printf '{"session_id":"%s","transcript_path":"%s","background_tasks":[]}' "$1" "$2" | bash "$hooks/turn-end.sh"; }
