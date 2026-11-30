@@ -131,6 +131,17 @@ test('no check before turn 3; turn 3 picks a name that lands with the next promp
   expect(w.seen.renames).toEqual([])
 })
 
+test('where Claude Code skips the prompt hook, no turn forks a model and status says why', async ($, on) => {
+  const w = world(on)
+  await w.start($)
+  for (let i = 0; i < 5; i++) await w.turn($)
+  expect(w.seen.forks).toBe(0)
+  expect((await autotitle($, 'status')).text).toContain('No automatic names: a turn ended and the mod\'s prompt hook has not run.')
+  expect((await autotitle($)).text).toBe('Named this session pr-17-review-fixes.')
+  await w.clock.advance(0)
+  expect(w.seen.renames).toEqual(['pr-17-review-fixes'])
+})
+
 test('re-checks 10 turns after the last check, not before', async ($, on) => {
   const w = world(on)
   await w.start($)
