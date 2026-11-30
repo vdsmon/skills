@@ -18,6 +18,7 @@ plugins/<plugin>/
   skills/<skill>/agents/openai.yaml # GENERATED for user-only skills of non-cc- plugins
   skills/<skill>/scripts/*          # Optional helper scripts the skill calls
   hooks/*.sh                        # Optional event hooks declared in plugin.json (cc- only, or one per agent in a portable plugin)
+  hooks/hooks.json, hooks.json      # A portable plugin's hooks for Claude Code and Codex, and at its root for Antigravity (see crew)
   hooks/hooks.json + register.ts(x) # Or a mod: a hooks module Claude Code runs in-process (cc- only, e.g. cc-keepwarm)
   agents/*.md                       # Optional subagent definitions, started as <plugin>:<name> (cc- only)
   scripts/*                         # Optional scripts the plugin's skills and texts share
