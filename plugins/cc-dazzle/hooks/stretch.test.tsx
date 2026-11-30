@@ -3,9 +3,13 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { grow } from './stretch/grow'
+import { GUIDE } from './stretch/guide'
 import { THEME as t } from './theme'
 import { layout, link, linkAt, tint, widthOf } from './stretch/layout'
 import { hideLongForms, newStreamState, paragraphsOf, parse, stretches } from './stretch/parse'
+
+/** A conversation whose prompts already carried the stretchtext guide, as the model's next request reads it. */
+const GUIDED = [{ role: 'user' as const, content: [{ type: 'text', text: GUIDE }] }]
 
 const REPLY = [
   'The build fails {{on a stale cache|because the cache key hashes only `package.json`{{, set in one file|, set in `ci/cache.ts`}}}}.',
@@ -22,13 +26,6 @@ const FULLSCREEN = { columns: 100, rows: 40, isFullscreen: true }
 const MAIN_SCREEN = { columns: 100, rows: 40, isFullscreen: false }
 const HREF = 'https://cc-dazzle.invalid/'
 const FIRST = 'paragraph-0'
-const COMPOSE = {
-  model: 'claude-opus-5-5',
-  promptModel: 'claude-opus-5-5',
-  tools: [],
-  outputStyle: null,
-  traits: [],
-} as const
 
 const mountReply = ($: Engine, viewport: typeof FULLSCREEN, text = REPLY, surface: 'terminal' | 'desktop' = 'terminal', requestId = 'reply-1') =>
   $.ui.mount({
@@ -321,7 +318,7 @@ test('the rows holding the newest added words get a grey gutter bar, the words k
     mock.clock(on, { now: 0 })
     mock.env(on, {})
   const text = 'Intro.\n\nOne {{cat|cat, black,}} here.\nTwo {{dog|dog, brown,}} there.'
-  on('session.messages', () => ({ value: [{ role: 'assistant', text, toolUses: [] }] }))
+  on('session.messages', (_, e) => (e.as === 'api' ? { value: GUIDED } : { value: [{ role: 'assistant', text, toolUses: [] }] }))
   on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
   const ui = await mountReply($, FULLSCREEN, text)
   const key = 'paragraph-1'
@@ -459,7 +456,7 @@ describe('desktop app', () => {
     mock.clock(on, { now: 0 })
     mock.env(on, {})
     const text = ['Two steps: {{- one', '- two|- one, first', '- two, second}}', '', 'Then {{a stretch|a stretch, longer}}.'].join('\n')
-    on('session.messages', () => ({
+    on('session.messages', (_, e) => (e.as === 'api' ? { value: GUIDED } : {
       value: [
         { role: 'user', text: 'how?', toolUses: [] },
         { role: 'assistant', text, toolUses: [] },
@@ -481,7 +478,7 @@ describe('desktop app', () => {
   test('what the reader opened is told to the model with the next prompt', ON, async ($, on) => {
     mock.clock(on, { now: 0 })
     mock.env(on, {})
-    on('session.messages', () => ({
+    on('session.messages', (_, e) => (e.as === 'api' ? { value: GUIDED } : {
       value: [
         { role: 'user', text: 'why does CI fail?', toolUses: [] },
         { role: 'assistant', text: REPLY, toolUses: [] },
@@ -525,18 +522,32 @@ test('a stretch still streaming shows its short form and none of its markup', ON
   await ui.unmount()
 })
 
-test('the system prompt carries the guide while something draws', ON, async ($, on) => {
-  on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'You are Claude Code.', scope: 'shared' }] }))
-  const drawn = await $.prompt.compose({ ...COMPOSE, surfaces: ['terminal'] })
-  expect(drawn.sections.at(-1)?.id).toBe('cc-dazzle:stretch-guide')
-  const headless = await $.prompt.compose({ ...COMPOSE, surfaces: [] })
-  expect(headless.sections.some(s => s.id === 'cc-dazzle:stretch-guide')).toBe(false)
+test('the guide rides on a prompt while the conversation does not hold it', ON, async ($, on) => {
+  mock.clock(on, { now: 0 })
+  mock.env(on, {})
+  let api: typeof GUIDED = []
+  on('session.messages', (_, e) => ({ value: e.as === 'api' ? api : [] }))
+  let context: readonly string[] | undefined
+  on('prompt.submit', ($, e) => {
+    context = e.context
+    return { text: e.text, context: e.context }
+  })
+
+  await $.prompt.submit({ text: 'hi', wait: false, origin: { kind: 'composer' } })
+  expect(context).toEqual([GUIDE])
+  api = [{ role: 'user', content: [{ type: 'text', text: `<system-reminder>\n${GUIDE}\n</system-reminder>` }] }]
+  await $.prompt.submit({ text: 'and?', wait: false, origin: { kind: 'composer' } })
+  expect(context ?? []).toEqual([])
+  // A compaction leaves its summary in place of the prompts that carried the guide.
+  api = [{ role: 'user', content: [{ type: 'text', text: 'This session is being continued from a previous conversation.' }] }]
+  await $.prompt.submit({ text: 'more', wait: false, origin: { kind: 'composer' } })
+  expect(context).toEqual([GUIDE])
 })
 
 test('the next prompt tells the model which stretches were opened and which not', ON, async ($, on) => {
     mock.clock(on, { now: 0 })
     mock.env(on, {})
-  on('session.messages', () => ({
+  on('session.messages', (_, e) => (e.as === 'api' ? { value: GUIDED } : {
     value: [
       { role: 'user', text: 'why does CI fail?', toolUses: [] },
       { role: 'assistant', text: REPLY, toolUses: [] },
@@ -577,7 +588,7 @@ test('a finished reply handed over with its long forms filtered out still draws 
 
 test('a reply streamed before the module loaded is found among the session messages', ON, async ($, on) => {
   const text = 'Old reply with {{a stretch|a stretch, longer}}.'
-  on('session.messages', () => ({ value: [{ role: 'assistant', text, toolUses: [] }] }))
+  on('session.messages', (_, e) => (e.as === 'api' ? { value: GUIDED } : { value: [{ role: 'assistant', text, toolUses: [] }] }))
   const ui = await mountReply($, FULLSCREEN, 'Old reply with a stretch.')
   expect(await textIn(ui)).toBe('Old reply with a stretch.')
   await pressOn(ui, 'a stretch')
@@ -595,23 +606,43 @@ describe('setting off', () => {
     await ui.unmount()
   })
 
-  test('the system prompt has no guide, a streaming reply keeps its text and the prompt gets no note', async ($, on) => {
+  test('a streaming reply keeps its text and the prompt gets no note', async ($, on) => {
     mock.clock(on, { now: 0 })
     mock.env(on, {})
-    on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'You are Claude Code.', scope: 'shared' }] }))
     on('classic.MessageDisplay', () => ({}))
-    on('session.messages', () => ({ value: [{ role: 'assistant', text: REPLY, toolUses: [] }] }))
+    on('session.messages', (_, e) => (e.as === 'api' ? { value: GUIDED } : { value: [{ role: 'assistant', text: REPLY, toolUses: [] }] }))
     let context: readonly string[] | undefined
     on('prompt.submit', ($, e) => {
       context = e.context
       return { text: e.text, context: e.context }
     })
 
-    const drawn = await $.prompt.compose({ ...COMPOSE, surfaces: ['terminal'] })
-    expect(drawn.sections.some(s => s.id === 'cc-dazzle:stretch-guide')).toBe(false)
     const flush = await $.classic.MessageDisplay({ turn_id: 't', message_id: 'm', index: 0, final: true, delta: 'A monad is {{a wrapper|a wrapper.}}' })
     expect(flush.displayContent).toBeUndefined()
     await $.prompt.submit({ text: 'ok', wait: false, origin: { kind: 'composer' } })
+    expect(context ?? []).toEqual([])
+  })
+
+  test('turned off after the guide went out, the next prompt retracts it once', async ($, on) => {
+    mock.clock(on, { now: 0 })
+    mock.env(on, {})
+    // What an earlier prompt stored while the setting was on, and what the mod writes over it.
+    let guided = { value: true, version: 1 }
+    on('state.get', (_, e, next) => (e.key === 'stretchGuided' ? { value: guided } : next(e)))
+    on('state.set', (_, e, next) => {
+      if (e.key !== 'stretchGuided') return next(e)
+      guided = { value: e.value === true, version: guided.version + 1 }
+      return { value: { isSet: true, version: guided.version } }
+    })
+    let context: readonly string[] | undefined
+    on('prompt.submit', ($, e) => {
+      context = e.context
+      return { text: e.text, context: e.context }
+    })
+
+    await $.prompt.submit({ text: 'ok', wait: false, origin: { kind: 'composer' } })
+    expect(context).toEqual(['Stretchtext replies are off now: write plain replies, with no `{{short|long}}` stretches.'])
+    await $.prompt.submit({ text: 'and?', wait: false, origin: { kind: 'composer' } })
     expect(context ?? []).toEqual([])
   })
 })

@@ -14,7 +14,7 @@ import { parse } from './markdown'
 import { artHues, boxArt, chartSeries, inlineMarks, mermaidDiagram } from './mermaid'
 import type { DrawPaste } from './prompt'
 import { pasteLang, renderUserPrompt } from './prompt'
-import { openText, registerStretch, stretchBody, stretchNote, writtenText } from './stretch/index'
+import { openText, registerStretch, stretchBody, stretchNotes, writtenText } from './stretch/index'
 import { deliveredText, isQueued, withQueued, withoutDelivered } from './queue'
 import type { Table } from './tables'
 import { MAX_ROWS, PREVIEW_ROWS, captionOf, isTabular, markdownTable, tableFooter, toolTable } from './tables'
@@ -389,8 +389,8 @@ export const register: Register = (on, options) => {
       await update($, sent, list => withRecord(list, { text: promptKey(e.text), at }))
     }
     await probe($, style, probes)
-    const note = options.stretch === true && e.origin.kind === 'composer' ? await stretchNote($).catch(() => undefined) : undefined
-    return next(note === undefined ? e : { ...e, context: [...(e.context ?? []), note] })
+    const notes = e.origin.kind === 'composer' ? await stretchNotes($, options.stretch === true).catch(() => []) : []
+    return next(notes.length === 0 ? e : { ...e, context: [...(e.context ?? []), ...notes] })
   })
 
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {

@@ -40,7 +40,7 @@ When it is on, Claude writes each reply short, with `{{short|long}}` stretches. 
 - Clicks work in the fullscreen terminal (`/tui fullscreen`) and in the desktop app. Elsewhere every stretch shows open, so nothing is hidden.
 - From the keyboard, in the fullscreen terminal: alt+↓ or ctrl+↓ puts a red letter on each closed stretch in the last three replies on screen; type the letter to open it. alt+↑ or ctrl+↑ does the same for the `«` closers. Any other key puts the letters away. Clicking the reply's `●` does what alt+↓ does.
 - In a paragraph with a stretch, drag to select text or double-click a word, path or URL; the selection goes to the clipboard. Links and bare URLs there are clickable.
-- It adds a short guide to the system prompt and one line to each prompt that follows a reply with stretches.
+- It adds a short guide to your first prompt, and again after a compaction, and one line to each prompt that follows a reply with stretches. Turned off mid-session, it tells Claude once to stop writing stretches.
 - Claude still writes every level, so a reply costs about as many tokens as before.
 - Turned off, old replies with stretches show every stretch open.
 
