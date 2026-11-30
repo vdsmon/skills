@@ -1155,7 +1155,7 @@ def status(session, s, plan):
     """What the session is doing now, from its transcript's state s, as the badge's last part. It starts
     with ✋ exactly when the move is Victor's, so badge.sh can color it."""
     waiting = plan.waiting() if plan is not None else None
-    on_victor = bool(waiting and waiting[0].lower() == "victor" and waiting[1])
+    on_victor = bool(waiting and mentions_victor(waiting[0]) and waiting[1])
     # The chief clears a wait only when it gets to it, often at the end of its turn: once Victor has
     # answered since the plan was last written, the wait is his no longer.
     if on_victor and s["answered"] < mtime(plan.path):

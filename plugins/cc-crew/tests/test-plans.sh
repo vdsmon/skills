@@ -212,6 +212,12 @@ run badge sess-a "$tmp/t.jsonl"
 check "a turn under way shows what it runs over a wait on someone else" '[ "$out" = " · kettle · 🔨 0/3 · ⚙ shell" ]'
 run badge sess-a
 check "a wait on someone else is not on the badge" '[ "$out" = " · kettle · 🔨 0/3" ]'
+run wait "$f" Victor and Caique: the switch
+run badge sess-a
+check "a wait on Victor and someone else is Victor's move too" '[ "$out" = " · kettle · 🔨 0/3 · ✋ the switch" ]'
+run wait "$f" Victoria: her review
+run badge sess-a
+check "a name that only starts with Victor is not his" '[ "$out" = " · kettle · 🔨 0/3" ]'
 run go "$f"
 check "go removes the line" '[ "$rc" -eq 0 ] && ! grep -q "^Waiting on:" "$f"'
 run go "$f"
