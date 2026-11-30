@@ -1,0 +1,1 @@
+{"session_id":"@SESSION@","turn_id":"019a-turn-1","transcript_path":"@TRANSCRIPT@","cwd":"@CWD@","hook_event_name":"PostCompact","model":"gpt-6.2-astra","trigger":"manual"}

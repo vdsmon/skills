@@ -1,7 +1,8 @@
 #!/bin/bash
 # Offline tests for the crew's hooks, on each agent's input from hook-input/:
 # claude-session-start.json was captured from Claude Code 2.1.332 on 2026-11-30 (a startup; compact differs only in source);
-# codex-session-start.json follows the session-start input schema in the Codex 0.172.0 binary, not a capture;
+# codex-post-compact.json is the input Rung 2 recorded from Codex 0.172.0 on a manual /compact (ids made generic);
+# codex-session-start.json and codex-user-prompt-submit.json follow the input schemas in that binary, not captures;
 # antigravity-pre-invocation.json was captured from agy 1.5.20 on 2026-11-30, its paths made generic.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -74,7 +75,12 @@ echo "--- keep-chief, Codex"
 codex() { # session, [source]
   input codex-session-start.json "$1" "$tmp/rollout.jsonl" "$work" "${2:-compact}" | bash "$hooks/keep-chief.sh"
 }
-context() { python3 -c 'import json, sys; o = json.load(sys.stdin)["hookSpecificOutput"]; assert o["hookEventName"] == "SessionStart"; print(o["additionalContext"])'; }
+context() { # [event]
+  python3 -c 'import json, sys; o = json.load(sys.stdin)["hookSpecificOutput"]; assert o["hookEventName"] == sys.argv[1]; print(o["additionalContext"])' "${1:-SessionStart}"
+}
+postcompact() { input codex-post-compact.json "$1" "$tmp/rollout.jsonl" "$work" | bash "$hooks/keep-chief.sh"; }
+prompt() { input codex-user-prompt-submit.json "$1" "$tmp/rollout.jsonl" "$work" | bash "$hooks/keep-chief.sh"; }
+compacted=$CREW_HOME/compacted/codex-019a-cx
 : >"$tmp/rollout.jsonl"
 mark codex-019a-cx
 printf '# kettle\n\nPhase: building.\nWaiting on: Victor: the merge\nRepository: %s\nHeld by: codex 019a-cx\n' "$work" >"$tmp/plans/kettle/plan.md"
@@ -86,6 +92,34 @@ check "and the report for its own holder" grep -qxF -- "- kettle · building · 
 check "the delivery is logged as Codex's" grep -qE ' keep-chief codex 019a-cx$' "$log"
 check "an unmarked Codex session gets nothing" test -z "$(codex 019a-other)"
 check "nor a Codex start that is not a compaction" test -z "$(codex 019a-cx resume)"
+
+# What Codex 0.172.0 fires on /compact: PostCompact, then the user's next prompt.
+rm -f "$log"
+check "a prompt before any compaction gets nothing" test -z "$(prompt 019a-cx)"
+check "PostCompact prints nothing" test -z "$(postcompact 019a-cx)"
+check "and marks the chief's session compacted" test -e "$compacted"
+out=$(prompt 019a-cx | context UserPromptSubmit)
+check "the next prompt gets the role as UserPromptSubmit context" bash -c "grep -q '^<crew-chief>' <<<\"\$1\" && grep -q '## After a compaction' <<<\"\$1\"" _ "$out"
+check "with the report for its own holder" grep -qxF -- "- kettle · building · waiting on Victor: the merge · held by this session" <<<"$out"
+check "the delivery is logged with its event" grep -qF '  on UserPromptSubmit: the role from' "$log"
+check "the mark is cleared" test ! -e "$compacted"
+check "so the prompt after gets nothing" test -z "$(prompt 019a-cx)"
+postcompact 019a-other >/dev/null
+check "PostCompact marks no session outside the role" test ! -e "$CREW_HOME/compacted/codex-019a-other"
+postcompact 019a-cx >/dev/null
+CREW_KEEP_CHIEF=0 prompt 019a-cx >/dev/null
+check "the off switch delivers nothing on a prompt" test -e "$compacted"
+codex 019a-cx >/dev/null
+check "a SessionStart on compact clears the mark" test ! -e "$compacted"
+check "so no second copy follows on the prompt" test -z "$(prompt 019a-cx)"
+
+echo "--- no second copy for Claude Code, which runs the same events"
+cpost() { printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PostCompact","trigger":"manual"}' "$1" "$2" "$work" | bash "$hooks/keep-chief.sh"; }
+cprompt() { printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"UserPromptSubmit","prompt":"hi"}' "$1" "$2" "$work" | bash "$hooks/keep-chief.sh"; }
+check "PostCompact in a marked Claude chief prints nothing" test -z "$(cpost s-marked "$tmp/plain.jsonl")"
+check "and marks nothing" test ! -e "$CREW_HOME/compacted/codex-s-marked"
+check "the next prompt in it gets nothing" test -z "$(cprompt s-marked "$tmp/plain.jsonl")"
+check "nor in a typed Claude chief" test -z "$(cpost s-typed "$tmp/chief.jsonl"; cprompt s-typed "$tmp/chief.jsonl")"
 
 echo "--- remind-chief, Antigravity"
 agy() { # conversation, [invocation number]
@@ -129,7 +163,7 @@ while read -r file event path; do
   check "$file $event runs $path" test -x "$plugin/$path"
 done < <(declared)
 check "keep-chief runs on compactions only" python3 -c "import json; assert json.load(open('$plugin/hooks/hooks.json'))['hooks']['SessionStart'][0]['matcher'] == 'compact'"
-check "Codex keeps the role in context, never in a file" python3 -c "import json; h = json.load(open('$plugin/hooks/hooks.json'))['hooks']['SessionStart'][0]['hooks'][0]; assert h['additionalContextLimit'] == 0"
+check "Codex keeps the role in context, never in a file, on both events that deliver it" python3 -c "import json; h = json.load(open('$plugin/hooks/hooks.json'))['hooks']; assert all(h[e][0]['hooks'][0]['additionalContextLimit'] == 0 for e in ('SessionStart', 'UserPromptSubmit'))"
 
 echo "--- turn-end, Claude Code"
 stop() { printf '{"session_id":"%s","transcript_path":"%s","background_tasks":[]}' "$1" "$2" | bash "$hooks/turn-end.sh"; }

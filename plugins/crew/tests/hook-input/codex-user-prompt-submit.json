@@ -1,0 +1,1 @@
+{"session_id":"@SESSION@","turn_id":"019a-turn-2","transcript_path":"@TRANSCRIPT@","cwd":"@CWD@","hook_event_name":"UserPromptSubmit","model":"gpt-6.2-astra","permission_mode":"default","prompt":"which role are you in?"}
