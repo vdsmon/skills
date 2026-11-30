@@ -50,7 +50,7 @@ Experiments that run side by side are work items marked `Runs with:`, which the 
 1. Record his approval in the sign-off's Approved line, which holds his words and nothing else, and in a paragraph below the two lines which published version of the page he approved and anything agreed after it.
 2. `plans.py phase <plan.md> building --agent <agent>`, then `plans.py progress <plan.md> --agent <agent>`, which writes one line per work item into the file's Progress section. Run the page script and publish.
 3. Cut the briefs: `python3 "<skill-base-dir>/scripts/cut_briefs.py" <plan.md> <out-dir>`.
-4. His approval lets you start the workers the page shows. Start each builder as an Orca worker, as the role says: `orca orchestration worker-start --agent <its agent>`, with a spec that gives the brief's path, not its text or a summary of it, since a file cannot be paraphrased, and tells it to load the crew's `builder` skill. Items marked to run together each get their own worktree (`--worktree new-child`).
+4. His approval lets you start the workers the page shows. Start each builder as an Orca worker, as the role says: `orca orchestration worker-start --agent <its agent> --run <the plan's Run, once it has one>`, with a spec that gives the brief's path, not its text or a summary of it, since a file cannot be paraphrased, and tells it to load the crew's `builder` skill. Items marked to run together each get their own worktree (`--worktree new-child`).
 
 ## 5. While it is built
 

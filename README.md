@@ -48,7 +48,7 @@ Skills that only run on a `/slash` call in Claude Code stay manual on Codex too:
 
 ## Install on other hosts (portable plugins only)
 
-Clone this repo and copy the skill folder into the host's skills directory. Each host's path is listed at [agentskills.io/clients](https://agentskills.io/clients).
+Clone this repo and copy the skill folder into the host's skills directory. A plugin whose skills call its own scripts (crew) needs its whole folder: on Antigravity, `agy plugin install skills/plugins/<plugin>`. Each host's path is listed at [agentskills.io/clients](https://agentskills.io/clients).
 
 ```bash
 git clone https://github.com/vdsmon/skills
