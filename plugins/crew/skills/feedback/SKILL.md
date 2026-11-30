@@ -23,12 +23,12 @@ Take it from the conversation; you were there.
 ## 2. File it
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/feedback.sh" file "<piece>" "${CLAUDE_SESSION_ID}" <<'EOF'
+"<skill-base-dir>/../../scripts/feedback.sh" file "<piece>" "<agent> <session id>" <<'EOF'
 <the entry>
 EOF
 ```
 
-The script adds the time and the repository, and writes the entry as its own file under `~/.agents/.crew/feedback/open/`.
+`<skill-base-dir>` is this skill's base directory. `<agent>` is the agent you run as (`claude`, `codex` or `antigravity`), and the session id is the value of its variable: `$CLAUDE_CODE_SESSION_ID`, `$CODEX_THREAD_ID` or `$ANTIGRAVITY_CONVERSATION_ID`. The script adds the time and the repository, and writes the entry as its own file under `~/.agents/.crew/feedback/open/`.
 
 ## 3. Say so and go on
 

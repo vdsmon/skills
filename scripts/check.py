@@ -23,8 +23,6 @@ SKILL_LINES_AIM = 100
 INJECTION = re.compile(r"(?:^|\s)!`[^`\n]+`|^```!", re.MULTILINE)
 SKILL_DIR = re.compile(r"\$\{?CLAUDE_SKILL_DIR\b")
 PLUGIN_ROOT = re.compile(r"\$\{?CLAUDE_PLUGIN_ROOT\b")
-# Until crew's skills drop their Claude-only syntax (the next change on its branch), their Markdown only warns.
-STAGED = {"crew"}
 
 fails, warns = [], []
 
@@ -154,8 +152,7 @@ def check_portable(manifests):
             if PLUGIN_ROOT.search(text) and (path.suffix == ".md" or hooks_dir not in path.parents):
                 hits.append("${CLAUDE_PLUGIN_ROOT} outside a hook")
             for label in hits:
-                (warn if name in STAGED and path.suffix == ".md" else fail)(
-                    rel(path), f"uses {label}, which is Claude-only syntax in a portable plugin")
+                fail(rel(path), f"uses {label}, which is Claude-only syntax in a portable plugin")
 
 
 def main():

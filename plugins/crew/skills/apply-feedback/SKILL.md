@@ -13,10 +13,10 @@ Run it in the repository where the crew is built, the one that holds `plugins/cr
 ## 1. Read the ledger
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/feedback.sh" open
+"<skill-base-dir>/../../scripts/feedback.sh" open
 ```
 
-It prints every open entry whole, under a line `=== entry <id> ===`; that id is what `close` takes. Read all of them before you propose anything. When nothing is open, say so and stop.
+`<skill-base-dir>` is this skill's base directory. It prints every open entry whole, under a line `=== entry <id> ===`; that id is what `close` takes. Read all of them before you propose anything. When nothing is open, say so and stop.
 
 ## 2. Group by cause
 
@@ -47,7 +47,7 @@ Ship the changes the way the repository's guide says.
 Close an entry when its outcome is real: a change after its pull request merges, a move after the text is in its new home, a decline at his ruling.
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/feedback.sh" close <id> "<outcome>"
+"<skill-base-dir>/../../scripts/feedback.sh" close <id> "<outcome>"
 ```
 
 Write an outcome that stands alone: `applied: <what changed>, pull request #<n>`, `moved: <where to>` or `declined: <why>`. An entry that waits is not closed: it stays open and comes back at the next pass, beside any new entry with the same cause.

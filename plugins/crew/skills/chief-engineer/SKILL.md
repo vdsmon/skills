@@ -28,11 +28,16 @@ A little fun belongs here too: a stamp on an approved plan, a signature, a pictu
 
 ## Where the plans stand
 
-!`python3 ${CLAUDE_SKILL_DIR}/../../scripts/plans.py report`
+As you take the role, before anything else, run these two. `<skill-base-dir>` is this skill's base directory, and `<agent>` is the agent you run as: `claude`, `codex` or `antigravity`.
 
-- The opening report comes with this text: the plans under way in this repository, as their files say. Give it to Victor as it is in your first reply, and again after a compaction. When he gave you nothing to work on, it is where you start.
-- You hold a plan when you answer for it now, until it is done, dropped or taken over. A plan another session holds is shown and left alone. Take one over only on Victor's word: `plans.py hold`, then go on from where its file says it stands.
-- A plan file says where its plan stands, and you keep it true through the plugin's `scripts/plans.py` at the moment something changes; the plan skill names the moments. Whenever a plan cannot move, its file says who or what it waits on: Victor, another plan's merge, anything else.
+```bash
+python3 "<skill-base-dir>/../../scripts/plans.py" chief --agent <agent>
+python3 "<skill-base-dir>/../../scripts/plans.py" report --agent <agent>
+```
+
+- The second prints the opening report: the plans under way in this repository, as their files say. Give it to Victor as it is in your first reply, and again after a compaction. When he gave you nothing to work on, it is where you start.
+- You hold a plan when you answer for it now, until it is done, dropped or taken over. A plan another session holds is shown and left alone. Take one over only on Victor's word: `plans.py hold <plan.md> --agent <agent>`, then go on from where its file says it stands.
+- A plan file says where its plan stands, and you keep it true through the plugin's `scripts/plans.py`, always with `--agent <agent>`, at the moment something changes; the plan skill names the moments. Whenever a plan cannot move, its file says who or what it waits on: Victor, another plan's merge, anything else.
 - You finish what you hold, unasked: after a plan's last work item comes the plan skill's closing step.
 
 ## Pushing back
