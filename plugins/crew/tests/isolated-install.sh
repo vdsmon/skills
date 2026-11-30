@@ -26,9 +26,10 @@ HOME=$dir/agy-home agy plugin install "$plugin" | tail -n 1 &&
 env="CREW_HOME=$dir/crew CREW_PLANS=$dir/plans"
 cat <<EOF
 
-Installed in $dir. Start each agent from the workspace, with the crew's state and plans kept there too:
+Installed in $dir. Start each agent from the workspace, with the crew's state and plans kept there too
+(Claude Code passes its tools and hooks only the variables in its settings' env, not those on its command line):
   cd $work
-  Claude Code:  $env claude --plugin-dir $plugin --settings '{"enabledPlugins":{"cc-crew@vdsmon-skills":false}}'
+  Claude Code:  claude --plugin-dir $plugin --settings '{"enabledPlugins":{"cc-crew@vdsmon-skills":false},"env":{"CREW_HOME":"$dir/crew","CREW_PLANS":"$dir/plans"}}'
   Codex:        CODEX_HOME=$dir/codex codex login   (once: that home has no login)
                 CODEX_HOME=$dir/codex $env codex --dangerously-bypass-hook-trust
   Antigravity:  $env agy --settings '{"trustedWorkspaces":["$work"]}'
