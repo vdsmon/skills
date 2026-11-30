@@ -187,6 +187,11 @@ check "the mode comes before -p, which carries the prompt" '[ "$(cat "$FAKE_ARGS
 check "the answer's last line says claude was out of usage" '[ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by codex). claude was out of usage." ] && printf "%s" "$err" | grep -q "claude was out of usage; antigravity read it"'
 FAKE_CLAUDE=usage0 run ok plan "$tmp/plan-codex.md" "$tmp/out"
 check "a usage line printed with exit 0 is a refusal, not an answer" '[ "$rc" -eq 0 ] && [ "$(who 2)" = agy ]'
+printf '#!/usr/bin/env bash\nn=$(( $(ls "$FAKE_ARGS" | wc -l) + 1 )); mkdir -p "$FAKE_ARGS/$n"; echo claude > "$FAKE_ARGS/$n/who"\necho "You'"'"'ve hit your monthly spend limit"; exit 1\n' > "$tmp/bin/claude.spend"
+cp "$tmp/bin/claude" "$tmp/bin/claude.keep" && mv "$tmp/bin/claude.spend" "$tmp/bin/claude" && chmod +x "$tmp/bin/claude"
+run ok plan "$tmp/plan-codex.md" "$tmp/out"
+check "a limit named in more than one word is usage too" '[ "$rc" -eq 0 ] && [ "$(who 2)" = agy ]'
+mv "$tmp/bin/claude.keep" "$tmp/bin/claude"
 FAKE_CLAUDE=fail run ok plan "$tmp/plan-codex.md" "$tmp/out"
 check "another claude failure exits 4 with its log tail" '[ "$rc" -eq 4 ] && printf "%s" "$err" | grep -q "something broke" && [ "$(who 2)" = none ]'
 FAKE_CLAUDE=usage FAKE_AGY=usage run ok plan "$tmp/plan-codex.md" "$tmp/out"

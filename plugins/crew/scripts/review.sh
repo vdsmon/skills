@@ -38,7 +38,7 @@ NO_PRINCIPLE='Not proposed yet.'
 # Each family's words for a refusal for usage, from its CLI: codex-cli 0.167.2, Claude
 # Code 2.1.332, and agy's changelog. A capacity error (503) is not usage: it passes.
 USAGE_CODEX="usage limit|usage_limit_reached|usage_not_included|quota exceeded|insufficient_quota|upgrade to plus"
-USAGE_CLAUDE="you've hit your ([a-z]+ )?limit|usage limit reached|out of extra usage"
+USAGE_CLAUDE="you've hit your ([a-z]+ )*limit|usage limit reached|out of extra usage"
 USAGE_ANTIGRAVITY="exhausted your quota|quota exhausted|resource_exhausted|prepaid balance is insufficient|out of credits"
 
 wrote=""
