@@ -1,5 +1,5 @@
 // Plans folders made for one test: a home with ~/.agents/plans and the old ~/.claude/plans, never the real ones.
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -72,3 +72,12 @@ export function useHome(h: Home): () => void {
   }
 }
 
+/** Puts an `open` (and `xdg-open`) first on the PATH that only records what it was asked to open; returns its log. */
+export function fakeOpen(h: Home): string {
+  const log = join(h.bin, 'opened')
+  for (const name of ['open', 'xdg-open']) {
+    writeFileSync(join(h.bin, name), `#!/bin/sh\nprintf '%s\\n' "$@" >> '${log}'\n`)
+    chmodSync(join(h.bin, name), 0o755)
+  }
+  return log
+}

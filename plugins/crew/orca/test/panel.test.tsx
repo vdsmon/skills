@@ -1,12 +1,13 @@
 // The panel with the real worker on one stand-in host, over a home of fixture plans.
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, assert, mockHost, mount, mountWorker, test } from 'orca/testing'
 import * as panel from '../src/panel.tsx'
 import type { Snapshot } from '../src/protocol.ts'
 import * as main from '../src/worker.ts'
-import { makeHome, useHome, type Home } from './fixture.ts'
+import { fakeOpen, makeHome, useHome, type Home } from './fixture.ts'
 
 const PLANS_PY = fileURLToPath(new URL('../../scripts/plans.py', import.meta.url))
 
@@ -54,6 +55,24 @@ test('shows each plan under way with where it stands', async () => {
   assert.ok(shows(view, 'https://claude.ai/artifact/fixture-teapot'), 'https://claude.ai/artifact/fixture-teapot')
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.warnings, [])
+  assert.deepEqual(view.refusals, [])
+})
+
+test("opens a plan's unpublished page from the panel", async () => {
+  const { h, view } = await open()
+  const log = fakeOpen(h)
+  await view.press({ testId: 'local-toy-kettle' })
+  assert.equal(readFileSync(log, 'utf8'), `${join(h.plans, 'toy-kettle', 'page.html')}\n`)
+  assert.ok(!JSON.stringify(view.tree()).includes('Could not open'))
+})
+
+test("opens a plan's published page in the browser", async () => {
+  const { host, view } = await open()
+  await view.press({ testId: 'published-teapot' })
+  assert.deepEqual(
+    host.callsOf('shell.openExternal'),
+    [{ url: 'https://claude.ai/artifact/fixture-teapot' }]
+  )
   assert.deepEqual(view.refusals, [])
 })
 

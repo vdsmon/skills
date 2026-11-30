@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, assert, mountWorker, test } from 'orca/testing'
 import * as main from '../src/worker.ts'
-import { makeHome, useHome, type Home } from './fixture.ts'
+import { fakeOpen, makeHome, useHome, type Home } from './fixture.ts'
 
 let home: Home | undefined
 let restore: (() => void) | undefined
@@ -42,3 +43,16 @@ test('lists the plans under way in both folders, as their files say', async () =
   await worker.deactivate()
 })
 
+test('opens the unpublished page beside the plan file, and only that', async () => {
+  const h = start()
+  const log = fakeOpen(h)
+  const worker = await mountWorker(main)
+  assert.deepEqual(await worker.request('plans.openPage', { name: 'toy-kettle' }), { opened: true })
+  assert.equal(readFileSync(log, 'utf8'), `${join(h.plans, 'toy-kettle', 'page.html')}\n`)
+  const none = await worker.request('plans.openPage', { name: 'teapot' })
+  assert.equal(none.opened, false)
+  const unknown = await worker.request('plans.openPage', { name: '../../etc' })
+  assert.equal(unknown.opened, false)
+  assert.equal(readFileSync(log, 'utf8').split('\n').length, 2)
+  await worker.deactivate()
+})

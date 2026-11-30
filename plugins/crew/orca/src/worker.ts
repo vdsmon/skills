@@ -1,4 +1,5 @@
 // Answers the panel from the plan files, which it only reads: plans.py alone writes them.
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, watch, type FSWatcher } from 'node:fs'
 import type { OrcaWorkerApi } from 'orca/worker'
@@ -42,6 +43,16 @@ function watchFolders(orca: OrcaWorkerApi, folders: string[]): void {
   }
 }
 
+function openFile(path: string): Promise<void> {
+  const [command, args] =
+    process.platform === 'darwin'
+      ? ['open', [path]]
+      : process.platform === 'win32'
+        ? ['cmd', ['/c', 'start', '', path]]
+        : ['xdg-open', [path]]
+  return new Promise((resolve, reject) => execFile(command, args, (error) => (error ? reject(error) : resolve())))
+}
+
 export default function activate(orca: OrcaWorkerApi): void {
   // Nothing is read or watched before a panel asks, so `orca plugin check` never reaches the real plans.
   orca.panels.handle('plans.read', () => {
@@ -50,6 +61,18 @@ export default function activate(orca: OrcaWorkerApi): void {
     return now
   })
 
+  orca.panels.handle('plans.openPage', async ({ name }) => {
+    // The path comes from the plan files, never from the panel.
+    const plan = readPlans().plans.find((p) => p.name === name)
+    if (!plan) return { opened: false, reason: `no plan under way is named ${name}` }
+    if (!plan.local_page) return { opened: false, reason: `${name} has no page.html beside its plan file` }
+    try {
+      await openFile(plan.local_page)
+      return { opened: true }
+    } catch (error) {
+      return { opened: false, reason: error instanceof Error ? error.message : String(error) }
+    }
+  })
 }
 
 export function deactivate(): void {
