@@ -791,8 +791,8 @@ def project_cwd(data, folder):
 
 
 def transcript(session):
-    """(current name or None, last write time, the folder it was written from or None) from the
-    session's transcript, or None without one."""
+    """(current name or None, last write time, the folder it was written from or None, its path) from
+    the session's transcript, or None without one."""
     for path in (Path.home() / ".claude" / "projects").glob(f"*/{session}.jsonl"):
         try:
             data = path.read_bytes()
@@ -807,7 +807,7 @@ def transcript(session):
                 name = record.get("customTitle") or None
             except (ValueError, AttributeError):
                 pass
-        return name, when, project_cwd(data, path.parent.name)
+        return name, when, project_cwd(data, path.parent.name), path
     return None
 
 
@@ -831,7 +831,7 @@ def holder_text(plan, session, now):
     seen = transcript(held)
     if seen is None:
         return f"held by another session ({held[:8]})"
-    name, when, _ = seen
+    name, when, _, _ = seen
     who = f'"{name}"' if name else held[:8]
     return f"held by another session ({who}, last wrote {ago(now - when)})"
 
@@ -963,6 +963,18 @@ def mentions_victor(who):
     return re.search(r"(?<![\w-])victor(?![\w-])", who, re.I) is not None
 
 
+def victor_waits(waiting):
+    """Whether a Waiting on line, as (who, what for), puts the move on Victor."""
+    return bool(waiting and mentions_victor(waiting[0]) and waiting[1])
+
+
+def victors_move(plan, answered):
+    """Whether the plan's Waiting on line puts the move on Victor still. The chief clears a wait only
+    when it gets to it, often at the end of its turn: once Victor has answered (epoch seconds, from
+    session_state) since the plan was last written, the wait is his no longer."""
+    return victor_waits(plan.waiting()) and answered < mtime(plan.path)
+
+
 def plan_record(plan, named):
     phase, sentence = plan.phase()
     waiting = plan.waiting()
@@ -973,9 +985,10 @@ def plan_record(plan, named):
         "name": plan.name, "path": str(plan.path), "repository": plan.first("Repository") if named else None,
         "phase": phase, "phase_text": sentence,
         "waiting_on": {"who": waiting[0], "what": waiting[1]} if waiting else None,
-        # A Waiting on line decides alone; without one, a plan awaiting approval waits on Victor, since
-        # signing sets that phase and writes no such line.
-        "waits_on_victor": mentions_victor(waiting[0]) if waiting else phase == "awaiting approval",
+        # A Waiting on line decides alone, as on the holder's badge; without one, a plan awaiting approval
+        # waits on Victor, since signing sets that phase and writes no such line.
+        "waits_on_victor": victors_move(plan, session_state(seen[3])["answered"] if seen else 0.0) if waiting
+        else phase == "awaiting approval",
         "items_done": done, "items_total": total,
         "holder_session": held,
         "holder_name": seen[0] if seen else None,
@@ -1164,10 +1177,8 @@ def status(session, s, plan):
     """What the session is doing now, from its transcript's state s, as the badge's last part. It starts
     with ✋ exactly when the move is Victor's, so badge.sh can color it."""
     waiting = plan.waiting() if plan is not None else None
-    on_victor = bool(waiting and mentions_victor(waiting[0]) and waiting[1])
-    # The chief clears a wait only when it gets to it, often at the end of its turn: once Victor has
-    # answered since the plan was last written, the wait is his no longer.
-    if on_victor and s["answered"] < mtime(plan.path):
+    on_victor = victor_waits(waiting)
+    if on_victor and victors_move(plan, s["answered"]):
         return f"✋ {waiting[1]}"
     if s["over"] is False:
         asks = [ASKS[t.get("name")] for t in s["tools"] or [] if t.get("name") in ASKS]

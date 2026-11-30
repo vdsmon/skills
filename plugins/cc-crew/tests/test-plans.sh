@@ -443,6 +443,13 @@ plan signed <<EOF
 Phase: awaiting approval.
 Repository: $tmp/work
 EOF
+plan heard <<'EOF'
+# heard
+
+Phase: building.
+Waiting on: Victor: the merge
+Held by: sess-heard
+EOF
 plan publishing <<'EOF'
 # publishing
 
@@ -480,17 +487,19 @@ mkdir -p "$pdir" "$HOME/.claude/projects/-y"
 printf '{"type":"user","cwd":"%s"}\n{"type":"custom-title","customTitle":"duo"}\n{"type":"user","cwd":"%s"}\n{"type":"user","cwd":"%s/sub"}\n' "$tmp/work" "$wt" "$wt" > "$pdir/sess-live.jsonl"
 printf '{"type":"user","cwd":"/nowhere/like/it"}\n' > "$HOME/.claude/projects/-y/sess-old.jsonl"
 touch -t 202611200930.00 "$HOME/.claude/projects/-y/sess-old.jsonl"
+printf '{"type":"user","origin":{"kind":"human"},"timestamp":"2999-01-01T00:00:00.000Z","cwd":"/y"}\n' > "$HOME/.claude/projects/-y/sess-heard.jsonl"
 cp -R "$CC_CREW_PLANS" "$tmp/jplans-before"
 run report --all --json
 printf '%s' "$out" > "$tmp/report.json"
 # jq <python expression over r, the parsed report>: true when it holds.
 jq() { python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); p={x["name"]: x for x in r["plans"]}; sys.exit(0 if eval(sys.argv[2]) else 1)' "$tmp/report.json" "$1"; }
 check "report --all --json exits 0 with version 1" '[ "$rc" -eq 0 ] && jq "r[\"version\"] == 1 and r[\"generated\"][:2] == \"20\""'
-check "every open plan of every repository, done and dropped left out" 'jq "sorted(p) == [\"duo\", \"ended\", \"gone\", \"publishing\", \"signed\"]"'
+check "every open plan of every repository, done and dropped left out" 'jq "sorted(p) == [\"duo\", \"ended\", \"gone\", \"heard\", \"publishing\", \"signed\"]"'
 check "waiting on Victor and a teammate waits on Victor" 'jq "p[\"duo\"][\"waits_on_victor\"] is True and p[\"duo\"][\"waiting_on\"] == {\"who\": \"Victor and a teammate\", \"what\": \"the switch\"}"'
 check "a wait on someone else does not, a hyphenated victor-api among them" 'jq "p[\"ended\"][\"waits_on_victor\"] is False and p[\"gone\"][\"waits_on_victor\"] is False and p[\"gone\"][\"waiting_on\"] is None"'
 check "awaiting approval with no Waiting on line waits on Victor" 'jq "p[\"signed\"][\"waits_on_victor\"] is True and p[\"signed\"][\"waiting_on\"] is None and p[\"signed\"][\"holder_session\"] is None"'
 check "a page link keeps the parentheses of its path and loses the sentence around it" 'python3 -c "import importlib.util as u, sys; s = u.spec_from_file_location(\"plans\", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m); sys.exit(0 if [m.page_url(v) for v in (\"https://e.org/p/rollout(v2).html, version 2\", \"(see https://e.org/wiki/A_(b)).\", \"https://e.org/x; then\", \"no link\")] == [\"https://e.org/p/rollout(v2).html\", \"https://e.org/wiki/A_(b)\", \"https://e.org/x\", None] else 1)" "$plans"'
+check "a wait on Victor he answered since the plan was written is his no longer, as on the badge" 'jq "p[\"heard\"][\"waits_on_victor\"] is False and p[\"heard\"][\"waiting_on\"] is not None"'
 check "awaiting approval with a Waiting on line on someone else does not wait on Victor" 'jq "p[\"publishing\"][\"waits_on_victor\"] is False"'
 check "phase, its sentence, counts, repository and the page link" 'jq "[p[\"duo\"][k] for k in (\"phase\", \"phase_text\", \"items_done\", \"items_total\", \"repository\", \"page\")] == [\"building\", \"The second half.\", 1, 2, \"$tmp/work\", \"https://claude.ai/artifact/duo\"] and p[\"gone\"][\"items_total\"] == 0"'
 check "a live holder: its session, name, last write and the folder its transcript stands for" 'jq "p[\"duo\"][\"holder_session\"] == \"sess-live\" and p[\"duo\"][\"holder_name\"] == \"duo\" and p[\"duo\"][\"holder_cwd\"] == \"$wt\" and p[\"duo\"][\"holder_last_write\"] is not None"'
@@ -502,7 +511,7 @@ check "answered: an answer to the newest question; a follow-up with an empty ans
 check "an old plan with no Phase line is unreadable" 'jq "r[\"unreadable\"] == [{\"name\": \"oldone\", \"path\": \"$CC_CREW_PLANS/oldone/plan.md\", \"why\": \"no Phase line\"}]"'
 run report --json
 printf '%s' "$out" > "$tmp/report.json"
-check "report --json alone: only this repository's plans, and those naming none" 'jq "sorted(p) == [\"duo\", \"publishing\", \"signed\"]"'
+check "report --json alone: only this repository's plans, and those naming none" 'jq "sorted(p) == [\"duo\", \"heard\", \"publishing\", \"signed\"]"'
 run report --all
 check "report --all as text: every repository's plans, each naming its own" '[ "$rc" -eq 0 ] && has "$out" "Plans under way in any repository:" && has "$out" "- gone · grilling · held by another session (sess-gon) · /another/place"'
 run report --json --json
