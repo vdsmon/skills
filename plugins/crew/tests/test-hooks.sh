@@ -1,6 +1,6 @@
 #!/bin/bash
 # Offline tests for the crew's hooks, on each agent's input from hook-input/:
-# claude-session-start.json has the fields Claude Code's SessionStart sends (as recorded for docs/experiments.md #59);
+# claude-session-start.json was captured from Claude Code 2.1.332 on 2026-11-30 (a startup; compact differs only in source);
 # codex-session-start.json follows the session-start input schema in the Codex 0.172.0 binary, not a capture;
 # antigravity-pre-invocation.json was captured from agy 1.5.20 on 2026-11-30, its paths made generic.
 set -u
@@ -49,13 +49,17 @@ check "another agent's marker for another session does not count" test -z "$(cla
 check "silent on a start that is not a compaction" test -z "$(claude s-typed "$tmp/chief.jsonl" startup)"
 check "silent with the off switch" test -z "$(CREW_KEEP_CHIEF=0 claude s-typed "$tmp/chief.jsonl")"
 check "exits 0 without input" bash -c "bash '$hooks/keep-chief.sh' </dev/null"
-check "a session id that could leave the markers' folder is not looked up" test -z "$(claude '../chiefs/claude-s-marked' "$tmp/plain.jsonl")"
+mkdir -p "$CREW_HOME/chiefs/claude-a"
+check "a session id that could leave the markers' folder is not looked up" test -z "$(claude 'a/../claude-s-marked' "$tmp/plain.jsonl")"
 
 printf '# kettle\n\nPhase: building.\nWaiting on: Victor: the merge\nRepository: %s\nHeld by: claude s-marked\n' "$work" >"$tmp/plans/kettle/plan.md"
 rm -f "$log"
 out=$(claude s-marked "$tmp/plain.jsonl")
-after_role=$(sed -n '/^## After a compaction/,$p' <<<"$out")
-check "the opening report follows the role" grep -qxF '<crew-plans>' <<<"$after_role"
+report_end=$(grep -nxF '</crew-plans>' <<<"$out" | cut -d: -f1)
+role_start=$(grep -nx '# Chief engineer' <<<"$out" | cut -d: -f1)
+check "the opening report comes before the role" test "${report_end:-0}" -gt 0 -a "${report_end:-0}" -lt "${role_start:-0}"
+check "and within Claude Code's 2,000-character preview" test "$(head -n "${report_end:-0}" <<<"$out" | wc -c)" -lt 2000
+check "the header names the role's file to read it whole" grep -qF "read it whole from $(cd "$here/.." && pwd)/skills/chief-engineer/SKILL.md" <<<"$out"
 check "the report reads the plans home, the holder and the repository from the input" grep -qxF -- "- kettle · building · waiting on Victor: the merge · held by this session" <<<"$out"
 check "a delivery is logged with the hook, the agent and the session" grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z keep-chief claude s-marked$' "$log"
 check "the log carries the report it delivered" grep -qF '  - kettle · building · waiting on Victor: the merge · held by this session' "$log"

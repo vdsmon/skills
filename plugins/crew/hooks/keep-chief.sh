@@ -1,6 +1,6 @@
 #!/bin/bash
 # SessionStart hook for compactions, in Claude Code and in Codex (both read hooks/hooks.json): puts the chief engineer's
-# role back in force when the session had it, followed by the opening report of the plans under way in the session's repository.
+# role back in force when the session had it, with the opening report of the plans under way in the session's repository.
 # Claude Code re-attaches invoked skills after a compaction, but only as context "where still relevant", and newest first
 # within a 25k-token budget, so the role typed at the start of a long session is the first one dropped. Codex re-attaches
 # none, and its PostCompact cannot add context, so SessionStart with source compact is the event on both.
@@ -26,9 +26,11 @@ cwd=$(field cwd)
 [ -n "$cwd" ] && [ -d "$cwd" ] || cwd=$PWD
 report=$(cd "$cwd" && python3 "$root/scripts/plans.py" report --session "$agent" "$id" 2>/dev/null)
 
-text=$(printf '<crew-chief>\nThe conversation was just compacted. This session took the chief engineer'"'"'s role on Victor'"'"'s crew, so you are still the chief engineer. The role below is in force for the rest of this session, not background context. Follow its "After a compaction" section now.\n\n'
+# The report comes before the role: Claude Code shows a hook's output past 10,000 characters only as a 2,000-character
+# preview and a file path, and the role alone is longer, so the header says where to read it whole.
+text=$(printf '<crew-chief>\nThe conversation was just compacted. This session took the chief engineer'"'"'s role on Victor'"'"'s crew, so you are still the chief engineer. The role, after the plans report below, is in force for the rest of this session, not background context. If it reaches you cut short, read it whole from %s before anything else. Then follow its "After a compaction" section.\n\n%s\n\n' "$skill" "$report"
   awk 'f >= 2 { print } /^---$/ { f++ }' "$skill"
-  printf '\n%s\n</crew-chief>' "$report")
+  printf '</crew-chief>')
 if [ "$agent" = codex ]; then
   # The field Codex's session-start output schema (in its 0.172.0 binary) gives context; whether it also takes
   # plain stdout is unchecked. hooks.json sets additionalContextLimit to 0, since the role is past the 2,500-token default.
