@@ -16,11 +16,12 @@ git -C "$work" init -q
 
 # Codex reads plugins from $CODEX_HOME; the marketplace is this checkout's generated .agents/plugins/marketplace.json.
 CODEX_HOME=$dir/codex codex plugin marketplace add "$repo" >/dev/null &&
-  CODEX_HOME=$dir/codex codex plugin add crew@vdsmon-skills | tail -n 1 || echo "codex: install failed" >&2
+  CODEX_HOME=$dir/codex codex plugin add crew@vdsmon-skills >"$dir/codex-add.log" 2>&1 &&
+  tail -n 1 "$dir/codex-add.log" || echo "codex: install failed ($dir/codex-add.log)" >&2
 
 # agy plugin install converts a Claude Code plugin and merges its root hooks.json; the converted copy then loads from
 # the workspace's .agents/plugins, so the session keeps the real login and writes no setting.
-HOME=$dir/agy-home agy plugin install "$plugin" | tail -n 1 &&
+HOME=$dir/agy-home agy plugin install "$plugin" >"$dir/agy-install.log" 2>&1 && tail -n 1 "$dir/agy-install.log" &&
   cp -R "$dir/agy-home/.gemini/config/plugins/crew" "$work/.agents/plugins/crew" || echo "agy: install failed" >&2
 
 env="CREW_HOME=$dir/crew CREW_PLANS=$dir/plans"

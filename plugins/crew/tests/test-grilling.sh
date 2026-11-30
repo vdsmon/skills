@@ -64,6 +64,12 @@ run start kettle words passed unquoted
 check "the subject may come as several words" '[ "$rc" -eq 0 ] && [ "$last" = "$file" ]'
 check "nothing written by a second start" 'cmp -s "$file" "$tmp/expected.md"'
 
+echo "--- start: a record still in the old folder is not split in two"
+mkdir -p "$HOME/.claude/plans/teapot" && printf '# teapot\n\nPhase: grilling.\n' > "$HOME/.claude/plans/teapot/plan.md"
+run start teapot "Tea, from the old folder."
+check "start refuses a name still in the old folder" '[ "$rc" -eq 1 ] && printf "%s" "$err" | grep -q "still in the old folder"'
+check "nothing written in the plans home" '[ ! -e "$CREW_PLANS/teapot" ]'
+
 echo "--- start: an existing record is left alone and checked"
 write "$file" <<'EOF'
 # kettle

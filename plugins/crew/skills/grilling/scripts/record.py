@@ -151,6 +151,12 @@ def run_start(name, subject, session):
         print(f'record.py: "{name}" does not fit: {plans.NAME_RULE}', file=sys.stderr)
         return 1
     path = plans.plans_root() / name / "plan.md"
+    old = plans.old_plans_root() / name / "plan.md"
+    if not path.exists() and old.exists() and old.resolve() != path.resolve():
+        # A record left in the old folder by cc-crew: starting a second one here would split it in two.
+        print(f"record.py: {name} is still in the old folder ({old}); move its folder to {plans.plans_root()} "
+              "and hold it, then start again", file=sys.stderr)
+        return 1
     if not path.exists():
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
