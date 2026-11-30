@@ -947,7 +947,7 @@ def reviews(plan):
 
 def page_url(value):
     """The link a Page line starts with, without the words a chief may write after it, or None."""
-    m = re.search(r"https?://\S+", value or "")
+    m = re.search(r"https?://[^\s<>]+", value or "")  # a URL holds no raw < or >: <https://...> is a wrapper
     if not m:
         return None
     url = m.group(0)
