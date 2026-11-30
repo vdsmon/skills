@@ -947,8 +947,14 @@ def reviews(plan):
 
 def page_url(value):
     """The link a Page line starts with, without the words a chief may write after it, or None."""
-    m = re.search(r"https?://[^\s,;()]+", value or "")
-    return m.group(0).rstrip(".") if m else None
+    m = re.search(r"https?://\S+", value or "")
+    if not m:
+        return None
+    url = m.group(0)
+    # Punctuation of the sentence around the link, and a closing parenthesis the link did not open.
+    while url and (url[-1] in ".,;:!?'\"" or (url[-1] == ")" and url.count(")") > url.count("("))):
+        url = url[:-1]
+    return url
 
 
 def mentions_victor(who):
