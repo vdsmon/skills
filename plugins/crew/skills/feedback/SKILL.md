@@ -28,7 +28,7 @@ Take it from the conversation; you were there.
 EOF
 ```
 
-The script adds the time and the repository, and writes the entry as its own file under `~/.claude/.cc-crew/feedback/open/`.
+The script adds the time and the repository, and writes the entry as its own file under `~/.agents/.crew/feedback/open/`.
 
 ## 3. Say so and go on
 

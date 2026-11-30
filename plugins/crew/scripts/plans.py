@@ -14,7 +14,8 @@ Usage:
   plans.py turn-end                    (a Stop hook's input on stdin)
 
 The session is $CLAUDE_CODE_SESSION_ID, or --session <id> anywhere on the line. Plans are
-<plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.claude/plans.
+<plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.agents/plans. Plans in the old folder,
+~/.claude/plans, are read too: a plan under way stays there until it is done or handed over.
 
 A plan file's first lines sit between its "# " title and its first "## " heading: Phase,
 Waiting on, Repository, Held by, Page. The script writes those lines and the "## Progress"
@@ -65,7 +66,28 @@ class Unusable(Exception):
 
 
 def plans_root():
-    return Path(os.environ.get("CREW_PLANS") or str(Path.home() / ".claude" / "plans")).expanduser()
+    return Path(os.environ.get("CREW_PLANS") or str(Path.home() / ".agents" / "plans")).expanduser()
+
+
+def old_plans_root():
+    return Path.home() / ".claude" / "plans"
+
+
+def plans_roots():
+    """The folders plans are read from: the plans home, then the old folder unless it is the same one."""
+    new, old = plans_root(), old_plans_root()
+    return [new] if os.path.realpath(new) == os.path.realpath(old) else [new, old]
+
+
+def in_old_folder(path):
+    """Whether a plan file sits in the old folder, when that is not also the plans home."""
+    old = os.path.realpath(old_plans_root())
+    return old != os.path.realpath(plans_root()) and os.path.realpath(Path(path).parent.parent) == old
+
+
+def crew_home():
+    """The crew's own state beside the plans: the feedback ledger, the chiefs' markers, the badge's turn records."""
+    return Path(os.environ.get("CREW_HOME") or str(Path.home() / ".agents" / ".crew")).expanduser()
 
 
 def held_dir():
@@ -569,12 +591,13 @@ class Plan:
 
 
 def all_plans():
-    """[(path, Plan or None, reason)] for every <plans>/*/plan.md; None with a reason when unreadable."""
-    out = []
-    try:
-        paths = sorted(plans_root().glob("*/plan.md"))
-    except OSError:
-        return out
+    """[(path, Plan or None, reason)] for every */plan.md of each plans folder; None with a reason when unreadable."""
+    out, paths = [], []
+    for root in plans_roots():
+        try:
+            paths += sorted(root.glob("*/plan.md"))
+        except OSError:
+            continue
     for path in paths:
         try:
             out.append((path, Plan(path), ""))
@@ -892,6 +915,9 @@ def report(session, cwd=None, everywhere=False):
         lines.append("1 plan under way in another repository.")
     elif elsewhere:
         lines.append(f"{elsewhere} plans under way in other repositories.")
+    old = [plan.name for plan, _ in found if in_old_folder(plan.path)]
+    if old:
+        lines.append(f"Still in the old folder {old_plans_root()} until done or handed over: {', '.join(old)}.")
     for why, names in sorted(unreadable.items()):
         lines.append(f"Not readable ({why}): {', '.join(names)}.")
     lines.append("</crew-plans>")
@@ -983,6 +1009,7 @@ def plan_record(plan, named):
         "holder_last_write": iso(seen[1]) if seen else None,
         "holder_cwd": seen[2] if seen else None,
         "page": page_url(plan.first("Page")),
+        "old_folder": in_old_folder(plan.path),
         "reviews": reviews(plan),
     }
 
@@ -1007,7 +1034,7 @@ DOING = {"Bash": "shell", "Read": "reading", "Grep": "reading", "Glob": "reading
 
 
 def turns_dir():
-    return Path.home() / ".claude" / ".cc-crew" / "turns"
+    return crew_home() / "turns"
 
 
 def stamp(entry):

@@ -15,7 +15,7 @@ EOF
 set -u
 export LC_ALL=C
 
-base=${CREW_HOME:-$HOME/.claude/.cc-crew}
+base=${CREW_HOME:-$HOME/.agents/.crew}
 ledger=$base/feedback
 incoming=$ledger/.incoming
 

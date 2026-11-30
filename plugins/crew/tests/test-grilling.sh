@@ -91,9 +91,9 @@ check "a name over 40 characters is refused" '[ "$rc" -eq 1 ]'
 CLAUDE_CODE_SESSION_ID= run start mug "Coffee."
 check "with no session the record is written, named for its repository and held by no session" '[ "$rc" -eq 0 ] && grep -qxF "Repository: $tmp/work" "$last" && ! grep -q "^Held by:" "$last" && printf "%s" "$err" | grep -q "held by no session"'
 
-echo "--- start: ~/.claude/plans without CREW_PLANS"
+echo "--- start: ~/.agents/plans without CREW_PLANS"
 CREW_PLANS= run start teapot "Pour."
-check "default plans folder is ~/.claude/plans" '[ "$rc" -eq 0 ] && [ "$last" = "$HOME/.claude/plans/teapot/plan.md" ] && [ -f "$last" ]'
+check "default plans folder is ~/.agents/plans" '[ "$rc" -eq 0 ] && [ "$last" = "$HOME/.agents/plans/teapot/plan.md" ] && [ -f "$last" ]'
 
 echo "--- check: a sound record, every printed line"
 rec="$tmp/record.md"

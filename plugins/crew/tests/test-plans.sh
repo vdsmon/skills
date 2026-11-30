@@ -511,6 +511,37 @@ check "a flag given twice is bad usage" '[ "$rc" -eq 2 ]'
 check "report --json never writes a plan file" 'diff -r "$tmp/jplans-before" "$CREW_PLANS" >/dev/null'
 export CREW_PLANS="$tmp/plans"
 
+echo "--- the old folder"
+export CREW_PLANS="$tmp/oplans"
+old="$HOME/.claude/plans"
+mkdir -p "$old/blind" "$old/shipped" "$CREW_PLANS"
+printf '# blind\n\nPhase: grilling.\nRepository: %s\nHeld by: sess-blind\n' "$tmp/work" > "$old/blind/plan.md"
+printf '# shipped\n\nPhase: done. Merged.\n' > "$old/shipped/plan.md"
+plan fresh <<EOF
+# fresh
+
+Phase: building.
+Repository: $tmp/work
+EOF
+run report
+check "the report reads both folders and names the plans still in the old one" '[ "$out" = "<crew-plans>
+Plans under way in $tmp/work:
+- fresh · building · held by no session
+- blind · grilling · held by another session (sess-bli)
+Still in the old folder $old until done or handed over: blind.
+</crew-plans>" ]'
+run report --json
+printf '%s' "$out" > "$tmp/report.json"
+check "report --json says which folder each plan is in" 'jq "p[\"blind\"][\"old_folder\"] is True and p[\"fresh\"][\"old_folder\"] is False and p[\"blind\"][\"path\"] == \"$old/blind/plan.md\""'
+run badge sess-blind
+check "a Claude holder of a plan in the old folder keeps its badge" '[ "$out" = " · blind · 🔥" ]'
+CLAUDE_CODE_SESSION_ID=sess-blind run phase "$old/blind/plan.md" grilling Round two.
+check "a write leaves the plan where it is and keeps its held name" '[ "$rc" -eq 0 ] && [ -f "$old/blind/plan.md" ] && [ ! -e "$CREW_PLANS/blind" ] && [ "$(cat "$held/sess-blind")" = blind ]'
+CREW_PLANS="$old" run report
+check "a plans home set to the old folder is read once and named as no old folder" '[ "$(printf "%s\n" "$out" | grep -c "^- blind")" = 1 ] && ! printf "%s" "$out" | grep -q "Still in"'
+rm -rf "$old"
+export CREW_PLANS="$tmp/plans"
+
 echo "--- usage"
 run
 check "no command exits 2" '[ "$rc" -eq 2 ]'

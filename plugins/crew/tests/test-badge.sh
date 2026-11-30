@@ -71,11 +71,11 @@ got=$(printf '{"transcript_path":"%s"}' "$tmp/t.jsonl" | bash "$badge" | plain)
 if [ "$got" = "⚓ chief · 💤 idle" ]; then echo "ok   a record older than the transcript's last entry is not used"; else echo "FAIL stale record: got '$got'"; fails=$((fails + 1)); fi
 printf '%s\n' "$other" > "$tmp/o.jsonl"
 printf '{"session_id":"o","transcript_path":"%s","background_tasks":[]}' "$tmp/o.jsonl" | bash "$hook"
-if [ ! -e "$HOME/.claude/.cc-crew/turns/o.json" ]; then echo "ok   the Stop hook records only chief sessions"; else echo "FAIL recorded a session outside the role"; fails=$((fails + 1)); fi
-rm -rf "$HOME/.claude/.cc-crew"; CREW_STATUS=off stop '[{"id":"b1","type":"shell"}]'
+if [ ! -e "$HOME/.agents/.crew/turns/o.json" ]; then echo "ok   the Stop hook records only chief sessions"; else echo "FAIL recorded a session outside the role"; fails=$((fails + 1)); fi
+rm -rf "$HOME/.agents/.crew"; CREW_STATUS=off stop '[{"id":"b1","type":"shell"}]'
 got=$(printf '{"transcript_path":"%s"}' "$tmp/t.jsonl" | bash "$badge" | plain)
 if [ "$got" = "⚓ chief · 💤 idle" ]; then echo "ok   CREW_STATUS=off turns the Stop hook off"; else echo "FAIL kill switch: got '$got'"; fails=$((fails + 1)); fi
-rm -rf "$HOME/.claude/.cc-crew"
+rm -rf "$HOME/.agents/.crew"
 
 store=$HOME/.claude/plugins/store
 mkdir -p "$store"
