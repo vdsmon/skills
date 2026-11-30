@@ -397,6 +397,102 @@ cp "$tmp/cup-stale.md" "$c"
 run close "$c" done "Shipped."
 check "a line left from a work item taken out does not hold the close" '[ "$rc" -eq 0 ] && grep -qxF "Phase: done. Shipped." "$c" && printf "%s" "$out" | grep -q "^Stamp: 1 work items"'
 
+echo "--- report --all --json"
+export CC_CREW_PLANS="$tmp/jplans"
+plan duo <<EOF
+# duo
+
+Phase: building. The second half.
+Waiting on: Victor and a teammate: the switch
+Repository: $tmp/work
+Held by: sess-live
+Page: https://claude.ai/artifact/duo (version 2, the one approved)
+
+## Progress
+
+- Work item 1: done.
+- Work item 2: under way.
+EOF
+plan gone <<'EOF'
+# gone
+
+Phase: grilling.
+Repository: /another/place
+Held by: sess-gone
+EOF
+plan ended <<'EOF'
+# ended
+
+Phase: building.
+Waiting on: teapot: its merge
+Repository: /another/place
+Held by: sess-old
+EOF
+plan signed <<EOF
+# signed
+
+Phase: awaiting approval.
+Repository: $tmp/work
+EOF
+plan oldone <<'EOF'
+# oldone
+
+Status: approved by Victor.
+EOF
+plan tray <<'EOF'
+# tray
+
+Phase: done. Merged.
+EOF
+plan lid <<'EOF'
+# lid
+
+Phase: dropped. Not needed.
+EOF
+r="$CC_CREW_PLANS/duo/reviews"
+mkdir -p "$r/plan-20261130-101500.aaaaaa" "$r/diff-20261130-111500.bbbbbb" "$r/grilling-20261130-091500.cccccc" "$r/neon-20261130-120000" "$r/plan-1"
+printf 'read it\n' > "$r/plan-20261130-101500.aaaaaa/prompt.md"; printf 'fine\n' > "$r/plan-20261130-101500.aaaaaa/answer.md"
+for x in prompt answer question-2 answer-2 question-3; do printf 'text\n' > "$r/diff-20261130-111500.bbbbbb/$x.md"; done
+: > "$r/diff-20261130-111500.bbbbbb/answer-3.md"
+printf 'read it\n' > "$r/grilling-20261130-091500.cccccc/prompt.md"
+printf 'read it\n' > "$r/neon-20261130-120000/prompt.md"; printf 'fine\n' > "$r/neon-20261130-120000/answer.md"
+printf 'read it\n' > "$r/plan-1/prompt.md"; printf 'fine\n' > "$r/plan-1/answer.md"; touch -t 202611290800.00 "$r/plan-1/prompt.md"
+printf 'not a folder\n' > "$r/plan-3-changes.diff"
+# The live holder's transcript sits in the folder named after the worktree it last moved to.
+wt="$tmp/work/.claude/worktrees/x"
+pdir="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
+mkdir -p "$pdir" "$HOME/.claude/projects/-y"
+printf '{"type":"user","cwd":"%s"}\n{"type":"user","cwd":"%s"}\n{"type":"user","cwd":"%s/sub"}\n' "$tmp/work" "$wt" "$wt" > "$pdir/sess-live.jsonl"
+printf '{"type":"user","cwd":"/nowhere/like/it"}\n' > "$HOME/.claude/projects/-y/sess-old.jsonl"
+touch -t 202611200930.00 "$HOME/.claude/projects/-y/sess-old.jsonl"
+cp -R "$CC_CREW_PLANS" "$tmp/jplans-before"
+run report --all --json
+printf '%s' "$out" > "$tmp/report.json"
+# jq <python expression over r, the parsed report>: true when it holds.
+jq() { python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); p={x["name"]: x for x in r["plans"]}; sys.exit(0 if eval(sys.argv[2]) else 1)' "$tmp/report.json" "$1"; }
+check "report --all --json exits 0 with version 1" '[ "$rc" -eq 0 ] && jq "r[\"version\"] == 1 and r[\"generated\"][:2] == \"20\""'
+check "every open plan of every repository, done and dropped left out" 'jq "sorted(p) == [\"duo\", \"ended\", \"gone\", \"signed\"]"'
+check "waiting on Victor and a teammate waits on Victor" 'jq "p[\"duo\"][\"waits_on_victor\"] is True and p[\"duo\"][\"waiting_on\"] == {\"who\": \"Victor and a teammate\", \"what\": \"the switch\"}"'
+check "a wait on someone else does not" 'jq "p[\"ended\"][\"waits_on_victor\"] is False and p[\"gone\"][\"waits_on_victor\"] is False and p[\"gone\"][\"waiting_on\"] is None"'
+check "awaiting approval with no Waiting on line waits on Victor" 'jq "p[\"signed\"][\"waits_on_victor\"] is True and p[\"signed\"][\"waiting_on\"] is None and p[\"signed\"][\"holder_session\"] is None"'
+check "phase, its sentence, counts, repository and the page link" 'jq "[p[\"duo\"][k] for k in (\"phase\", \"phase_text\", \"items_done\", \"items_total\", \"repository\", \"page\")] == [\"building\", \"The second half.\", 1, 2, \"$tmp/work\", \"https://claude.ai/artifact/duo\"] and p[\"gone\"][\"items_total\"] == 0"'
+check "a live holder: its session, last write and the folder its transcript stands for" 'jq "p[\"duo\"][\"holder_session\"] == \"sess-live\" and p[\"duo\"][\"holder_cwd\"] == \"$wt\" and p[\"duo\"][\"holder_last_write\"] is not None"'
+check "a holder that closed long ago: its last write, no folder it can be told from" 'jq "p[\"ended\"][\"holder_last_write\"].startswith(\"2026-11-20T09:30:00\") and p[\"ended\"][\"holder_cwd\"] is None"'
+check "a holder with no transcript: session only" 'jq "p[\"gone\"][\"holder_session\"] == \"sess-gone\" and p[\"gone\"][\"holder_last_write\"] is None and p[\"gone\"][\"holder_cwd\"] is None"'
+check "reviews: review.sh folders only, oldest first, with their kind" 'jq "[(x[\"kind\"], x[\"folder\"].rsplit(\"/\", 1)[1]) for x in p[\"duo\"][\"reviews\"]] == [(\"plan\", \"plan-1\"), (\"grilling\", \"grilling-20261130-091500.cccccc\"), (\"plan\", \"plan-20261130-101500.aaaaaa\"), (\"diff\", \"diff-20261130-111500.bbbbbb\")]"'
+check "a review started at the time its folder names, else when its prompt was written" 'jq "[x[\"started\"][:19] for x in p[\"duo\"][\"reviews\"]] == [\"2026-11-29T08:00:00\", \"2026-11-30T09:15:00\", \"2026-11-30T10:15:00\", \"2026-11-30T11:15:00\"]"'
+check "answered: an answer to the newest question; a follow-up with an empty answer is not" 'jq "[x[\"answered\"] for x in p[\"duo\"][\"reviews\"]] == [True, False, True, False]"'
+check "an old plan with no Phase line is unreadable" 'jq "r[\"unreadable\"] == [{\"name\": \"oldone\", \"path\": \"$CC_CREW_PLANS/oldone/plan.md\", \"why\": \"no Phase line\"}]"'
+run report --json
+printf '%s' "$out" > "$tmp/report.json"
+check "report --json alone: only this repository's plans" 'jq "sorted(p) == [\"duo\", \"signed\"]"'
+run report --all
+check "report --all as text: every repository's plans, each naming its own" '[ "$rc" -eq 0 ] && has "$out" "Plans under way in any repository:" && has "$out" "- gone · grilling · held by another session (sess-gon) · /another/place"'
+run report --json --json
+check "a flag given twice is bad usage" '[ "$rc" -eq 2 ]'
+check "report --json never writes a plan file" 'diff -r "$tmp/jplans-before" "$CC_CREW_PLANS" >/dev/null'
+export CC_CREW_PLANS="$tmp/plans"
+
 echo "--- usage"
 run
 check "no command exits 2" '[ "$rc" -eq 2 ]'
