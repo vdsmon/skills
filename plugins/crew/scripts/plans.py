@@ -10,6 +10,7 @@ Usage:
   plans.py progress <plan.md>          (again after work items are added to or taken out of the plan)
   plans.py item <plan.md> <n> <not started|under way|done> [note...]
   plans.py close <plan.md> <done|dropped> <sentence...>
+  plans.py chief                       (run by a session as it takes the chief's role)
   plans.py report [--all] [--json]     (--all: every repository's plans; --json: for programs, shape version 1)
   plans.py badge <session id> [<transcript.jsonl>]
   plans.py turn-end                    (a Stop hook's input on stdin)
@@ -22,11 +23,14 @@ agent's variable ($CLAUDE_CODE_SESSION_ID, $CODEX_THREAD_ID, $ANTIGRAVITY_CONVER
 ~/.claude/plans, are read too: a plan under way stays there until it is done or handed over.
 
 A plan file's first lines sit between its "# " title and its first "## " heading: Phase,
-Waiting on, Repository, Held by, Run, Page. Held by is "<agent> <id>"; a bare id is a Claude session's,
-as every plan held before other agents could hold one says. The script writes those lines and the "## Progress"
-section and nothing else. After every write it derives each touched session's held-name
+Waiting on, Repository, Held by, Run, Page. Held by is "<agent> <id>"; a bare id, as plans held before
+other agents could hold one have, is a Claude session's. In a plan file the script writes those lines
+and the "## Progress" section and nothing else. After every write it derives each touched session's held-name
 file, ~/.claude/.cc-autotitle/held/<session id>, from the plan files as they now stand; only a
 Claude session has one, since cc-autotitle names Claude Code sessions.
+
+chief writes the session's marker, <crew home>/chiefs/<agent>-<id>, <crew home> being $CREW_HOME or
+~/.agents/.crew, so each agent's hooks can tell a chief's session apart whether or not it holds a plan.
 
 report and badge only read: a file they cannot read is listed as not readable, never fatal,
 and the only program they start is git (report alone).
@@ -824,6 +828,23 @@ def cmd_close(plan, args, session):
         print("Unmerged branches and worktrees stay until Victor says to delete them.")
 
 
+def chief_marker(session):
+    return crew_home() / "chiefs" / f"{session[0]}-{session[1]}"
+
+
+def chief(session, cwd=None):
+    """Mark the session as a chief's. Only this command writes a marker: a builder that reads the report never becomes one."""
+    if session is None:
+        raise Unusable(f"chief needs the session: {NAMING}")
+    path = chief_marker(session)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{iso(time.time())} {cwd or os.getcwd()}\n", encoding="utf-8")
+    except OSError as err:
+        raise Unusable(f"cannot write {path}: {err.strerror or err}")
+    return path
+
+
 def old_ledger():
     return Path.home() / ".claude" / ".cc-crew" / "feedback"
 
@@ -1384,6 +1405,10 @@ def main(argv):
         if command == "report" and set(rest) <= {"--all", "--json"} and len(set(rest)) == len(rest):
             everywhere = "--all" in rest
             print(report_json(everywhere=everywhere) if "--json" in rest else report(session, everywhere=everywhere))
+            return 0
+        if command == "chief" and not rest:
+            marker = chief(session)
+            print(f"{shown(session)}: chief engineer, marked in {marker}")
             return 0
         if command == "migrate" and rest in ([], ["--dry-run"]):
             lines, ok = migrate(dry=bool(rest))

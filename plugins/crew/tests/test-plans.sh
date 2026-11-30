@@ -622,6 +622,20 @@ check "a plans home set to the old folder is read once and named as no old folde
 rm -rf "$old"
 export CREW_PLANS="$tmp/plans"
 
+echo "--- the chief's marker"
+export CREW_HOME="$tmp/chiefhome"
+CODEX_THREAD_ID=019a-cx CLAUDE_CODE_SESSION_ID=sess-h as="--agent codex" run chief
+check "chief marks the session it names, by its agent" '[ "$rc" -eq 0 ] && [ -f "$CREW_HOME/chiefs/codex-019a-cx" ] && [ ! -e "$CREW_HOME/chiefs/claude-sess-h" ] && printf "%s" "$out" | grep -q "^codex 019a-cx: chief engineer"'
+as="--session antigravity ag-7" run chief
+check "an Antigravity chief too" '[ "$rc" -eq 0 ] && [ -f "$CREW_HOME/chiefs/antigravity-ag-7" ]'
+CODEX_THREAD_ID=019a-cx CLAUDE_CODE_SESSION_ID=sess-h as= run chief
+check "chief with no agent named refuses and marks no one" '[ "$rc" -eq 2 ] && [ "$(ls "$CREW_HOME/chiefs" | wc -l | tr -d " ")" = 2 ]'
+CLAUDE_CODE_SESSION_ID=sess-builder run report
+CLAUDE_CODE_SESSION_ID=sess-builder run report --all --json
+CODEX_THREAD_ID=cx-builder as="--agent codex" run report
+check "a builder that reads the report gets no marker" '[ ! -e "$CREW_HOME/chiefs/claude-sess-builder" ] && [ ! -e "$CREW_HOME/chiefs/codex-cx-builder" ] && [ "$(ls "$CREW_HOME/chiefs" | wc -l | tr -d " ")" = 2 ]'
+unset CREW_HOME
+
 echo "--- migrate"
 export CREW_PLANS="$tmp/mplans" CREW_HOME="$tmp/crewhome"
 old="$HOME/.claude/plans"
