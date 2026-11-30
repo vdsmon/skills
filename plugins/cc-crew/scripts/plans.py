@@ -973,8 +973,9 @@ def plan_record(plan, named):
         "name": plan.name, "path": str(plan.path), "repository": plan.first("Repository") if named else None,
         "phase": phase, "phase_text": sentence,
         "waiting_on": {"who": waiting[0], "what": waiting[1]} if waiting else None,
-        # Signing a plan sets its phase to awaiting approval without a Waiting on line.
-        "waits_on_victor": bool(waiting and mentions_victor(waiting[0])) or phase == "awaiting approval",
+        # A Waiting on line decides alone; without one, a plan awaiting approval waits on Victor, since
+        # signing sets that phase and writes no such line.
+        "waits_on_victor": mentions_victor(waiting[0]) if waiting else phase == "awaiting approval",
         "items_done": done, "items_total": total,
         "holder_session": held,
         "holder_name": seen[0] if seen else None,
