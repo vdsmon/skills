@@ -214,10 +214,14 @@ run_claude() { # <folder> <answer-file> <log-file> <prompt>
   printed_verdict $? "$2" "$3" "$USAGE_CLAUDE"
 }
 
-# Plan mode lets Antigravity read and never edit. --mode comes before -p, which may
-# take the prompt as its value.
+# Plan mode alone is not enough headless: a terminal command needs a permission -p
+# cannot ask for, and the run ends with no output. Denying every command and every
+# file write, for this session only, leaves Antigravity its file-reading tools; its
+# terminal sandbox would not do, since a sandboxed command may write the workspace.
+# --mode comes before -p, which may take the prompt as its value.
+AGY_READ_ONLY='{"permissions":{"deny":["command(*)","write_file(*)"]}}'
 run_antigravity() { # <folder> <answer-file> <log-file> <prompt>
-  (cd "$1" && agy --mode plan -p "$4") </dev/null >"$2" 2>"$3"
+  (cd "$1" && agy --mode plan --settings "$AGY_READ_ONLY" -p "$4") </dev/null >"$2" 2>"$3"
   printed_verdict $? "$2" "$3" "$USAGE_ANTIGRAVITY"
 }
 

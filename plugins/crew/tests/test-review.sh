@@ -66,6 +66,9 @@ case \${$2:-ok} in
   usage) echo "$3"; exit 1 ;;
   usage0) echo "$3"; exit 0 ;;
   fail) echo "Error: something broke" >&2; exit 1 ;;
+  # Recorded from agy 2026-11-30: a short whole review, and a headless run whose command was denied.
+  short) echo "No blockers."; echo; echo "The diff in [diff.patch](file:///tmp/x/diff.patch) updates kettle from cold to warm, which matches the principle with no concrete failures identified."; exit 0 ;;
+  denied) echo 'jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied. Add an allow-rule under permissions.allow in settings.json (e.g. command(<target>)). Alternatively, re-run with --dangerously-skip-permissions to auto-approve all tools.' >&2; exit 0 ;;
 esac
 EOF
   chmod +x "$tmp/bin/$1"
@@ -183,8 +186,13 @@ check "claude's printed answer becomes the answer file, with the reminder and it
 check "a review that quotes the usage words is still an answer" 'grep -q "hit your limit" "$last"'
 FAKE_CLAUDE=usage run ok plan "$tmp/plan-codex.md" "$tmp/out"
 check "claude out of usage: antigravity reads it, in plan mode, in the folder" '[ "$rc" -eq 0 ] && [ "$(who 1)" = claude ] && [ "$(who 2)" = agy ] && has_args "$FAKE_ARGS/2" --mode plan && [ "$(cat "$FAKE_ARGS/2/cwd")" = "$(dirname "$last")" ] && [ ! -s "$FAKE_ARGS/2/stdin" ]'
-check "the mode comes before -p, which carries the prompt" '[ "$(cat "$FAKE_ARGS/2/01")" = --mode ] && [ "$(cat "$FAKE_ARGS/2/03")" = -p ] && prompt_of "$FAKE_ARGS/2" | grep -q "^Stand-in plan template"'
+check "the mode and settings come before -p, which carries the prompt" '[ "$(cat "$FAKE_ARGS/2/01")" = --mode ] && [ "$(cat "$FAKE_ARGS/2/03")" = --settings ] && [ "$(cat "$FAKE_ARGS/2/05")" = -p ] && prompt_of "$FAKE_ARGS/2" | grep -q "^Stand-in plan template"'
+check "antigravity runs with every command and every file write denied, for the session only" 'has_args "$FAKE_ARGS/2" --settings "{\"permissions\":{\"deny\":[\"command(*)\",\"write_file(*)\"]}}"'
 check "the answer's last line says claude was out of usage" '[ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by codex). claude was out of usage." ] && printf "%s" "$err" | grep -q "claude was out of usage; antigravity read it"'
+FAKE_CLAUDE=usage FAKE_AGY=short run ok plan "$tmp/plan-codex.md" "$tmp/out"
+check "a short whole review from antigravity, as recorded live, is an answer" '[ "$rc" -eq 0 ] && [ "$(who 2)" = agy ] && head -n 1 "$last" | grep -qx "No blockers."'
+FAKE_CLAUDE=usage FAKE_AGY=denied run ok plan "$tmp/plan-codex.md" "$tmp/out"
+check "an antigravity run that ends with no output is a failure, with its log, not an answer" '[ "$rc" -eq 4 ] && printf "%s" "$err" | grep -q "no output produced" && [ -z "$last" ]'
 FAKE_CLAUDE=usage0 run ok plan "$tmp/plan-codex.md" "$tmp/out"
 check "a usage line printed with exit 0 is a refusal, not an answer" '[ "$rc" -eq 0 ] && [ "$(who 2)" = agy ]'
 printf '#!/usr/bin/env bash\nn=$(( $(ls "$FAKE_ARGS" | wc -l) + 1 )); mkdir -p "$FAKE_ARGS/$n"; echo claude > "$FAKE_ARGS/$n/who"\necho "You'"'"'ve hit your monthly spend limit"; exit 1\n' > "$tmp/bin/claude.spend"
