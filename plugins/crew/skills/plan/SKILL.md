@@ -28,7 +28,7 @@ Name things by what they are. Number only what will be referred to, and write sh
 
 ## 2. Have it reviewed
 
-Send the plan to the reviewer: run, in the background, `"${CLAUDE_PLUGIN_ROOT}/scripts/review.sh" plan <plan.md>`. It reads the principle from the file and puts its answers in `reviews/` beside it; the last line it prints is the answer file. Exit 3 means Codex is out of usage: the last line is then the folder the script prepared, and that folder goes to `cc-crew:reviewer-fallback`. Weigh what comes back before fixing anything: is the failure real, and is the guard worth it? A pass with no blocker ends the review. A second fix to the same spot is a stop: the design is in question, so change the design or drop the fix. A third pass that still finds a blocker goes to the user.
+Send the plan to the reviewer: run, in the background, `"${CLAUDE_PLUGIN_ROOT}/scripts/review.sh" plan <plan.md>`. It reads the principle from the file and puts its answers in `reviews/` beside it; the last line it prints is the answer file. Exit 3 means Codex is out of usage: the last line is then the folder the script prepared, and that folder goes to `crew:reviewer-fallback`. Weigh what comes back before fixing anything: is the failure real, and is the guard worth it? A pass with no blocker ends the review. A second fix to the same spot is a stop: the design is in question, so change the design or drop the fix. A third pass that still finds a blocker goes to the user.
 
 ## 3. Build the page
 
@@ -50,7 +50,7 @@ Experiments that run side by side are work items marked `Runs with:`, which the 
 1. Record his approval in the sign-off's Approved line, which holds his words and nothing else, and in a paragraph below the two lines which published version of the page he approved and anything agreed after it.
 2. `plans.py phase <plan.md> building`, then `plans.py progress <plan.md>`, which writes one line per work item into the file's Progress section. Run the page script and publish.
 3. Cut the briefs: `python3 "${CLAUDE_SKILL_DIR}/scripts/cut_briefs.py" <plan.md> <out-dir>`.
-4. Start a `cc-crew:builder` for each brief and give it the brief's path, not its text or a summary of it: a file cannot be paraphrased. Items marked to run together each get their own worktree.
+4. Start a `crew:builder` for each brief and give it the brief's path, not its text or a summary of it: a file cannot be paraphrased. Items marked to run together each get their own worktree.
 
 ## 5. While it is built
 

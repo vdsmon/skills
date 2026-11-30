@@ -10,9 +10,9 @@ check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 
 tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/plans-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
-export HOME="$tmp/home" CC_CREW_PLANS="$tmp/plans" CLAUDE_CODE_SESSION_ID=sess-a LC_ALL=C
+export HOME="$tmp/home" CREW_PLANS="$tmp/plans" CLAUDE_CODE_SESSION_ID=sess-a LC_ALL=C
 unset GIT_DIR GIT_WORK_TREE
-mkdir -p "$HOME" "$CC_CREW_PLANS" "$tmp/work"
+mkdir -p "$HOME" "$CREW_PLANS" "$tmp/work"
 cd "$tmp/work" || exit 1
 held="$HOME/.claude/.cc-autotitle/held"
 
@@ -23,8 +23,8 @@ run() {
 }
 has() { printf '%s\n' "$1" | grep -qxF -- "$2"; }
 # plan <name>: a plan written before this script, from stdin.
-plan() { mkdir -p "$CC_CREW_PLANS/$1"; cat > "$CC_CREW_PLANS/$1/plan.md"; }
-f="$CC_CREW_PLANS/kettle/plan.md"
+plan() { mkdir -p "$CREW_PLANS/$1"; cat > "$CREW_PLANS/$1/plan.md"; }
+f="$CREW_PLANS/kettle/plan.md"
 
 plan kettle <<'EOF'
 # kettle
@@ -64,10 +64,10 @@ plan Bad_Name <<'EOF'
 
 Phase: grilling.
 EOF
-cp "$CC_CREW_PLANS/Bad_Name/plan.md" "$tmp/before.md"
-run hold "$CC_CREW_PLANS/Bad_Name/plan.md"
-check "a name that does not fit is refused, naming the rule" '[ "$rc" -eq 1 ] && printf "%s" "$err" | grep -q "kebab-case (lowercase letters, digits and hyphens), at most 40 characters" && cmp -s "$tmp/before.md" "$CC_CREW_PLANS/Bad_Name/plan.md"'
-rm -rf "$CC_CREW_PLANS/Bad_Name"
+cp "$CREW_PLANS/Bad_Name/plan.md" "$tmp/before.md"
+run hold "$CREW_PLANS/Bad_Name/plan.md"
+check "a name that does not fit is refused, naming the rule" '[ "$rc" -eq 1 ] && printf "%s" "$err" | grep -q "kebab-case (lowercase letters, digits and hyphens), at most 40 characters" && cmp -s "$tmp/before.md" "$CREW_PLANS/Bad_Name/plan.md"'
+rm -rf "$CREW_PLANS/Bad_Name"
 CLAUDE_CODE_SESSION_ID= run hold "$f"
 check "hold without a session exits 2" '[ "$rc" -eq 2 ] && printf "%s" "$err" | grep -q "CLAUDE_CODE_SESSION_ID"'
 
@@ -113,9 +113,9 @@ plan cup <<'EOF'
 
 ### Work item 1 Only
 EOF
-run phase "$CC_CREW_PLANS/cup/plan.md" grilling
-run progress "$CC_CREW_PLANS/cup/plan.md"
-check "a title with no blank line and an empty Progress section from a template" '[ "$(cat "$CC_CREW_PLANS/cup/plan.md")" = "# cup
+run phase "$CREW_PLANS/cup/plan.md" grilling
+run progress "$CREW_PLANS/cup/plan.md"
+check "a title with no blank line and an empty Progress section from a template" '[ "$(cat "$CREW_PLANS/cup/plan.md")" = "# cup
 
 Phase: grilling.
 
@@ -126,7 +126,7 @@ Phase: grilling.
 ## Work
 
 ### Work item 1 Only" ]'
-rm -rf "$CC_CREW_PLANS/cup"
+rm -rf "$CREW_PLANS/cup"
 
 echo "--- wait and go"
 run wait "$f" "Victor: the merge of #121"
@@ -173,10 +173,10 @@ check "the whole file is as expected" 'cmp -s "$f" "$tmp/expected.md" || diff "$
 
 echo "--- report and badge"
 run report
-check "report: this repository's plan, its work items, its wait and its holder" '[ "$out" = "<cc-crew-plans>
+check "report: this repository's plan, its work items, its wait and its holder" '[ "$out" = "<crew-plans>
 Plans under way in $tmp/work:
 - kettle · building · 0 of 3 done · waiting on Victor: the merge of #121 · held by this session
-</cc-crew-plans>" ]'
+</crew-plans>" ]'
 run badge sess-a
 check "badge: name, phase, counts, and what waits on Victor" '[ "$out" = " · kettle · 🔨 0/3 · ✋ the merge of #121" ] && [ "$rc" -eq 0 ]'
 run wait "$f" "Victor: his word on the spout, the lid and the handle"
@@ -281,13 +281,13 @@ plan oddone <<EOF
 Phase: simmering.
 Repository: $tmp/work
 EOF
-mkdir -p "$CC_CREW_PLANS/broken" && printf '# broken\n\nPhase: \xff\xfe.\n' > "$CC_CREW_PLANS/broken/plan.md"
+mkdir -p "$CREW_PLANS/broken" && printf '# broken\n\nPhase: \xff\xfe.\n' > "$CREW_PLANS/broken/plan.md"
 mkdir -p "$HOME/.claude/projects/-x"
 printf '{"type":"custom-title","customTitle":"old-name","sessionId":"sess-b"}\n{"type":"user"}\n{"type":"custom-title","customTitle":"teapot","sessionId":"sess-b"}\n{"type":"assistant"}\n' > "$HOME/.claude/projects/-x/sess-b.jsonl"
 touch -t "$(date -v-3H -v-5M +%Y%m%d%H%M.%S)" "$HOME/.claude/projects/-x/sess-b.jsonl"
-cp -R "$CC_CREW_PLANS" "$tmp/plans-before"
+cp -R "$CREW_PLANS" "$tmp/plans-before"
 run report
-check "report: every case in one" '[ "$out" = "<cc-crew-plans>
+check "report: every case in one" '[ "$out" = "<crew-plans>
 Plans under way in $tmp/work:
 - kettle · building · 0 of 3 done · held by this session
 - mug · building · held by another session (01234567)
@@ -297,8 +297,8 @@ Plans under way in $tmp/work:
 Not readable (Phase line not one of the five): oddone.
 Not readable (cannot be read): broken.
 Not readable (no Phase line): oldone.
-</cc-crew-plans>" ] && [ "$rc" -eq 0 ]'
-check "report and badge never write a plan file" 'python3 "$plans" badge sess-a >/dev/null && diff -r "$tmp/plans-before" "$CC_CREW_PLANS" >/dev/null'
+</crew-plans>" ] && [ "$rc" -eq 0 ]'
+check "report and badge never write a plan file" 'python3 "$plans" badge sess-a >/dev/null && diff -r "$tmp/plans-before" "$CREW_PLANS" >/dev/null'
 mkdir -p "$tmp/elsewhere"
 out=$(cd "$tmp/elsewhere" && python3 "$plans" report --session sess-a)
 check "another repository: nothing under way here, the others counted, the unreadable listed" '[ "$(printf "%s\n" "$out" | sed -n 2,3p)" = "No plan under way in $tmp/elsewhere.
@@ -315,13 +315,13 @@ if command -v git >/dev/null; then
 
 Phase: grilling.
 EOF
-  (cd "$tmp/repo-wt/" && python3 "$plans" hold "$CC_CREW_PLANS/pot/plan.md" >/dev/null)
-  check "hold from a worktree names the main checkout" 'grep -qxF "Repository: $tmp/repo" "$CC_CREW_PLANS/pot/plan.md"'
+  (cd "$tmp/repo-wt/" && python3 "$plans" hold "$CREW_PLANS/pot/plan.md" >/dev/null)
+  check "hold from a worktree names the main checkout" 'grep -qxF "Repository: $tmp/repo" "$CREW_PLANS/pot/plan.md"'
   out=$(cd "$tmp/repo" && python3 "$plans" report)
   check "report in the main checkout lists it" 'printf "%s\n" "$out" | grep -qxF -- "- pot · grilling · held by this session"'
-  (cd "$tmp/work" && python3 "$plans" hold "$CC_CREW_PLANS/pot/plan.md" --session sess-taker >/dev/null)
-  check "taking a plan over from another folder keeps its repository" 'grep -qxF "Repository: $tmp/repo" "$CC_CREW_PLANS/pot/plan.md" && grep -qxF "Held by: sess-taker" "$CC_CREW_PLANS/pot/plan.md"'
-  (cd "$tmp/work" && python3 "$plans" hold "$CC_CREW_PLANS/pot/plan.md" >/dev/null)  # back to the session the next checks use
+  (cd "$tmp/work" && python3 "$plans" hold "$CREW_PLANS/pot/plan.md" --session sess-taker >/dev/null)
+  check "taking a plan over from another folder keeps its repository" 'grep -qxF "Repository: $tmp/repo" "$CREW_PLANS/pot/plan.md" && grep -qxF "Held by: sess-taker" "$CREW_PLANS/pot/plan.md"'
+  (cd "$tmp/work" && python3 "$plans" hold "$CREW_PLANS/pot/plan.md" >/dev/null)  # back to the session the next checks use
   # Two submodules of one repository share the folder above their git data; each is its own repository.
   git init -q "$tmp/sup" && git -C "$tmp/sup" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
   for sub in api web; do
@@ -331,26 +331,26 @@ EOF
 
 Phase: grilling.
 EOF
-    (cd "$tmp/sup/$sub" && python3 "$plans" hold "$CC_CREW_PLANS/pan-$sub/plan.md" --session sess-sub >/dev/null)
+    (cd "$tmp/sup/$sub" && python3 "$plans" hold "$CREW_PLANS/pan-$sub/plan.md" --session sess-sub >/dev/null)
   done
   out=$(cd "$tmp/sup/api" && python3 "$plans" report --session sess-sub)
   check "two submodules of one repository are two repositories" 'printf "%s\n" "$out" | grep -qxF -- "- pan-api · grilling · held by this session" && ! printf "%s\n" "$out" | grep -q "pan-web" && printf "%s\n" "$out" | grep -q "in another repository\|in other repositories"'
 fi
 
 echo "--- held names: the plan written to last, takeovers"
-touch -t 202601010000 "$CC_CREW_PLANS/pot/plan.md" 2>/dev/null
+touch -t 202601010000 "$CREW_PLANS/pot/plan.md" 2>/dev/null
 run item "$f" 1 under way
 check "after a write the session carries the plan it wrote to last" '[ "$(cat "$held/sess-a")" = kettle ]'
 run badge sess-a
 check "the badge shows the same plan" '[ "$out" = " · kettle · 🔨 0/3" ]'
-[ -f "$CC_CREW_PLANS/pot/plan.md" ] && {
-  run phase "$CC_CREW_PLANS/pot/plan.md" building
+[ -f "$CREW_PLANS/pot/plan.md" ] && {
+  run phase "$CREW_PLANS/pot/plan.md" building
   check "writing another held plan moves the name to it" '[ "$(cat "$held/sess-a")" = pot ] && [ "$(python3 "$plans" badge sess-a)" = " · pot · 🔨" ]'
-  CLAUDE_CODE_SESSION_ID=sess-z run hold "$CC_CREW_PLANS/pot/plan.md"
+  CLAUDE_CODE_SESSION_ID=sess-z run hold "$CREW_PLANS/pot/plan.md"
   check "a takeover: the new holder carries the name, the old holder goes back to its other plan" '[ "$rc" -eq 0 ] && [ "$(cat "$held/sess-z")" = pot ] && [ "$(cat "$held/sess-a")" = kettle ] && printf "%s" "$out" | grep -q "taken over from sess-a"'
 }
 printf 'teapot\n' > "$held/sess-b"
-CLAUDE_CODE_SESSION_ID=sess-z run hold "$CC_CREW_PLANS/teapot/plan.md"
+CLAUDE_CODE_SESSION_ID=sess-z run hold "$CREW_PLANS/teapot/plan.md"
 check "sess-b holds nothing after its plan is taken over: no held-name file" '[ ! -e "$held/sess-b" ]'
 
 echo "--- close"
@@ -364,11 +364,11 @@ run item "$f" 3 done
 run close "$f" done Merged.
 check "a work item with no Progress line keeps the plan from done" '[ "$rc" -eq 1 ] && printf "%s" "$err" | grep -q "work item 4 has no Progress line"'
 run progress "$f"; run item "$f" 4 done
-mkdir -p "$CC_CREW_PLANS/kettle/reviews/plan-1.a" "$CC_CREW_PLANS/kettle/reviews/plan-2.b" "$CC_CREW_PLANS/kettle/reviews/diff-1.c" "$CC_CREW_PLANS/kettle/reviews/diff-2.d" "$CC_CREW_PLANS/kettle/reviews/grilling-1.e"
-touch "$CC_CREW_PLANS/kettle/reviews/plan-1.a/answer.md" "$CC_CREW_PLANS/kettle/reviews/plan-2.b/answer.md" "$CC_CREW_PLANS/kettle/reviews/diff-1.c/answer.md" "$CC_CREW_PLANS/kettle/reviews/grilling-1.e/answer.md"
-CLAUDE_CODE_SESSION_ID=sess-a run phase "$CC_CREW_PLANS/mug/plan.md" building
-sed -i '' 's/^Held by: 0123456789abcdef$/Held by: sess-a/' "$CC_CREW_PLANS/mug/plan.md"
-touch -t 202601010000 "$CC_CREW_PLANS/mug/plan.md"
+mkdir -p "$CREW_PLANS/kettle/reviews/plan-1.a" "$CREW_PLANS/kettle/reviews/plan-2.b" "$CREW_PLANS/kettle/reviews/diff-1.c" "$CREW_PLANS/kettle/reviews/diff-2.d" "$CREW_PLANS/kettle/reviews/grilling-1.e"
+touch "$CREW_PLANS/kettle/reviews/plan-1.a/answer.md" "$CREW_PLANS/kettle/reviews/plan-2.b/answer.md" "$CREW_PLANS/kettle/reviews/diff-1.c/answer.md" "$CREW_PLANS/kettle/reviews/grilling-1.e/answer.md"
+CLAUDE_CODE_SESSION_ID=sess-a run phase "$CREW_PLANS/mug/plan.md" building
+sed -i '' 's/^Held by: 0123456789abcdef$/Held by: sess-a/' "$CREW_PLANS/mug/plan.md"
+touch -t 202601010000 "$CREW_PLANS/mug/plan.md"
 run close "$f" done Merged as pull request 9.
 check "close exits 0" '[ "$rc" -eq 0 ]'
 check "the phase and its sentence are set, Held by is gone" 'grep -qxF "Phase: done. Merged as pull request 9." "$f" && ! grep -q "^Held by:" "$f"'
@@ -378,8 +378,8 @@ check "done says nothing about unmerged branches" '! printf "%s" "$out" | grep -
 check "the session now carries the other plan it holds" '[ "$(cat "$held/sess-a")" = mug ]'
 run report
 check "a done plan leaves the report" '! printf "%s" "$out" | grep -q "kettle"'
-run close "$CC_CREW_PLANS/mug/plan.md" dropped Victor chose another design.
-check "dropped needs no work item done and keeps unmerged work" '[ "$rc" -eq 0 ] && grep -qxF "Phase: dropped. Victor chose another design." "$CC_CREW_PLANS/mug/plan.md" && printf "%s" "$out" | grep -q "Unmerged branches and worktrees stay until Victor says to delete them."'
+run close "$CREW_PLANS/mug/plan.md" dropped Victor chose another design.
+check "dropped needs no work item done and keeps unmerged work" '[ "$rc" -eq 0 ] && grep -qxF "Phase: dropped. Victor chose another design." "$CREW_PLANS/mug/plan.md" && printf "%s" "$out" | grep -q "Unmerged branches and worktrees stay until Victor says to delete them."'
 check "a session that holds nothing loses its held-name file" '[ ! -e "$held/sess-a" ] && [ -z "$(python3 "$plans" badge sess-a)" ]'
 run close "$f" done
 check "close without a sentence exits 2" '[ "$rc" -eq 2 ]'
@@ -396,7 +396,7 @@ Phase: building.
 
 ### Work item 2 Saucer (builder)
 EOF
-c="$CC_CREW_PLANS/cup/plan.md"
+c="$CREW_PLANS/cup/plan.md"
 run progress "$c"
 run item "$c" 1 done
 grep -v '^### Work item 2' "$c" > "$tmp/cup.md" && cp "$tmp/cup.md" "$c"
@@ -408,7 +408,7 @@ run close "$c" done "Shipped."
 check "a line left from a work item taken out does not hold the close" '[ "$rc" -eq 0 ] && grep -qxF "Phase: done. Shipped." "$c" && printf "%s" "$out" | grep -q "^Stamp: 1 work items"'
 
 echo "--- report --all --json"
-export CC_CREW_PLANS="$tmp/jplans"
+export CREW_PLANS="$tmp/jplans"
 plan duo <<EOF
 # duo
 
@@ -465,7 +465,7 @@ plan lid <<'EOF'
 
 Phase: dropped. Not needed.
 EOF
-r="$CC_CREW_PLANS/duo/reviews"
+r="$CREW_PLANS/duo/reviews"
 mkdir -p "$r/plan-20261130-101500.aaaaaa" "$r/diff-20261130-111500.bbbbbb" "$r/grilling-20261130-091500.cccccc" "$r/neon-20261130-120000" "$r/plan-1" "$r/notes-20261130-130000"
 printf 'read it\n' > "$r/plan-20261130-101500.aaaaaa/prompt.md"; printf 'fine\n' > "$r/plan-20261130-101500.aaaaaa/answer.md"
 for x in prompt answer question-2 answer-2 question-3; do printf 'text\n' > "$r/diff-20261130-111500.bbbbbb/$x.md"; done
@@ -481,7 +481,7 @@ mkdir -p "$pdir" "$HOME/.claude/projects/-y"
 printf '{"type":"user","cwd":"%s"}\n{"type":"custom-title","customTitle":"duo"}\n{"type":"user","cwd":"%s"}\n{"type":"user","cwd":"%s/sub"}\n' "$tmp/work" "$wt" "$wt" > "$pdir/sess-live.jsonl"
 printf '{"type":"user","cwd":"/nowhere/like/it"}\n' > "$HOME/.claude/projects/-y/sess-old.jsonl"
 touch -t 202611200930.00 "$HOME/.claude/projects/-y/sess-old.jsonl"
-cp -R "$CC_CREW_PLANS" "$tmp/jplans-before"
+cp -R "$CREW_PLANS" "$tmp/jplans-before"
 run report --all --json
 printf '%s' "$out" > "$tmp/report.json"
 # jq <python expression over r, the parsed report>: true when it holds.
@@ -500,7 +500,7 @@ check "a holder with no transcript: session only" 'jq "p[\"gone\"][\"holder_sess
 check "reviews: review.sh folders and other reads with a prompt, oldest first, with their kind" 'jq "[(x[\"kind\"], x[\"folder\"].rsplit(\"/\", 1)[1]) for x in p[\"duo\"][\"reviews\"]] == [(\"plan\", \"plan-1\"), (\"grilling\", \"grilling-20261130-091500.cccccc\"), (\"plan\", \"plan-20261130-101500.aaaaaa\"), (\"diff\", \"diff-20261130-111500.bbbbbb\"), (\"neon\", \"neon-20261130-120000\")]"'
 check "a review started at the time its folder names, else when its prompt was written" 'jq "[x[\"started\"][:19] for x in p[\"duo\"][\"reviews\"]] == [\"2026-11-29T08:00:00\", \"2026-11-30T09:15:00\", \"2026-11-30T10:15:00\", \"2026-11-30T11:15:00\", \"2026-11-30T12:00:00\"]"'
 check "answered: an answer to the newest question; a follow-up with an empty answer is not" 'jq "[x[\"answered\"] for x in p[\"duo\"][\"reviews\"]] == [True, False, True, False, True]"'
-check "an old plan with no Phase line is unreadable" 'jq "r[\"unreadable\"] == [{\"name\": \"oldone\", \"path\": \"$CC_CREW_PLANS/oldone/plan.md\", \"why\": \"no Phase line\"}]"'
+check "an old plan with no Phase line is unreadable" 'jq "r[\"unreadable\"] == [{\"name\": \"oldone\", \"path\": \"$CREW_PLANS/oldone/plan.md\", \"why\": \"no Phase line\"}]"'
 run report --json
 printf '%s' "$out" > "$tmp/report.json"
 check "report --json alone: only this repository's plans, and those naming none" 'jq "sorted(p) == [\"duo\", \"publishing\", \"signed\"]"'
@@ -508,15 +508,15 @@ run report --all
 check "report --all as text: every repository's plans, each naming its own" '[ "$rc" -eq 0 ] && has "$out" "Plans under way in any repository:" && has "$out" "- gone · grilling · held by another session (sess-gon) · /another/place"'
 run report --json --json
 check "a flag given twice is bad usage" '[ "$rc" -eq 2 ]'
-check "report --json never writes a plan file" 'diff -r "$tmp/jplans-before" "$CC_CREW_PLANS" >/dev/null'
-export CC_CREW_PLANS="$tmp/plans"
+check "report --json never writes a plan file" 'diff -r "$tmp/jplans-before" "$CREW_PLANS" >/dev/null'
+export CREW_PLANS="$tmp/plans"
 
 echo "--- usage"
 run
 check "no command exits 2" '[ "$rc" -eq 2 ]'
 run phase "$tmp/missing.md" building
 check "a missing file exits 2" '[ "$rc" -eq 2 ] && printf "%s" "$err" | grep -q "cannot read"'
-CC_CREW_PLANS="$tmp/none" run report
+CREW_PLANS="$tmp/none" run report
 check "report with no plans folder" '[ "$rc" -eq 0 ] && has "$out" "No plan under way in $tmp/work."'
 
 if [ "$fail" -ne 0 ]; then echo "test-plans: FAILED"; exit 1; fi

@@ -14,7 +14,7 @@ Usage:
   plans.py turn-end                    (a Stop hook's input on stdin)
 
 The session is $CLAUDE_CODE_SESSION_ID, or --session <id> anywhere on the line. Plans are
-<plans>/<name>/plan.md, <plans> being $CC_CREW_PLANS or ~/.claude/plans.
+<plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.claude/plans.
 
 A plan file's first lines sit between its "# " title and its first "## " heading: Phase,
 Waiting on, Repository, Held by, Page. The script writes those lines and the "## Progress"
@@ -65,7 +65,7 @@ class Unusable(Exception):
 
 
 def plans_root():
-    return Path(os.environ.get("CC_CREW_PLANS") or str(Path.home() / ".claude" / "plans")).expanduser()
+    return Path(os.environ.get("CREW_PLANS") or str(Path.home() / ".claude" / "plans")).expanduser()
 
 
 def held_dir():
@@ -886,7 +886,7 @@ def report(session, cwd=None, everywhere=False):
     for path, why in unreadable_files:
         unreadable.setdefault(why, []).append(path.parent.name)
     where = repo or "any repository"
-    lines = ["<cc-crew-plans>"]
+    lines = ["<crew-plans>"]
     lines += [f"Plans under way in {where}:"] + here if here else [f"No plan under way in {where}."]
     if elsewhere == 1:
         lines.append("1 plan under way in another repository.")
@@ -894,7 +894,7 @@ def report(session, cwd=None, everywhere=False):
         lines.append(f"{elsewhere} plans under way in other repositories.")
     for why, names in sorted(unreadable.items()):
         lines.append(f"Not readable ({why}): {', '.join(names)}.")
-    lines.append("</cc-crew-plans>")
+    lines.append("</crew-plans>")
     return "\n".join(lines)
 
 
@@ -1019,7 +1019,7 @@ def stamp(entry):
 
 
 def short_agent(kind):
-    """cc-crew:builder -> builder."""
+    """crew:builder -> builder."""
     return (kind or "agent").rsplit(":", 1)[-1]
 
 

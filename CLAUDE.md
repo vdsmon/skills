@@ -69,7 +69,7 @@ The body is a prompt, not docs: second-person imperative. Keep this file and eve
 
 **Progressive disclosure**: move reference content out of SKILL.md into sibling files (see `plugins/humanize/skills/humanize/references/`). Keep references one level deep: chains of `.md` -> `.md` -> `.md` cause partial reads. Aim for 100 lines or fewer in SKILL.md.
 
-**Helper scripts**: put deterministic logic in `skills/<skill>/scripts/`, or in the plugin's `scripts/` when several skills share it, and have the skill call it (e.g. `plugins/cc-wrap-up/scripts/baseline.sh`). Otherwise the model re-interprets the prose on every run. A rule that matters and that agents follow unreliably also goes in the script the work passes through at that moment, not in one more line of prose: a check where the script can decide by itself, otherwise a reminder in its output that asks for a visible line (cc-crew's `review.sh` does both).
+**Helper scripts**: put deterministic logic in `skills/<skill>/scripts/`, or in the plugin's `scripts/` when several skills share it, and have the skill call it (e.g. `plugins/cc-wrap-up/scripts/baseline.sh`). Otherwise the model re-interprets the prose on every run. A rule that matters and that agents follow unreliably also goes in the script the work passes through at that moment, not in one more line of prose: a check where the script can decide by itself, otherwise a reminder in its output that asks for a visible line (crew's `review.sh` does both).
 
 **Dynamic context injection** (cc- only): `` !`cmd` `` inline or `` ```! `` fenced blocks in the skill body run shell commands, and their output replaces the placeholder before the model reads the skill. Use `${CLAUDE_SKILL_DIR}` for script paths, `$ARGUMENTS` / `$0` for user args.
 
@@ -92,7 +92,7 @@ Hooks live in cc- plugins, or in a portable plugin that works without them (abov
 
 These plugins started as copies of other repos. Upstream is read, never merged: look at it from time to time, port by hand what is worth having, and name the source in the commit body as `ported from <repo>@<sha> (<version>)`.
 
-- `mattpocock/skills`: cc-crew's grilling started from its grilling, grill-with-docs and domain-modeling skills, and is now the crew's own text.
+- `mattpocock/skills`: crew's grilling started from its grilling, grill-with-docs and domain-modeling skills, and is now the crew's own text.
 - `NahumLitvin/prismantis` and `pro-vi/cc-stretch`: cc-dazzle. Upstream is read, never merged: start from the "Last checked" versions in `docs/upstreams.md`, port fixes and useful or cool features with their upstream tests, leave out only what cannot apply or fights cc-dazzle's fixed look, then record both lists there and move the rows forward. Porting effort, a needed rewrite, or an existing button that does the same job are never reasons to leave a feature out. `hooks/vendor/` is built by `mise run vendor:dazzle` from `scripts/dazzle-vendor/` (upstream's build script with cc-dazzle's output paths, see `docs/upstreams.md`) and committed: the bundles are upstream's byte for byte, so rebuild them, never edit them.
 - `xl0/grok-mermaid`: cc-dazzle's flowchart and state diagram drawer, `hooks/flow/`. Its parser, canvas and ranking remain; the placement and routing are cc-dazzle's own, held by the checks in `flow/checks.ts`. From upstream only parser fixes and new syntax are worth reading (see `docs/upstreams.md`).
 

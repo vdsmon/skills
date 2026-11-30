@@ -1,5 +1,5 @@
 #!/bin/bash
-# Status line badge: prints "⚓ chief" when /cc-crew:chief-engineer was typed in this session, nothing otherwise,
+# Status line badge: prints "⚓ chief" when /crew:chief-engineer was typed in this session, nothing otherwise,
 # followed by the plan the session holds, where it stands and what the session is doing now (plans.py badge).
 # Reads Claude Code's status line JSON on stdin, so it works as a ccstatusline custom-command widget (with preserve colors on)
 # or from any statusLine command.

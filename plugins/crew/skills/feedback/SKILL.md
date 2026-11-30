@@ -32,4 +32,4 @@ The script adds the time and the repository, and writes the entry as its own fil
 
 ## 3. Say so and go on
 
-Tell him in one line that it is filed, then carry on with the work in hand. It is discussed and acted on later, in `/cc-crew:apply-feedback`.
+Tell him in one line that it is filed, then carry on with the work in hand. It is discussed and acted on later, in `/crew:apply-feedback`.

@@ -5,7 +5,7 @@ Usage:
   record.py start <name> <subject...>
   record.py check <plan.md>
 
-start creates <plans>/<name>/plan.md, <plans> being $CC_CREW_PLANS or ~/.claude/plans,
+start creates <plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.claude/plans,
 holds it for the session as plans.py hold does, then checks it. The name must fit the
 plan name rule, checked before anything is created. A file that already exists is left
 untouched, not held, and only checked, so a second session continues the same record

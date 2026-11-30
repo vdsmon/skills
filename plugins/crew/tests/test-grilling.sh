@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline checks for the grilling's record.py: start writes the skeleton under
-# $CC_CREW_PLANS (or ~/.claude/plans), holds it for the session, refuses a name that does
+# $CREW_PLANS (or ~/.claude/plans), holds it for the session, refuses a name that does
 # not fit and leaves an existing record untouched; check
 # refuses each failure it knows by line, prints its four lines in order, and reads
 # nothing outside the Terms, Decisions, Open and Set aside sections.
@@ -12,7 +12,7 @@ check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 
 tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/grilling-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
-export HOME="$tmp/home" CC_CREW_PLANS="$tmp/plans" CLAUDE_CODE_SESSION_ID=sess-g LC_ALL=C
+export HOME="$tmp/home" CREW_PLANS="$tmp/plans" CLAUDE_CODE_SESSION_ID=sess-g LC_ALL=C
 mkdir -p "$HOME" "$tmp/work"
 cd "$tmp/work" || exit 1
 reminder='Before this round goes out, print "New words:" with each term in it that the user has not used or agreed to, or "New words: none". Agreed so far: the words above, and the words of the repo'"'"'s glossary when it has one.'
@@ -91,8 +91,8 @@ check "a name over 40 characters is refused" '[ "$rc" -eq 1 ]'
 CLAUDE_CODE_SESSION_ID= run start mug "Coffee."
 check "with no session the record is written, named for its repository and held by no session" '[ "$rc" -eq 0 ] && grep -qxF "Repository: $tmp/work" "$last" && ! grep -q "^Held by:" "$last" && printf "%s" "$err" | grep -q "held by no session"'
 
-echo "--- start: ~/.claude/plans without CC_CREW_PLANS"
-CC_CREW_PLANS= run start teapot "Pour."
+echo "--- start: ~/.claude/plans without CREW_PLANS"
+CREW_PLANS= run start teapot "Pour."
 check "default plans folder is ~/.claude/plans" '[ "$rc" -eq 0 ] && [ "$last" = "$HOME/.claude/plans/teapot/plan.md" ] && [ -f "$last" ]'
 
 echo "--- check: a sound record, every printed line"

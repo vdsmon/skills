@@ -149,7 +149,7 @@ def check_portable(manifests):
             hits = []
             if path.suffix == ".md" and INJECTION.search(text):
                 hits.append("!`cmd` dynamic injection")
-            if SKILL_DIR.search(text):
+            if path.suffix == ".md" and SKILL_DIR.search(text):
                 hits.append("${CLAUDE_SKILL_DIR}")
             if PLUGIN_ROOT.search(text) and (path.suffix == ".md" or hooks_dir not in path.parents):
                 hits.append("${CLAUDE_PLUGIN_ROOT} outside a hook")

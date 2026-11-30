@@ -144,7 +144,7 @@ check "a plan with no principle section exits 4 before codex" '[ "$rc" -eq 4 ] &
 
 echo "--- grilling: the record alone, its own reminder"
 # The record as record.py starts it, so the two scripts agree on a principle not proposed yet.
-record=$(CC_CREW_PLANS="$tmp/plans" python3 "$here/../skills/grilling/scripts/record.py" start kettle "Tea for the office, R&D first." | tail -n 1)
+record=$(CREW_PLANS="$tmp/plans" python3 "$here/../skills/grilling/scripts/record.py" start kettle "Tea for the office, R&D first." | tail -n 1)
 printf 'Tea for the office, R&D first.\n' > "$tmp/purpose.md"
 grilling_reminder="From the review script, not the reviewer. Weigh each objection before it reaches Victor: one that a fact settles gets one line naming the fact; the rest go to him as questions, in the reviewer's own words."
 run ok grilling "$record" "$tmp/out"

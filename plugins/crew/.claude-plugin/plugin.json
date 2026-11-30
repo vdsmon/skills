@@ -1,7 +1,7 @@
 {
-  "name": "cc-crew",
-  "version": "0.18.0",
-  "description": "A small crew for Claude Code: a chief engineer role for the main session, with a builder, a helper and a reviewer it briefs from one plan file. A grilling settles the design, the plan becomes a page to align on and briefs for the builders, and two commands file and apply feedback on the crew.",
+  "name": "crew",
+  "version": "1.0.0",
+  "description": "A small crew any agent can lead: a chief engineer role for a Claude, Codex or Antigravity session, with builders and a reviewer briefed from one plan file. A grilling settles the design, the plan becomes a page to align on and briefs for builders, and two commands file and apply feedback on it.",
   "author": {
     "name": "Victor De Simone",
     "email": "victorsmoliveira@gmail.com",
