@@ -16,9 +16,9 @@ mkdir -p "$HOME" "$CREW_PLANS" "$tmp/work"
 cd "$tmp/work" || exit 1
 held="$HOME/.claude/.cc-autotitle/held"
 
-# run <args...>: sets rc, out (stdout), err (stderr).
+# run <args...>: sets rc, out (stdout), err (stderr). The session is Claude's, unless as= names another way.
 run() {
-  python3 "$plans" "$@" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
+  python3 "$plans" ${as---agent claude} "$@" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
   out=$(cat "$tmp/stdout"); err=$(cat "$tmp/stderr")
 }
 has() { printf '%s\n' "$1" | grep -qxF -- "$2"; }
@@ -54,7 +54,7 @@ run hold "$f"
 check "hold exits 0" '[ "$rc" -eq 0 ]'
 check "Repository and Held by go under the title, before the old Status line" '[ "$(sed -n 2,5p "$f")" = "
 Repository: $tmp/work
-Held by: sess-a
+Held by: claude sess-a
 Status: the old sentence, which nothing reads." ]'
 check "the held-name file carries the plan's name" '[ "$(cat "$held/sess-a")" = kettle ]'
 run hold "$f"
@@ -69,7 +69,7 @@ run hold "$CREW_PLANS/Bad_Name/plan.md"
 check "a name that does not fit is refused, naming the rule" '[ "$rc" -eq 1 ] && printf "%s" "$err" | grep -q "kebab-case (lowercase letters, digits and hyphens), at most 40 characters" && cmp -s "$tmp/before.md" "$CREW_PLANS/Bad_Name/plan.md"'
 rm -rf "$CREW_PLANS/Bad_Name"
 CLAUDE_CODE_SESSION_ID= run hold "$f"
-check "hold without a session exits 2" '[ "$rc" -eq 2 ] && printf "%s" "$err" | grep -q "CLAUDE_CODE_SESSION_ID"'
+check "hold without a session exits 2" '[ "$rc" -eq 2 ] && printf "%s" "$err" | grep -q -- "--session <agent> <id>"'
 
 echo "--- phase"
 run phase "$f" awaiting approval The page went out.
@@ -139,7 +139,7 @@ cat > "$tmp/expected.md" <<EOF
 # kettle
 
 Repository: $tmp/work
-Held by: sess-a
+Held by: claude sess-a
 Phase: building.
 Waiting on: Victor: the merge of #121
 Status: the old sentence, which nothing reads.
@@ -300,10 +300,10 @@ Not readable (no Phase line): oldone.
 </crew-plans>" ] && [ "$rc" -eq 0 ]'
 check "report and badge never write a plan file" 'python3 "$plans" badge sess-a >/dev/null && diff -r "$tmp/plans-before" "$CREW_PLANS" >/dev/null'
 mkdir -p "$tmp/elsewhere"
-out=$(cd "$tmp/elsewhere" && python3 "$plans" report --session sess-a)
+out=$(cd "$tmp/elsewhere" && python3 "$plans" report --session claude sess-a)
 check "another repository: nothing under way here, the others counted, the unreadable listed" '[ "$(printf "%s\n" "$out" | sed -n 2,3p)" = "No plan under way in $tmp/elsewhere.
 6 plans under way in other repositories." ] && printf "%s\n" "$out" | grep -qxF "Not readable (no Phase line): oldone."'
-out=$(cd "$tmp/elsewhere" && python3 "$plans" report --session sess-a | sed -n 2p; cd "$tmp/work" && CLAUDE_CODE_SESSION_ID= python3 "$plans" report --session sess-b | grep teapot)
+out=$(cd "$tmp/elsewhere" && python3 "$plans" report --session claude sess-a | sed -n 2p; cd "$tmp/work" && CLAUDE_CODE_SESSION_ID= python3 "$plans" report --session claude sess-b | grep teapot)
 check "--session names the session" 'printf "%s\n" "$out" | grep -q "teapot · grilling · held by this session"'
 
 echo "--- repository is git's main folder, from any worktree"
@@ -315,13 +315,13 @@ if command -v git >/dev/null; then
 
 Phase: grilling.
 EOF
-  (cd "$tmp/repo-wt/" && python3 "$plans" hold "$CREW_PLANS/pot/plan.md" >/dev/null)
+  (cd "$tmp/repo-wt/" && python3 "$plans" hold "$CREW_PLANS/pot/plan.md" --agent claude >/dev/null)
   check "hold from a worktree names the main checkout" 'grep -qxF "Repository: $tmp/repo" "$CREW_PLANS/pot/plan.md"'
-  out=$(cd "$tmp/repo" && python3 "$plans" report)
+  out=$(cd "$tmp/repo" && python3 "$plans" report --agent claude)
   check "report in the main checkout lists it" 'printf "%s\n" "$out" | grep -qxF -- "- pot · grilling · held by this session"'
-  (cd "$tmp/work" && python3 "$plans" hold "$CREW_PLANS/pot/plan.md" --session sess-taker >/dev/null)
-  check "taking a plan over from another folder keeps its repository" 'grep -qxF "Repository: $tmp/repo" "$CREW_PLANS/pot/plan.md" && grep -qxF "Held by: sess-taker" "$CREW_PLANS/pot/plan.md"'
-  (cd "$tmp/work" && python3 "$plans" hold "$CREW_PLANS/pot/plan.md" >/dev/null)  # back to the session the next checks use
+  (cd "$tmp/work" && python3 "$plans" hold "$CREW_PLANS/pot/plan.md" --session claude sess-taker >/dev/null)
+  check "taking a plan over from another folder keeps its repository" 'grep -qxF "Repository: $tmp/repo" "$CREW_PLANS/pot/plan.md" && grep -qxF "Held by: claude sess-taker" "$CREW_PLANS/pot/plan.md"'
+  (cd "$tmp/work" && python3 "$plans" hold "$CREW_PLANS/pot/plan.md" --agent claude >/dev/null)  # back to the session the next checks use
   # Two submodules of one repository share the folder above their git data; each is its own repository.
   git init -q "$tmp/sup" && git -C "$tmp/sup" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
   for sub in api web; do
@@ -331,9 +331,9 @@ EOF
 
 Phase: grilling.
 EOF
-    (cd "$tmp/sup/$sub" && python3 "$plans" hold "$CREW_PLANS/pan-$sub/plan.md" --session sess-sub >/dev/null)
+    (cd "$tmp/sup/$sub" && python3 "$plans" hold "$CREW_PLANS/pan-$sub/plan.md" --session claude sess-sub >/dev/null)
   done
-  out=$(cd "$tmp/sup/api" && python3 "$plans" report --session sess-sub)
+  out=$(cd "$tmp/sup/api" && python3 "$plans" report --session claude sess-sub)
   check "two submodules of one repository are two repositories" 'printf "%s\n" "$out" | grep -qxF -- "- pan-api · grilling · held by this session" && ! printf "%s\n" "$out" | grep -q "pan-web" && printf "%s\n" "$out" | grep -q "in another repository\|in other repositories"'
 fi
 
@@ -347,7 +347,7 @@ check "the badge shows the same plan" '[ "$out" = " · kettle · 🔨 0/3" ]'
   run phase "$CREW_PLANS/pot/plan.md" building
   check "writing another held plan moves the name to it" '[ "$(cat "$held/sess-a")" = pot ] && [ "$(python3 "$plans" badge sess-a)" = " · pot · 🔨" ]'
   CLAUDE_CODE_SESSION_ID=sess-z run hold "$CREW_PLANS/pot/plan.md"
-  check "a takeover: the new holder carries the name, the old holder goes back to its other plan" '[ "$rc" -eq 0 ] && [ "$(cat "$held/sess-z")" = pot ] && [ "$(cat "$held/sess-a")" = kettle ] && printf "%s" "$out" | grep -q "taken over from sess-a"'
+  check "a takeover: the new holder carries the name, the old holder goes back to its other plan" '[ "$rc" -eq 0 ] && [ "$(cat "$held/sess-z")" = pot ] && [ "$(cat "$held/sess-a")" = kettle ] && printf "%s" "$out" | grep -q "taken over from claude sess-a"'
 }
 printf 'teapot\n' > "$held/sess-b"
 CLAUDE_CODE_SESSION_ID=sess-z run hold "$CREW_PLANS/teapot/plan.md"
@@ -357,7 +357,7 @@ echo "--- close"
 run wait "$f" Victor: the merge
 run close "$f" done Merged.
 check "close refuses, naming each reason" '[ "$rc" -eq 1 ] && printf "%s" "$err" | grep -q "waits on Victor: the merge" && printf "%s" "$err" | grep -q "work item 1 is under way" && printf "%s" "$err" | grep -q "work item 2 is not started" && printf "%s" "$err" | grep -q "work item 3 is not started"'
-check "a refused close leaves the plan held" 'grep -q "^Held by: sess-a" "$f"'
+check "a refused close leaves the plan held" 'grep -qxF "Held by: claude sess-a" "$f"'
 run go "$f"; run item "$f" 1 done; run item "$f" 2 done
 printf '\n### Work item 4 The cord\n' >> "$f"
 run item "$f" 3 done
@@ -509,6 +509,56 @@ check "report --all as text: every repository's plans, each naming its own" '[ "
 run report --json --json
 check "a flag given twice is bad usage" '[ "$rc" -eq 2 ]'
 check "report --json never writes a plan file" 'diff -r "$tmp/jplans-before" "$CREW_PLANS" >/dev/null'
+export CREW_PLANS="$tmp/plans"
+
+echo "--- holders from each agent"
+export CREW_PLANS="$tmp/hplans"
+mkdir -p "$CREW_PLANS"
+plan cup <<EOF
+# cup
+
+Phase: grilling.
+Repository: $tmp/work
+EOF
+h="$CREW_PLANS/cup/plan.md"
+CODEX_THREAD_ID=019a-cx as="--agent codex" run hold "$h"
+check "a Codex holder: its own variable, written as codex <id>" '[ "$rc" -eq 0 ] && grep -qxF "Held by: codex 019a-cx" "$h" && has "$out" "cup: held by codex 019a-cx; Repository: $tmp/work"'
+check "a holder that is not Claude gets no held-name file" '[ ! -e "$held/019a-cx" ]'
+ANTIGRAVITY_CONVERSATION_ID=ag-7 as="--agent antigravity" run hold "$h"
+check "an Antigravity holder takes it over" '[ "$rc" -eq 0 ] && grep -qxF "Held by: antigravity ag-7" "$h" && printf "%s" "$out" | grep -q "taken over from codex 019a-cx"'
+CLAUDE_CODE_SESSION_ID=sess-h run hold "$h"
+check "a Claude holder takes it back, with its held-name file" '[ "$rc" -eq 0 ] && grep -qxF "Held by: claude sess-h" "$h" && [ "$(cat "$held/sess-h")" = cup ]'
+CLAUDE_CODE_SESSION_ID=sess-h CODEX_THREAD_ID=019a-cx as="--agent codex" run hold "$h"
+check "a Codex session started from a Claude shell, both variables set, holds as codex" '[ "$rc" -eq 0 ] && grep -qxF "Held by: codex 019a-cx" "$h" && [ ! -e "$held/sess-h" ]'
+CLAUDE_CODE_SESSION_ID=sess-h CODEX_THREAD_ID=019a-cx as="--agent codex" run report
+check "the report knows the Codex holder as this session" 'has "$out" "- cup · grilling · held by this session"'
+CLAUDE_CODE_SESSION_ID=sess-h CODEX_THREAD_ID=019a-cx run report
+check "and to the Claude session beside it, another session named by its agent" 'has "$out" "- cup · grilling · held by another session (codex 019a-cx)"'
+cp "$h" "$tmp/cup-before.md"
+CLAUDE_CODE_SESSION_ID=sess-h CODEX_THREAD_ID=019a-cx as= run hold "$h"
+check "with both variables set and no agent named, hold refuses and writes nothing" '[ "$rc" -eq 2 ] && cmp -s "$tmp/cup-before.md" "$h"'
+as="--session codex" run hold "$h"
+check "--session needs the agent and the id" '[ "$rc" -eq 2 ] && cmp -s "$tmp/cup-before.md" "$h"'
+as="--session gemini x1" run hold "$h"
+check "an agent that is not one of the three is refused" '[ "$rc" -eq 2 ] && printf "%s" "$err" | grep -q "claude, codex, antigravity"'
+as="--agent codex --session codex x1" run hold "$h"
+check "--agent and --session together are refused" '[ "$rc" -eq 2 ] && cmp -s "$tmp/cup-before.md" "$h"'
+as="--session antigravity ag-8" run report --json
+printf '%s' "$out" > "$tmp/report.json"
+check "report --json names the holder's agent beside its id" 'jq "p[\"cup\"][\"holder_agent\"] == \"codex\" and p[\"cup\"][\"holder_session\"] == \"019a-cx\" and p[\"cup\"][\"holder_name\"] is None"'
+plan bare <<EOF
+# bare
+
+Phase: building.
+Repository: $tmp/work
+Held by: sess-q
+EOF
+CLAUDE_CODE_SESSION_ID=sess-q run report
+check "a bare id in Held by is a Claude session's" 'has "$out" "- bare · building · held by this session"'
+CLAUDE_CODE_SESSION_ID=sess-q run badge sess-q
+check "and keeps its badge" '[ "$out" = " · bare · 🔨" ]'
+CLAUDE_CODE_SESSION_ID=sess-q run hold "$CREW_PLANS/bare/plan.md"
+check "holding it again writes the agent, and takes nothing over" '[ "$rc" -eq 0 ] && grep -qxF "Held by: claude sess-q" "$CREW_PLANS/bare/plan.md" && ! printf "%s" "$out" | grep -q "taken over"'
 export CREW_PLANS="$tmp/plans"
 
 echo "--- the old folder"

@@ -2,7 +2,7 @@
 """Keep a plan file's first lines and Progress section, and read where every plan stands.
 
 Usage:
-  plans.py hold <plan.md>
+  plans.py hold <plan.md>              (takes it over when another session holds it)
   plans.py phase <plan.md> <grilling|awaiting approval|building> [sentence...]
   plans.py wait <plan.md> <who or what>: <what for>
   plans.py go <plan.md>
@@ -13,14 +13,18 @@ Usage:
   plans.py badge <session id> [<transcript.jsonl>]
   plans.py turn-end                    (a Stop hook's input on stdin)
 
-The session is $CLAUDE_CODE_SESSION_ID, or --session <id> anywhere on the line. Plans are
+The session is named anywhere on the line: --agent <claude|codex|antigravity> takes its id from that
+agent's variable ($CLAUDE_CODE_SESSION_ID, $CODEX_THREAD_ID, $ANTIGRAVITY_CONVERSATION_ID), and
+--session <agent> <id> gives both. Without either, no session is named. Plans are
 <plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.agents/plans. Plans in the old folder,
 ~/.claude/plans, are read too: a plan under way stays there until it is done or handed over.
 
 A plan file's first lines sit between its "# " title and its first "## " heading: Phase,
-Waiting on, Repository, Held by, Page. The script writes those lines and the "## Progress"
+Waiting on, Repository, Held by, Page. Held by is "<agent> <id>"; a bare id is a Claude session's,
+as every plan held before other agents could hold one says. The script writes those lines and the "## Progress"
 section and nothing else. After every write it derives each touched session's held-name
-file, ~/.claude/.cc-autotitle/held/<session id>, from the plan files as they now stand.
+file, ~/.claude/.cc-autotitle/held/<session id>, from the plan files as they now stand; only a
+Claude session has one, since cc-autotitle names Claude Code sessions.
 
 report and badge only read: a file they cannot read is listed as not readable, never fatal,
 and the only program they start is git (report alone).
@@ -50,6 +54,10 @@ NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 NAME_MAX = 40
 NAME_RULE = f"a plan's name is its folder name: kebab-case (lowercase letters, digits and hyphens), at most {NAME_MAX} characters"
 SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*$")
+# Each agent that can hold a plan, and the variable its sessions carry their id in. A session started from
+# another agent's shell inherits that agent's variable as well as its own, so the caller names its agent.
+AGENTS = {"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID", "antigravity": "ANTIGRAVITY_CONVERSATION_ID"}
+NAMING = "--agent <claude|codex|antigravity> with that agent's variable set, or --session <agent> <id>"
 PROGRESS = "## Progress"
 
 
@@ -100,6 +108,23 @@ def valid_name(name):
 
 def valid_session(sid):
     return bool(sid) and SESSION_RE.match(sid) is not None
+
+
+def holder(agent, sid):
+    """A session that can hold a plan, as (agent, id), or None when either part does not fit."""
+    return (agent, sid) if agent in AGENTS and valid_session(sid) else None
+
+
+def parse_holder(value):
+    """A Held by value as (agent, id), or None; a bare id is a Claude session's."""
+    words = (value or "").split()
+    if len(words) == 1:
+        words.insert(0, "claude")
+    return holder(*words) if len(words) == 2 else None
+
+
+def shown(h):
+    return f"{h[0]} {h[1]}"
 
 
 def repository(cwd=None):
@@ -457,8 +482,8 @@ class Plan:
         return who.strip(), what.strip()
 
     def held_by(self):
-        value = self.first("Held by")
-        return value if value and valid_session(value) else None
+        """(agent, id) of the session that holds the plan, or None."""
+        return parse_holder(self.first("Held by"))
 
     def work_items(self):
         """Work item numbers from the "### Work item <n>" headings, in order, once each."""
@@ -614,8 +639,8 @@ def mtime(path):
 
 
 def latest_held(session):
-    """The Plan that session holds and wrote to last, or None. Ties go to the name, so it is stable."""
-    if not valid_session(session):
+    """The Plan that session, (agent, id), holds and wrote to last, or None. Ties go to the name, so it is stable."""
+    if session is None:
         return None
     mine = [(mtime(path), plan.name, plan) for path, plan, _ in all_plans()
             if plan is not None and plan.held_by() == session and valid_name(plan.name)]
@@ -623,9 +648,9 @@ def latest_held(session):
 
 
 def sync_held(sessions):
-    """Derive each session's held-name file from the plan files as they now stand."""
-    for sid in sorted({s for s in sessions if valid_session(s)}):
-        plan, path = latest_held(sid), held_dir() / sid
+    """Derive each Claude session's held-name file from the plan files as they now stand."""
+    for sid in sorted({s[1] for s in sessions if s is not None and s[0] == "claude"}):
+        plan, path = latest_held(("claude", sid)), held_dir() / sid
         try:
             if plan is None:
                 path.unlink(missing_ok=True)
@@ -642,10 +667,10 @@ def sync_held(sessions):
 
 def write(plan, change, session=None):
     """Apply change(plan), save, and bring the held-name files of every touched session up to date."""
-    before = plan.first("Held by")
+    before = plan.held_by()
     result = change(plan)
     plan.save()
-    sync_held({before, plan.first("Held by"), session})
+    sync_held({before, plan.held_by(), session})
     return result
 
 
@@ -662,7 +687,7 @@ def hold(plan, session, cwd=None):
         if not p.first("Repository"):
             p.set_first("Repository", repository(cwd))
         if session:
-            p.set_first("Held by", session)
+            p.set_first("Held by", shown(session))
 
     write(plan, change, session)
 
@@ -670,12 +695,12 @@ def hold(plan, session, cwd=None):
 def cmd_hold(plan, args, session):
     if args:
         raise Unusable("hold takes only the plan file")
-    if not valid_session(session):
-        raise Unusable("hold needs the session: $CLAUDE_CODE_SESSION_ID or --session <id>")
+    if session is None:
+        raise Unusable(f"hold needs the session: {NAMING}")
     previous = plan.held_by()
     hold(plan, session)
-    took = f", taken over from {previous}" if previous and previous != session else ""
-    print(f"{plan.name}: held by {session}{took}; Repository: {plan.first('Repository')}")
+    took = f", taken over from {shown(previous)}" if previous and previous != session else ""
+    print(f"{plan.name}: held by {shown(session)}{took}; Repository: {plan.first('Repository')}")
 
 
 def split_words(args, choices):
@@ -851,11 +876,14 @@ def holder_text(plan, session, now):
         return "held by no session"
     if held == session:
         return "held by this session"
-    seen = transcript(held)
+    agent, sid = held
+    if agent != "claude":
+        return f"held by another session ({agent} {sid[:8]})"
+    seen = transcript(sid)
     if seen is None:
-        return f"held by another session ({held[:8]})"
+        return f"held by another session ({sid[:8]})"
     name, when, _ = seen
-    who = f'"{name}"' if name else held[:8]
+    who = f'"{name}"' if name else sid[:8]
     return f"held by another session ({who}, last wrote {ago(now - when)})"
 
 
@@ -995,7 +1023,8 @@ def plan_record(plan, named):
     waiting = plan.waiting()
     done, total = plan.counts() or (0, 0)
     held = plan.held_by()
-    seen = transcript(held) if held else None
+    # Only a Claude session leaves a transcript where this can read it.
+    seen = transcript(held[1]) if held and held[0] == "claude" else None
     return {
         "name": plan.name, "path": str(plan.path), "repository": plan.first("Repository") if named else None,
         "phase": phase, "phase_text": sentence,
@@ -1004,7 +1033,8 @@ def plan_record(plan, named):
         # signing sets that phase and writes no such line.
         "waits_on_victor": mentions_victor(waiting[0]) if waiting else phase == "awaiting approval",
         "items_done": done, "items_total": total,
-        "holder_session": held,
+        "holder_session": held[1] if held else None,
+        "holder_agent": held[0] if held else None,
         "holder_name": seen[0] if seen else None,
         "holder_last_write": iso(seen[1]) if seen else None,
         "holder_cwd": seen[2] if seen else None,
@@ -1212,8 +1242,8 @@ def status(session, s, plan):
 
 
 def badge(session, transcript=None):
-    """The plan the session holds, where it stands, and what the session is doing now, each part after " · "."""
-    plan = latest_held(session)
+    """The plan the Claude session holds, where it stands, and what the session is doing now, each part after " · "."""
+    plan = latest_held(holder("claude", session))
     s = session_state(transcript) if transcript else {"answered": 0.0, "title": None, "over": None, "last": None, "tools": None}
     parts = []
     if plan is not None:
@@ -1238,16 +1268,39 @@ WRITERS = {
 USAGE = __doc__.split("\n\n")[1]
 
 
+def caller(args):
+    """(the session the line names as (agent, id) or None, the line without --agent or --session).
+
+    --agent reads the id from that agent's own variable and never from another's. Raises Unusable on a
+    flag that names no agent, a --session id that does not fit, or both flags at once.
+    """
+    args, found = list(args), []
+    for flag, width in (("--agent", 1), ("--session", 2)):
+        if flag in args:
+            at = args.index(flag)
+            given = args[at + 1:at + 1 + width]
+            if len(given) < width or given[0] not in AGENTS:
+                raise Unusable(f"{flag} takes {'<agent>' if width == 1 else '<agent> <id>'}, the agent one of {', '.join(AGENTS)}")
+            del args[at:at + 1 + width]
+            found.append((flag, given))
+    if len(found) > 1:
+        raise Unusable("name the session with --agent or with --session, not both")
+    if not found:
+        return None, args
+    flag, given = found[0]
+    if flag == "--agent":
+        return holder(given[0], os.environ.get(AGENTS[given[0]], "").strip()), args
+    if not valid_session(given[1]):
+        raise Unusable(f"--session {given[0]}: '{given[1]}' is not a session id (letters, digits and hyphens)")
+    return holder(*given), args
+
+
 def main(argv):
-    args, session = list(argv[1:]), os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    if "--session" in args:
-        at = args.index("--session")
-        if at + 1 >= len(args):
-            print(USAGE, file=sys.stderr)
-            return 2
-        session = args[at + 1]
-        del args[at:at + 2]
-    session = session.strip()
+    try:
+        session, args = caller(argv[1:])
+    except Unusable as err:
+        print(f"plans.py: {err}", file=sys.stderr)
+        return 2
     if not args:
         print(USAGE, file=sys.stderr)
         return 2

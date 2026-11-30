@@ -25,6 +25,6 @@ awk 'f >= 2 && !/^!`/ { print } /^---$/ { f++ }' "$skill"
 cwd=$(field cwd)
 [ -n "$cwd" ] && [ -d "$cwd" ] || cwd=$PWD
 printf '\n'
-(cd "$cwd" && python3 "$root/scripts/plans.py" report --session "$(field session_id)" 2>/dev/null)
+(cd "$cwd" && python3 "$root/scripts/plans.py" report --session claude "$(field session_id)" 2>/dev/null)
 printf '</crew-chief>\n'
 exit 0

@@ -19,7 +19,7 @@ reminder='Before this round goes out, print "New words:" with each term in it th
 
 # run <args...>: sets rc, out (stdout), err (stderr), last (stdout's last line).
 run() {
-  python3 "$record" "$@" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
+  python3 "$record" "$@" --agent claude > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
   out=$(cat "$tmp/stdout"); err=$(cat "$tmp/stderr"); last=$(tail -n 1 "$tmp/stdout")
 }
 # write <file>: the record from stdin.
@@ -35,7 +35,7 @@ cat > "$tmp/expected.md" <<EOF
 
 Phase: grilling.
 Repository: $tmp/work
-Held by: sess-g
+Held by: claude sess-g
 
 ## Principle
 
@@ -229,6 +229,8 @@ touch -t 203001010000 "$tmp/plans/mug-first/plan.md"
 run check "$tmp/plans/mug-first/plan.md"
 check "after check, the name is the record edited by hand" '[ "$rc" -eq 0 ] && [ "$(cat "$held")" = mug-first ]'
 
+CODEX_THREAD_ID=019a-cx python3 "$record" start --agent codex cup-codex "A Codex chief's record." > "$tmp/stdout" 2>&1
+check "a Codex chief's record is held by its Codex session, with no held-name file" 'grep -qxF "Held by: codex 019a-cx" "$tmp/plans/cup-codex/plan.md" && [ ! -e "$HOME/.claude/.cc-autotitle/held/019a-cx" ]'
 run start onlyname
 check "start without a subject exits 2" '[ "$rc" -eq 2 ] && printf "%s" "$err" | grep -q "^usage:"'
 run

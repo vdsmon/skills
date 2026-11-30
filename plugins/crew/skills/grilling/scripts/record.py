@@ -2,11 +2,11 @@
 """Start and check the record a grilling writes into, which later becomes the plan file.
 
 Usage:
-  record.py start <name> <subject...>
-  record.py check <plan.md>
+  record.py start <name> <subject...> [--agent <agent> | --session <agent> <id>]
+  record.py check <plan.md> [--agent <agent> | --session <agent> <id>]
 
 start creates <plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.agents/plans,
-holds it for the session as plans.py hold does, then checks it. The name must fit the
+holds it for the session the line names, as plans.py hold does, then checks it. The name must fit the
 plan name rule, checked before anything is created. A file that already exists is left
 untouched, not held, and only checked, so a second session continues the same record
 without taking it over. The file's path is always the last line.
@@ -19,7 +19,6 @@ question's number and the agreed words.
 
 Exits 0 on a sound record, 1 on a refused one, 2 on bad usage or an unreadable file.
 """
-import os
 import re
 import sys
 from pathlib import Path
@@ -147,36 +146,41 @@ def run_check(path):
     return 0
 
 
-def run_start(name, subject):
+def run_start(name, subject, session):
     if not plans.valid_name(name):
         print(f'record.py: "{name}" does not fit: {plans.NAME_RULE}', file=sys.stderr)
         return 1
     path = plans.plans_root() / name / "plan.md"
     if not path.exists():
-        session = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(template(name, subject), encoding="utf-8")
-            plans.hold(plans.Plan(path), session if plans.valid_session(session) else None)
+            plans.hold(plans.Plan(path), session)
         except (OSError, plans.Unusable) as err:
             print(f"record.py: cannot write {path}: {getattr(err, 'strerror', None) or err}", file=sys.stderr)
             return 2
-        if not plans.valid_session(session):
-            print("record.py: no session id in $CLAUDE_CODE_SESSION_ID, so the record is held by no session", file=sys.stderr)
+        if session is None:
+            print(f"record.py: no session named ({plans.NAMING}), so the record is held by no session", file=sys.stderr)
     rc = run_check(path)
     print(path)
     return rc
 
 
 def main(argv):
-    if len(argv) >= 4 and argv[1] == "start" and argv[2].strip():
-        return run_start(argv[2], " ".join(argv[3:]))
-    if len(argv) == 3 and argv[1] == "check":
-        rc = run_check(Path(argv[2]))
+    try:
+        session, args = plans.caller(argv[1:])
+    except plans.Unusable as err:
+        print(f"record.py: {err}", file=sys.stderr)
+        return 2
+    if len(args) >= 3 and args[0] == "start" and args[1].strip():
+        return run_start(args[1], " ".join(args[2:]), session)
+    if len(args) == 2 and args[0] == "check":
+        rc = run_check(Path(args[1]))
         # The record is written by hand, so this is where the session's name catches up with it.
-        plans.sync_held({os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()})
+        plans.sync_held({session})
         return rc
-    print("usage: record.py start <name> <subject...>\n       record.py check <plan.md>", file=sys.stderr)
+    print("usage: record.py start <name> <subject...> [--agent <agent> | --session <agent> <id>]\n"
+          "       record.py check <plan.md> [--agent <agent> | --session <agent> <id>]", file=sys.stderr)
     return 2
 
 
