@@ -450,7 +450,7 @@ plan lid <<'EOF'
 Phase: dropped. Not needed.
 EOF
 r="$CC_CREW_PLANS/duo/reviews"
-mkdir -p "$r/plan-20261130-101500.aaaaaa" "$r/diff-20261130-111500.bbbbbb" "$r/grilling-20261130-091500.cccccc" "$r/neon-20261130-120000" "$r/plan-1"
+mkdir -p "$r/plan-20261130-101500.aaaaaa" "$r/diff-20261130-111500.bbbbbb" "$r/grilling-20261130-091500.cccccc" "$r/neon-20261130-120000" "$r/plan-1" "$r/notes-20261130-130000"
 printf 'read it\n' > "$r/plan-20261130-101500.aaaaaa/prompt.md"; printf 'fine\n' > "$r/plan-20261130-101500.aaaaaa/answer.md"
 for x in prompt answer question-2 answer-2 question-3; do printf 'text\n' > "$r/diff-20261130-111500.bbbbbb/$x.md"; done
 : > "$r/diff-20261130-111500.bbbbbb/answer-3.md"
@@ -479,9 +479,9 @@ check "phase, its sentence, counts, repository and the page link" 'jq "[p[\"duo\
 check "a live holder: its session, last write and the folder its transcript stands for" 'jq "p[\"duo\"][\"holder_session\"] == \"sess-live\" and p[\"duo\"][\"holder_cwd\"] == \"$wt\" and p[\"duo\"][\"holder_last_write\"] is not None"'
 check "a holder that closed long ago: its last write, no folder it can be told from" 'jq "p[\"ended\"][\"holder_last_write\"].startswith(\"2026-11-20T09:30:00\") and p[\"ended\"][\"holder_cwd\"] is None"'
 check "a holder with no transcript: session only" 'jq "p[\"gone\"][\"holder_session\"] == \"sess-gone\" and p[\"gone\"][\"holder_last_write\"] is None and p[\"gone\"][\"holder_cwd\"] is None"'
-check "reviews: review.sh folders only, oldest first, with their kind" 'jq "[(x[\"kind\"], x[\"folder\"].rsplit(\"/\", 1)[1]) for x in p[\"duo\"][\"reviews\"]] == [(\"plan\", \"plan-1\"), (\"grilling\", \"grilling-20261130-091500.cccccc\"), (\"plan\", \"plan-20261130-101500.aaaaaa\"), (\"diff\", \"diff-20261130-111500.bbbbbb\")]"'
-check "a review started at the time its folder names, else when its prompt was written" 'jq "[x[\"started\"][:19] for x in p[\"duo\"][\"reviews\"]] == [\"2026-11-29T08:00:00\", \"2026-11-30T09:15:00\", \"2026-11-30T10:15:00\", \"2026-11-30T11:15:00\"]"'
-check "answered: an answer to the newest question; a follow-up with an empty answer is not" 'jq "[x[\"answered\"] for x in p[\"duo\"][\"reviews\"]] == [True, False, True, False]"'
+check "reviews: review.sh folders and other reads with a prompt, oldest first, with their kind" 'jq "[(x[\"kind\"], x[\"folder\"].rsplit(\"/\", 1)[1]) for x in p[\"duo\"][\"reviews\"]] == [(\"plan\", \"plan-1\"), (\"grilling\", \"grilling-20261130-091500.cccccc\"), (\"plan\", \"plan-20261130-101500.aaaaaa\"), (\"diff\", \"diff-20261130-111500.bbbbbb\"), (\"neon\", \"neon-20261130-120000\")]"'
+check "a review started at the time its folder names, else when its prompt was written" 'jq "[x[\"started\"][:19] for x in p[\"duo\"][\"reviews\"]] == [\"2026-11-29T08:00:00\", \"2026-11-30T09:15:00\", \"2026-11-30T10:15:00\", \"2026-11-30T11:15:00\", \"2026-11-30T12:00:00\"]"'
+check "answered: an answer to the newest question; a follow-up with an empty answer is not" 'jq "[x[\"answered\"] for x in p[\"duo\"][\"reviews\"]] == [True, False, True, False, True]"'
 check "an old plan with no Phase line is unreadable" 'jq "r[\"unreadable\"] == [{\"name\": \"oldone\", \"path\": \"$CC_CREW_PLANS/oldone/plan.md\", \"why\": \"no Phase line\"}]"'
 run report --json
 printf '%s' "$out" > "$tmp/report.json"

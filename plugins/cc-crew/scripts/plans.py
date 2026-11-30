@@ -898,8 +898,9 @@ def report(session, cwd=None, everywhere=False):
     return "\n".join(lines)
 
 
+# review.sh's own kinds; a read by another model or tool is any "<word>-..." folder with a prompt.md.
 REVIEW_KINDS = ("grilling", "plan", "diff")
-REVIEW_NAME_RE = re.compile(r"^(" + "|".join(REVIEW_KINDS) + r")-(?:(\d{8}-\d{6})\.)?")
+REVIEW_NAME_RE = re.compile(r"^([a-z0-9]+)-(?:(\d{8}-\d{6})(?:\.|$))?")
 QUESTION_RE = re.compile(r"^question-(\d+)\.md$")
 
 
@@ -915,8 +916,8 @@ def nonempty(path):
 
 
 def reviews(plan):
-    """[{kind, folder, started, answered}] of the folders review.sh made under the plan's reviews/,
-    oldest first. answered: the newest question (prompt.md, then question-<n>.md) has a non-empty answer
+    """[{kind, folder, started, answered}] of the reads under the plan's reviews/, oldest first: the
+    folders review.sh made, and any other "<kind>-..." folder that holds a prompt.md. answered: the newest question (prompt.md, then question-<n>.md) has a non-empty answer
     (answer.md, then answer-<n>.md). Whether a read without one still runs is not decided here: a read
     that was killed leaves the same files."""
     out = []
@@ -926,7 +927,7 @@ def reviews(plan):
         return out
     for d in folders:
         m = REVIEW_NAME_RE.match(d.name)
-        if not m:
+        if not m or (m.group(1) not in REVIEW_KINDS and not (d / "prompt.md").is_file()):
             continue
         try:
             started = time.mktime(time.strptime(m.group(2), "%Y%m%d-%H%M%S")) if m.group(2) else None
