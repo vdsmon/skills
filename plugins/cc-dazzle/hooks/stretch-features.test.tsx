@@ -2,9 +2,13 @@ import type { On, PromptChangeInput, PromptEditInput, SessionMessage } from 'cla
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
+import { GUIDE } from './stretch/guide'
 import { THEME as t } from './theme'
 import { layout, leadInOf, link, linkAt, namesOf, widthOf, withLeadIns } from './stretch/layout'
 import { parse } from './stretch/parse'
+
+/** A conversation whose prompts already carried the stretchtext guide, as the model's next request reads it. */
+const GUIDED = [{ role: 'user' as const, content: [{ type: 'text', text: GUIDE }] }]
 
 // Features ported from upstream cc-stretch 0.4.0 to 0.5.2: links, selecting text, keyboard letters
 // and lead-in words in a paragraph that holds a stretch, each with its upstream test. Pointer cells here are
@@ -337,7 +341,7 @@ describe('keyboard', () => {
   const engine = (on: On, replies = [REPLY]) => {
     on('prompt.edit', ($, e) => ({ text: e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end), cursor: e.start + e.inputText.length }))
     on('prompt.change', ($, e) => ({ text: e.text }))
-    on('session.messages', () => ({ value: replies.map(text => ({ role: 'assistant', text, toolUses: [] }) satisfies SessionMessage) }))
+    on('session.messages', (_, e) => (e.as === 'api' ? { value: GUIDED } : { value: replies.map(text => ({ role: 'assistant', text, toolUses: [] }) satisfies SessionMessage) }))
   }
   const raise = async ($: Engine, name: 'edit' | 'change', input: PromptEditInput | PromptChangeInput): Promise<unknown> => {
     const hook: unknown = Reflect.get($.prompt, name)
@@ -607,7 +611,7 @@ describe('lead-in words on screen', () => {
     const text = 'The PR merged 3 days ago{{.|, and the e2e run passed.}} The second one is approved{{.|, but a failing e2e test blocks it.}}'
     mock.clock(on, { now: 0 })
     mock.env(on, {})
-    on('session.messages', () => ({ value: [{ role: 'assistant', text, toolUses: [] }] }))
+    on('session.messages', (_, e) => (e.as === 'api' ? { value: GUIDED } : { value: [{ role: 'assistant', text, toolUses: [] }] }))
     let context: readonly string[] | undefined
     on('prompt.submit', ($, e) => {
       context = e.context
@@ -627,7 +631,7 @@ describe('lead-in words on screen', () => {
     const text = 'It merged{{.|, and passed.}} It shipped{{.|, and passed.}}'
     mock.clock(on, { now: 0 })
     mock.env(on, {})
-    on('session.messages', () => ({ value: [{ role: 'assistant', text, toolUses: [] }] }))
+    on('session.messages', (_, e) => (e.as === 'api' ? { value: GUIDED } : { value: [{ role: 'assistant', text, toolUses: [] }] }))
     let context: readonly string[] | undefined
     on('prompt.submit', ($, e) => {
       context = e.context

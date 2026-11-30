@@ -33,6 +33,8 @@ declare module 'claude-code' {
        * and stretch key; null while none show.
        */
       stretchLetters: { action: 'open' | 'close'; targets: { letter: string; member: string; key: string }[] } | null
+      /** Whether a prompt in this session carried the stretchtext guide since the setting was last turned off. */
+      stretchGuided: boolean
     }
   }
 }

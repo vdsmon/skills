@@ -21,6 +21,7 @@ const stretchOrder = atom({ plugin: 'cc-dazzle', key: 'stretchOrder' } as const,
 const newestReply = atom({ plugin: 'cc-dazzle', key: 'stretchNewest' } as const, '')
 const askedStretch = atom({ plugin: 'cc-dazzle', key: 'stretchAsk' } as const, null)
 const lettering = atom({ plugin: 'cc-dazzle', key: 'stretchLetters' } as const, null)
+const guided = atom({ plugin: 'cc-dazzle', key: 'stretchGuided' } as const, false)
 
 /** The letters, in row order: home, top, bottom. */
 const LETTERS = 'asdfghjklqwertyuiopzxcvbnm'
@@ -65,11 +66,36 @@ export function openText(text: string): string {
   return stretches(parts).length === 0 ? text : writeOpen(parts)
 }
 
+const OFF = 'Stretchtext replies are off now: write plain replies, with no `{{short|long}}` stretches.'
+
+/** Whether the guide is among the messages the model's next request is built from; a compaction drops it. */
+async function hasGuide($: EngineInterface): Promise<boolean> {
+  const messages = await $.session.messages({ as: 'api' })
+  return messages.some(message => message.content.some(block => typeof block.text === 'string' && block.text.includes(GUIDE)))
+}
+
+/**
+ * What Claude reads beside the person's prompt about stretchtext. An organization's policy plugin
+ * keeps a person's plugins off the system prompt, so the guide rides on the prompt whenever the
+ * conversation does not hold it, and a note retracts it once the setting is turned off.
+ */
+export async function stretchNotes($: EngineInterface, isOn: boolean): Promise<string[]> {
+  if (!isOn) {
+    if (!(await read($, guided))) return []
+    await update($, guided, () => false)
+    return [OFF]
+  }
+  const guide = (await hasGuide($)) ? [] : [GUIDE]
+  await update($, guided, () => true)
+  const note = await stretchNote($)
+  return note === undefined ? guide : [...guide, note]
+}
+
 /**
  * The note for Claude on the person's next prompt: which stretches of the last reply they opened and
  * which not. Undefined when the last reply had none to open.
  */
-export async function stretchNote($: EngineInterface): Promise<string | undefined> {
+async function stretchNote($: EngineInterface): Promise<string | undefined> {
   const opened = await read($, seen)
   // A stretch that is not a link is drawn open, so it is neither opened nor unopened. Each is named
   // as its paragraph draws it, where a lone period is named with the words before it.
@@ -163,13 +189,6 @@ export function registerStretch(on: On): void {
     void settled.then(() => flushes.get(e.message_id) === settled && flushes.delete(e.message_id))
     return flush
   }).catch(($, e, next) => next(e))
-
-  on('prompt.compose', async ($, e, next) => {
-    const composed = await next(e)
-    if (e.surfaces.length === 0) return composed
-
-    return { sections: [...composed.sections, { id: 'cc-dazzle:stretch-guide', text: GUIDE, scope: 'session' }] }
-  })
 
   // A paragraph's Client posts text the reader selected, a web link the reader ctrl- or alt-clicked,
   // and the stretches open in it whenever they change, with the one the reader just opened. Kept
