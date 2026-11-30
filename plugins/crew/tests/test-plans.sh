@@ -622,6 +622,35 @@ check "a plans home set to the old folder is read once and named as no old folde
 rm -rf "$old"
 export CREW_PLANS="$tmp/plans"
 
+echo "--- migrate"
+export CREW_PLANS="$tmp/mplans" CREW_HOME="$tmp/crewhome"
+old="$HOME/.claude/plans"
+mkdir -p "$old/shipped/reviews/plan-1" "$old/going" "$old/notes-only" "$old/clash" "$CREW_PLANS/clash" "$HOME/.claude/.cc-crew/feedback/open"
+printf '# shipped\n\nPhase: done. Merged.\n' > "$old/shipped/plan.md"
+printf 'fine\n' > "$old/shipped/reviews/plan-1/answer.md"
+printf '# going\n\nPhase: building.\nHeld by: sess-m\n' > "$old/going/plan.md"
+printf '# clash\n\nPhase: dropped. No.\n' > "$old/clash/plan.md"
+printf '# clash\n\nPhase: grilling.\n' > "$CREW_PLANS/clash/plan.md"
+printf 'a plan-mode file of Claude Code\n' > "$old/some-plan-mode-file.md"
+printf 'an open entry\n' > "$HOME/.claude/.cc-crew/feedback/open/one.md"
+(cd "$HOME/.claude" && find . | sort) > "$tmp/before-migrate"
+run migrate --dry-run
+check "migrate --dry-run lists the finished plan, the one under way and the ones it leaves" '[ "$rc" -eq 0 ] && [ "$out" = "Would move to $CREW_PLANS: shipped.
+Left in $old, under way until done or handed over: going.
+Left in $old: clash (already in $CREW_PLANS), notes-only (no plan.md).
+Would move the feedback ledger to $CREW_HOME/feedback." ]'
+check "and moves nothing" '(cd "$HOME/.claude" && find . | sort) | cmp -s - "$tmp/before-migrate" && [ ! -e "$CREW_PLANS/shipped" ] && [ ! -e "$CREW_HOME" ]'
+run migrate
+check "migrate moves the finished plan's whole folder and the ledger" '[ "$rc" -eq 0 ] && [ "$(cat "$CREW_PLANS/shipped/reviews/plan-1/answer.md")" = fine ] && [ ! -e "$old/shipped" ] && [ "$(cat "$CREW_HOME/feedback/open/one.md")" = "an open entry" ] && [ ! -e "$HOME/.claude/.cc-crew/feedback" ]'
+check "and leaves the plan under way, the clash and loose files where they are" '[ -f "$old/going/plan.md" ] && [ -f "$old/clash/plan.md" ] && grep -q grilling "$CREW_PLANS/clash/plan.md" && [ -f "$old/some-plan-mode-file.md" ]'
+run migrate
+check "run again, it has nothing more to move" '[ "$rc" -eq 0 ] && has "$out" "No finished plan to move from $old." && ! printf "%s" "$out" | grep -q "feedback ledger"'
+run migrate --now
+check "migrate takes only --dry-run" '[ "$rc" -eq 2 ]'
+rm -rf "$old" "$HOME/.claude/.cc-crew"
+unset CREW_HOME
+export CREW_PLANS="$tmp/plans"
+
 echo "--- usage"
 run
 check "no command exits 2" '[ "$rc" -eq 2 ]'

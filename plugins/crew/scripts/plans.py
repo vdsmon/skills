@@ -13,6 +13,7 @@ Usage:
   plans.py report [--all] [--json]     (--all: every repository's plans; --json: for programs, shape version 1)
   plans.py badge <session id> [<transcript.jsonl>]
   plans.py turn-end                    (a Stop hook's input on stdin)
+  plans.py migrate [--dry-run]         (once: finished plans and the feedback ledger to their new home)
 
 The session is named anywhere on the line: --agent <claude|codex|antigravity> takes its id from that
 agent's variable ($CLAUDE_CODE_SESSION_ID, $CODEX_THREAD_ID, $ANTIGRAVITY_CONVERSATION_ID), and
@@ -35,6 +36,7 @@ Exits 0 on success, 1 on a refusal, 2 on bad usage or a file that cannot be read
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -822,6 +824,66 @@ def cmd_close(plan, args, session):
         print("Unmerged branches and worktrees stay until Victor says to delete them.")
 
 
+def old_ledger():
+    return Path.home() / ".claude" / ".cc-crew" / "feedback"
+
+
+def migrate(dry):
+    """Move each finished plan's folder, and the feedback ledger, from where cc-crew kept them to the new
+    home; a plan under way stays where it is until it is done or handed over, since its chief writes to its
+    path. Never overwrites. Returns the lines to print and whether every move went through."""
+    old, new, ok = old_plans_root(), plans_root(), True
+    if os.path.realpath(old) == os.path.realpath(new):
+        return [f"The plans home is the old folder {old}: nothing to move."], True
+    moved, under_way, left = [], [], []
+    try:
+        folders = sorted(d for d in old.iterdir() if d.is_dir())
+    except OSError:
+        folders = []
+    for folder in folders:
+        try:
+            plan = Plan(folder / "plan.md")
+        except (OSError, UnicodeDecodeError):
+            left.append(f"{folder.name} ({'no plan.md' if not (folder / 'plan.md').exists() else 'cannot be read'})")
+            continue
+        phase = plan.phase()
+        if phase is None:
+            left.append(f"{folder.name} ({'no Phase line' if plan.first('Phase') is None else 'Phase line not one of the five'})")
+        elif phase[0] in OPEN_PHASES:
+            under_way.append(folder.name)
+        elif (new / folder.name).exists():
+            left.append(f"{folder.name} (already in {new})")
+        else:
+            try:
+                if not dry:
+                    new.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(folder), str(new / folder.name))
+                moved.append(folder.name)
+            except OSError as err:
+                ok = False
+                left.append(f"{folder.name} (cannot be moved: {err.strerror or err})")
+    verb = "Would move" if dry else "Moved"
+    lines = [f"{verb} to {new}: {', '.join(moved)}." if moved else f"No finished plan to move from {old}."]
+    if under_way:
+        lines.append(f"Left in {old}, under way until done or handed over: {', '.join(under_way)}.")
+    if left:
+        lines.append(f"Left in {old}: {', '.join(left)}.")
+    ledger, target = old_ledger(), crew_home() / "feedback"
+    if ledger.is_dir():
+        if target.exists():
+            lines.append(f"Feedback ledger left in {ledger}: {target} already exists.")
+        else:
+            try:
+                if not dry:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(ledger), str(target))
+                lines.append(f"{verb} the feedback ledger to {target}.")
+            except OSError as err:
+                ok = False
+                lines.append(f"Feedback ledger left in {ledger}: cannot be moved: {err.strerror or err}.")
+    return lines, ok
+
+
 # -- commands that only read -----------------------------------------------------------
 
 
@@ -1323,6 +1385,10 @@ def main(argv):
             everywhere = "--all" in rest
             print(report_json(everywhere=everywhere) if "--json" in rest else report(session, everywhere=everywhere))
             return 0
+        if command == "migrate" and rest in ([], ["--dry-run"]):
+            lines, ok = migrate(dry=bool(rest))
+            print("\n".join(lines))
+            return 0 if ok else 2
         if command == "turn-end" and not rest:
             turn_end(sys.stdin.read())
             return 0
