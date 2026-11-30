@@ -66,6 +66,23 @@ rm -f "$log"
 claude s-plain "$tmp/plain.jsonl" >/dev/null
 check "nothing delivered, nothing logged" test ! -e "$log"
 
+echo "--- keep-chief, Codex"
+codex() { # session, [source]
+  input codex-session-start.json "$1" "$tmp/rollout.jsonl" "$work" "${2:-compact}" | bash "$hooks/keep-chief.sh"
+}
+context() { python3 -c 'import json, sys; o = json.load(sys.stdin)["hookSpecificOutput"]; assert o["hookEventName"] == "SessionStart"; print(o["additionalContext"])'; }
+: >"$tmp/rollout.jsonl"
+mark codex-019a-cx
+printf '# kettle\n\nPhase: building.\nWaiting on: Victor: the merge\nRepository: %s\nHeld by: codex 019a-cx\n' "$work" >"$tmp/plans/kettle/plan.md"
+rm -f "$log"
+out=$(codex 019a-cx | context)
+check "a marked Codex chief gets the role as SessionStart context, in JSON" grep -q '^<crew-chief>' <<<"$out"
+check "with the role's body" grep -q '## After a compaction' <<<"$out"
+check "and the report for its own holder" grep -qxF -- "- kettle · building · waiting on Victor: the merge · held by this session" <<<"$out"
+check "the delivery is logged as Codex's" grep -qE ' keep-chief codex 019a-cx$' "$log"
+check "an unmarked Codex session gets nothing" test -z "$(codex 019a-other)"
+check "nor a Codex start that is not a compaction" test -z "$(codex 019a-cx resume)"
+
 echo "--- turn-end, Claude Code"
 stop() { printf '{"session_id":"%s","transcript_path":"%s","background_tasks":[]}' "$1" "$2" | bash "$hooks/turn-end.sh"; }
 out=$(stop s-marked "$tmp/plain.jsonl")

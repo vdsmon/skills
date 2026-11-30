@@ -12,23 +12,12 @@
   "license": "MIT",
   "skills": "./skills",
   "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "compact",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/keep-chief.sh"
-          }
-        ]
-      }
-    ],
     "Stop": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/turn-end.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/turn-end.sh\""
           }
         ]
       }

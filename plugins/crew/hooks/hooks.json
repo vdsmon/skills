@@ -1,0 +1,17 @@
+{
+  "description": "Read by Claude Code and Codex. Hooks for Claude Code alone are declared in plugin.json, which Codex does not read for hooks; Antigravity reads ../hooks.json.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/keep-chief.sh\"",
+            "additionalContextLimit": 0
+          }
+        ]
+      }
+    ]
+  }
+}

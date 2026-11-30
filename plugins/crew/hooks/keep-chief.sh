@@ -1,8 +1,9 @@
 #!/bin/bash
-# SessionStart hook for compactions: puts the chief engineer's role back in force when the session had it,
-# followed by the opening report of the plans under way in the session's repository.
+# SessionStart hook for compactions, in Claude Code and in Codex (both read hooks/hooks.json): puts the chief engineer's
+# role back in force when the session had it, followed by the opening report of the plans under way in the session's repository.
 # Claude Code re-attaches invoked skills after a compaction, but only as context "where still relevant", and newest first
-# within a 25k-token budget, so the role typed at the start of a long session is the first one dropped.
+# within a 25k-token budget, so the role typed at the start of a long session is the first one dropped. Codex re-attaches
+# none, and its PostCompact cannot add context, so SessionStart with source compact is the event on both.
 # A chief's session is one plans.py chief marked, or a Claude session whose transcript shows the role typed
 # (a chief started before the markers existed).
 # Off switch: CREW_KEEP_CHIEF=0.
@@ -25,9 +26,16 @@ cwd=$(field cwd)
 [ -n "$cwd" ] && [ -d "$cwd" ] || cwd=$PWD
 report=$(cd "$cwd" && python3 "$root/scripts/plans.py" report --session "$agent" "$id" 2>/dev/null)
 
-printf '<crew-chief>\nThe conversation was just compacted. This session took the chief engineer'"'"'s role on Victor'"'"'s crew, so you are still the chief engineer. The role below is in force for the rest of this session, not background context. Follow its "After a compaction" section now.\n\n'
-awk 'f >= 2 { print } /^---$/ { f++ }' "$skill"
-printf '\n%s\n</crew-chief>\n' "$report"
+text=$(printf '<crew-chief>\nThe conversation was just compacted. This session took the chief engineer'"'"'s role on Victor'"'"'s crew, so you are still the chief engineer. The role below is in force for the rest of this session, not background context. Follow its "After a compaction" section now.\n\n'
+  awk 'f >= 2 { print } /^---$/ { f++ }' "$skill"
+  printf '\n%s\n</crew-chief>' "$report")
+if [ "$agent" = codex ]; then
+  # The field Codex's session-start output schema (in its 0.172.0 binary) gives context; whether it also takes
+  # plain stdout is unchecked. hooks.json sets additionalContextLimit to 0, since the role is past the 2,500-token default.
+  printf '%s' "$text" | python3 -c 'import json, sys; json.dump({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": sys.stdin.read()}}, sys.stdout)'
+else
+  printf '%s\n' "$text"
+fi
 log_delivery keep-chief "$agent" "$id" "the role from $skill, then the plans report:
 $report"
 exit 0
