@@ -9,7 +9,7 @@ Usage:
   plans.py progress <plan.md>          (again after work items are added to or taken out of the plan)
   plans.py item <plan.md> <n> <not started|under way|done> [note...]
   plans.py close <plan.md> <done|dropped> <sentence...>
-  plans.py report
+  plans.py report [--all] [--json]     (--all: every repository's plans; --json: for programs, shape version 1)
   plans.py badge <session id> [<transcript.jsonl>]
   plans.py turn-end                    (a Stop hook's input on stdin)
 
@@ -768,8 +768,31 @@ def cmd_close(plan, args, session):
 # -- commands that only read -----------------------------------------------------------
 
 
+CWD_RE = re.compile(rb'"cwd":("(?:[^"\\]|\\.)*")')
+
+
+def project_cwd(data, folder):
+    """The folder the transcript's project folder stands for, or None.
+
+    Claude Code keeps a transcript in a folder named after a working folder with every character
+    but letters and digits turned into "-", which cannot be turned back, so the answer is the last
+    "cwd" the transcript records that has exactly that name.
+    """
+    at = len(data)
+    while (at := data.rfind(b'"cwd":"', 0, at)) >= 0:  # from the end: almost always the last line
+        m = CWD_RE.match(data, at)
+        try:
+            cwd = json.loads(m.group(1)) if m else None
+        except ValueError:
+            continue
+        if isinstance(cwd, str) and re.sub(r"[^A-Za-z0-9]", "-", cwd) == folder:
+            return cwd
+    return None
+
+
 def transcript(session):
-    """(current name or None, last write time) from the session's transcript, or None without one."""
+    """(current name or None, last write time, the folder it was written from or None) from the
+    session's transcript, or None without one."""
     for path in (Path.home() / ".claude" / "projects").glob(f"*/{session}.jsonl"):
         try:
             data = path.read_bytes()
@@ -784,7 +807,7 @@ def transcript(session):
                 name = record.get("customTitle") or None
             except (ValueError, AttributeError):
                 pass
-        return name, when
+        return name, when, project_cwd(data, path.parent.name)
     return None
 
 
@@ -808,12 +831,12 @@ def holder_text(plan, session, now):
     seen = transcript(held)
     if seen is None:
         return f"held by another session ({held[:8]})"
-    name, when = seen
+    name, when, _ = seen
     who = f'"{name}"' if name else held[:8]
     return f"held by another session ({who}, last wrote {ago(now - when)})"
 
 
-def report_line(plan, session, now, repo_named=True):
+def report_line(plan, session, now, repo_named=True, repo_shown=False):
     parts = [plan.name, plan.phase()[0]]
     counts = plan.counts()
     if counts:
@@ -824,36 +847,47 @@ def report_line(plan, session, now, repo_named=True):
     parts.append(holder_text(plan, session, now))
     if not repo_named:
         parts.append("names no repository")
+    elif repo_shown:
+        parts.append(plan.first("Repository"))
     page = plan.first("Page")
     if page:
         parts.append(page)
     return "- " + " · ".join(parts)
 
 
-def report(session, cwd=None):
-    repo, now = repository(cwd), time.time()
-    here, elsewhere, unreadable = [], 0, {}
+def survey(repo):
+    """Every plan file sorted for the report: (open plans of repo, or of every repository when repo is
+    None, as (plan, whether it names a repository); how many are open elsewhere; [(path, why)] of the
+    ones it cannot read)."""
+    here, elsewhere, unreadable = [], 0, []
     for path, plan, reason in all_plans():
-        name = path.parent.name
         if plan is None:
-            unreadable.setdefault(reason, []).append(name)
+            unreadable.append((path, reason))
             continue
         phase = plan.phase()
         if phase is None:
-            why = "no Phase line" if plan.first("Phase") is None else "Phase line not one of the five"
-            unreadable.setdefault(why, []).append(name)
+            unreadable.append((path, "no Phase line" if plan.first("Phase") is None else "Phase line not one of the five"))
             continue
         if phase[0] not in OPEN_PHASES:
             continue
         named = plan.first("Repository")
-        if not named:
-            here.append(report_line(plan, session, now, repo_named=False))
-        elif os.path.realpath(named) == repo:
-            here.append(report_line(plan, session, now))
+        if not named or repo is None or os.path.realpath(named) == repo:
+            here.append((plan, bool(named)))
         else:
             elsewhere += 1
+    return here, elsewhere, unreadable
+
+
+def report(session, cwd=None, everywhere=False):
+    repo, now = None if everywhere else repository(cwd), time.time()
+    found, elsewhere, unreadable_files = survey(repo)
+    here = [report_line(plan, session, now, repo_named=named, repo_shown=everywhere) for plan, named in found]
+    unreadable = {}
+    for path, why in unreadable_files:
+        unreadable.setdefault(why, []).append(path.parent.name)
+    where = repo or "any repository"
     lines = ["<cc-crew-plans>"]
-    lines += [f"Plans under way in {repo}:"] + here if here else [f"No plan under way in {repo}."]
+    lines += [f"Plans under way in {where}:"] + here if here else [f"No plan under way in {where}."]
     if elsewhere == 1:
         lines.append("1 plan under way in another repository.")
     elif elsewhere:
@@ -862,6 +896,104 @@ def report(session, cwd=None):
         lines.append(f"Not readable ({why}): {', '.join(names)}.")
     lines.append("</cc-crew-plans>")
     return "\n".join(lines)
+
+
+# review.sh's own kinds; a read by another model or tool is any "<word>-..." folder with a prompt.md.
+REVIEW_KINDS = ("grilling", "plan", "diff")
+REVIEW_NAME_RE = re.compile(r"^([a-z0-9]+)-(?:(\d{8}-\d{6})(?:\.|$))?")
+QUESTION_RE = re.compile(r"^question-(\d+)\.md$")
+
+
+def iso(seconds):
+    return datetime.fromtimestamp(seconds).astimezone().isoformat(timespec="seconds")
+
+
+def nonempty(path):
+    try:
+        return path.stat().st_size > 0
+    except OSError:
+        return False
+
+
+def reviews(plan):
+    """[{kind, folder, started, answered}] of the reads under the plan's reviews/, oldest first: the
+    folders review.sh made, and any other "<kind>-..." folder that holds a prompt.md. answered: the newest question (prompt.md, then question-<n>.md) has a non-empty answer
+    (answer.md, then answer-<n>.md). Whether a read without one still runs is not decided here: a read
+    that was killed leaves the same files."""
+    out = []
+    try:
+        folders = sorted(d for d in (plan.path.parent / "reviews").iterdir() if d.is_dir())
+    except OSError:
+        return out
+    for d in folders:
+        m = REVIEW_NAME_RE.match(d.name)
+        if not m or (m.group(1) not in REVIEW_KINDS and not (d / "prompt.md").is_file()):
+            continue
+        try:
+            started = time.mktime(time.strptime(m.group(2), "%Y%m%d-%H%M%S")) if m.group(2) else None
+        except ValueError:
+            started = None
+        if started is None:
+            started = mtime(d / "prompt.md") or mtime(d)
+        try:
+            asked = [int(q.group(1)) for q in (QUESTION_RE.match(f.name) for f in d.iterdir()) if q]
+        except OSError:
+            asked = []
+        answer = d / (f"answer-{max(asked)}.md" if asked else "answer.md")
+        out.append((started, {"kind": m.group(1), "folder": str(d), "started": iso(started),
+                              "answered": (d / "prompt.md").is_file() and nonempty(answer)}))
+    return [r for _, r in sorted(out, key=lambda t: t[0])]
+
+
+def page_url(value):
+    """The link a Page line starts with, without the words a chief may write after it, or None."""
+    m = re.search(r"https?://[^\s<>]+", value or "")  # a URL holds no raw < or >: <https://...> is a wrapper
+    if not m:
+        return None
+    url = m.group(0)
+    # Punctuation of the sentence around the link, and a closing parenthesis the link did not open.
+    while url and (url[-1] in ".,;:!?'\"" or (url[-1] == ")" and url.count(")") > url.count("("))):
+        url = url[:-1]
+    return url
+
+
+def mentions_victor(who):
+    """Whether a Waiting on line's who names Victor, alone or among others: one of the names it lists,
+    split on " and ", ",", "&" and "+", is exactly Victor. So "Victor and Caique" is his move, and
+    victor-api, Victor's CI job and Victoria are not."""
+    return any(name.strip().lower() == "victor" for name in re.split(r",|&|\+|\s+and\s+", who, flags=re.I))
+
+
+def plan_record(plan, named):
+    phase, sentence = plan.phase()
+    waiting = plan.waiting()
+    done, total = plan.counts() or (0, 0)
+    held = plan.held_by()
+    seen = transcript(held) if held else None
+    return {
+        "name": plan.name, "path": str(plan.path), "repository": plan.first("Repository") if named else None,
+        "phase": phase, "phase_text": sentence,
+        "waiting_on": {"who": waiting[0], "what": waiting[1]} if waiting else None,
+        # A Waiting on line decides alone; without one, a plan awaiting approval waits on Victor, since
+        # signing sets that phase and writes no such line.
+        "waits_on_victor": mentions_victor(waiting[0]) if waiting else phase == "awaiting approval",
+        "items_done": done, "items_total": total,
+        "holder_session": held,
+        "holder_name": seen[0] if seen else None,
+        "holder_last_write": iso(seen[1]) if seen else None,
+        "holder_cwd": seen[2] if seen else None,
+        "page": page_url(plan.first("Page")),
+        "reviews": reviews(plan),
+    }
+
+
+def report_json(cwd=None, everywhere=False):
+    found, _, unreadable = survey(None if everywhere else repository(cwd))
+    return json.dumps({
+        "version": 1, "generated": iso(time.time()),
+        "plans": [plan_record(plan, named) for plan, named in found],
+        "unreadable": [{"name": path.parent.name, "path": str(path), "why": why} for path, why in unreadable],
+    }, ensure_ascii=False, indent=1)
 
 
 # The badge shares a status line row that cuts what does not fit, so every part of it is short:
@@ -1033,7 +1165,7 @@ def status(session, s, plan):
     """What the session is doing now, from its transcript's state s, as the badge's last part. It starts
     with ✋ exactly when the move is Victor's, so badge.sh can color it."""
     waiting = plan.waiting() if plan is not None else None
-    on_victor = bool(waiting and waiting[0].lower() == "victor" and waiting[1])
+    on_victor = bool(waiting and mentions_victor(waiting[0]) and waiting[1])
     # The chief clears a wait only when it gets to it, often at the end of its turn: once Victor has
     # answered since the plan was last written, the wait is his no longer.
     if on_victor and s["answered"] < mtime(plan.path):
@@ -1094,8 +1226,9 @@ def main(argv):
         return 2
     command, rest = args[0], args[1:]
     try:
-        if command == "report" and not rest:
-            print(report(session))
+        if command == "report" and set(rest) <= {"--all", "--json"} and len(set(rest)) == len(rest):
+            everywhere = "--all" in rest
+            print(report_json(everywhere=everywhere) if "--json" in rest else report(session, everywhere=everywhere))
             return 0
         if command == "turn-end" and not rest:
             turn_end(sys.stdin.read())
