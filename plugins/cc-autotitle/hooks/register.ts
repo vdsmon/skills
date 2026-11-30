@@ -49,6 +49,14 @@ let isInteractive = true
 // One check at a time; a turn that ends while one runs does not start another.
 let inFlight = false
 
+// A picked name lands only through classic.UserPromptSubmit. On Team and Enterprise plans Claude
+// Code's built-in cc-plugin-sec-default sends classic events past a person's plugins, so until that
+// hook runs no check forks a model for a name that could never land; /autotitle still names by hand.
+let reachesPrompt = false
+// Whether a main-thread turn has ended since the module loaded, so status can tell a skipped prompt
+// hook from a session that has had no prompt yet.
+let hasTurnEnded = false
+
 const turnsOf = (value: unknown, fallback: number, min: number) => {
   const n = Math.floor(Number(value))
   return Number.isFinite(n) && n >= min ? n : fallback
@@ -56,7 +64,7 @@ const turnsOf = (value: unknown, fallback: number, min: number) => {
 
 const later = (turn: number) => (cfg.recheck > 0 ? turn + cfg.recheck : null)
 
-const due = (s: State) => !s.isOff && !s.pinned && !s.held && (s.compacted || (s.nextAt !== null && s.turns >= s.nextAt))
+const due = (s: State) => reachesPrompt && !s.isOff && !s.pinned && !s.held && (s.compacted || (s.nextAt !== null && s.turns >= s.nextAt))
 
 function prompt(current: string | null, hint?: string) {
   const parts = [PROMPT]
@@ -271,6 +279,8 @@ async function report($: EngineInterface) {
         : `The held-name file ${file.path} holds no kebab-case name of at most ${MAX_CHARS} characters, so it is ignored.`
   const status = s.isOff
     ? 'Off in this session.'
+    : !reachesPrompt && hasTurnEnded
+      ? `No automatic names: a turn ended and the mod's prompt hook has not run. On Team and Enterprise plans Claude Code's security plugin skips it, so only /${COMMAND} names the session there.`
     : file?.name
       ? `Held name: ${file.name}, from ${file.path}. While that file is there the session carries this name and no model is asked for one.`
       : s.pinned
@@ -296,6 +306,8 @@ async function report($: EngineInterface) {
 export const register: Register = (on, options) => {
   cfg.first = turnsOf(options.firstAfterTurns, 3, 1)
   cfg.recheck = turnsOf(options.recheckEveryTurns, 10, 0)
+  reachesPrompt = false
+  hasTurnEnded = false
 
   on('session.start', async ($, e, next) => {
     isInteractive = e.isInteractive
@@ -357,6 +369,7 @@ export const register: Register = (on, options) => {
   })
 
   on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) hasTurnEnded = true
     if (isInteractive && e.agentId === undefined && e.reason === 'answer') {
       try {
         await update($, state, s => ({ ...s, turns: s.turns + 1 }))
@@ -374,6 +387,7 @@ export const register: Register = (on, options) => {
   // transcript). It is read in every session, -p and SDK ones included:
   // reading a file costs nothing, and a background job is named by its plan.
   on('classic.UserPromptSubmit', async ($, e, next) => {
+    reachesPrompt = true
     let name: string | undefined
     try {
       await ensure($, e.session_id)
