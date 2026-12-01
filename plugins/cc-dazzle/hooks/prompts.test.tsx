@@ -29,6 +29,7 @@ const submits = (on: On) => {
 }
 
 const delivery = (text: string) => ({
+  door: 'delivery',
   message: { type: 'attachment' as const, name: 'queued_command', content: [{ type: 'text' as const, text: `<system-reminder>\nThe user sent a new message while you were working:\n${text}\n\nThis is how Claude Code surfaces messages.\n</system-reminder>` }] },
 }) as never
 
