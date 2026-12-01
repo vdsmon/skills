@@ -372,7 +372,10 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('session.append', async ($, e, next) => {
+  // A queued prompt comes in by the delivery door. Matched on it, since on Team and Enterprise plans
+  // the built-in cc-plugin-sec-default sends the attachment and hook-context doors past this plugin,
+  // and Claude Code reports each hook it skips there.
+  on('session.append', { door: 'delivery' }, async ($, e, next) => {
     if (e.message.name === 'queued_command') await update($, queued, list => withoutDelivered(list, deliveredText(e.message.content)))
     return next(e)
   })
