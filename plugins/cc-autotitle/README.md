@@ -24,7 +24,7 @@ When it leaves the name alone:
 
 - **You named the session**, and no plugin holds a name for it (see below). A `/rename` the mod did not run, a kebab-case name it did not set (say, a job renamed from the jobs list), any rename after the mod's own name, or a name a resumed session already had: the mod stops naming that session. `/autotitle on` lets it follow the work again from that name. A sentence-case title the host gave before the mod's first name, such as the desktop app's own, is replaced.
 - **Not interactive.** `claude -p` and SDK runs are never named, except with a held name.
-- **Team and Enterprise plans.** There Claude Code's built-in `cc-plugin-sec-default` skips the prompt hook every automatic name and held name lands through, so the mod asks no model for names and only `/autotitle` names the session. That name goes through `/rename`, which tells Claude "The user named this session …". `/autotitle status` says when this is the case.
+- **Team and Enterprise plans.** There Claude Code's built-in `cc-plugin-sec-default` skips the prompt hook every automatic name and held name lands through, so the mod asks no model for names and only `/autotitle` names the session. That name goes through `/rename`, which tells Claude "The user named this session …". `/autotitle status` says when this is the case. The `teamPlan` setting leaves those hooks out, so Claude Code prints no notice that it skipped them.
 - **Subagents.** Their turns do not count.
 
 A resumed session keeps its state: the mod saves the last name it set and whether the session is pinned, per session, and forgets entries older than 60 days.
@@ -54,6 +54,7 @@ Set them in `/config` under the plugin.
 | --- | --- | --- |
 | `firstAfterTurns` | 3 | The turn after which the session gets its first name |
 | `recheckEveryTurns` | 10 | Turns between checks; 0 names a session once |
+| `teamPlan` | off | On a Team or Enterprise plan: leaves out the hooks Claude Code skips there, and their notices |
 
 ## Tests
 

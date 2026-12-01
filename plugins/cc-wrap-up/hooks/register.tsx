@@ -440,8 +440,9 @@ export const register: Register = (on, options) => {
   // The user's own /compact (after Edit, or typed): it gets the pending message when
   // it has none, and the follow-up goes once it stands. An auto-compaction gets the
   // message too, with no follow-up: its turn goes on by itself. The mod's own
-  // compaction never reaches this hook.
-  on('session.compact', async ($, e, next) => {
+  // compaction never reaches this hook. On Team and Enterprise plans Claude Code sends session.compact
+  // past a person's plugins.
+  if (options.teamPlan !== true) on('session.compact', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
     const w = await read($, wrap)
     const pending = w.phase === 'ready-compact' && w.payload?.kind === 'compact' ? w.payload : null

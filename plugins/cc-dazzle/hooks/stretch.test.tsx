@@ -137,6 +137,13 @@ describe('streaming', () => {
     })
   }
 
+  test('teamPlan leaves the streaming filter out', { options: { stretch: true, teamPlan: true } }, async ($, on) => {
+    on('classic.MessageDisplay', () => ({}))
+    on('session.surfaces', () => ({ value: ['terminal'] }))
+    const r = await $.classic.MessageDisplay({ turn_id: 't', message_id: 'm', index: 0, final: true, delta: 'A monad is {{a wrapper|a wrapper, like}}' })
+    expect(r.displayContent).toBeUndefined()
+  })
+
   test('a message keeps the filter it started with when the desktop attaches or leaves midway', ON, async ($, on) => {
     let surfaces: RenderSurface[] = ['terminal']
     on('classic.MessageDisplay', () => ({}))

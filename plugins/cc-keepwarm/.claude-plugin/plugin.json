@@ -1,6 +1,6 @@
 {
   "name": "cc-keepwarm",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Keeps Claude Code's prompt cache warm in every session with a silent background ping timed from your last request, and skips the ping once the cache is already gone.",
   "author": {
     "name": "Victor De Simone",
@@ -35,6 +35,12 @@
       "default": 0,
       "min": 0,
       "max": 168
+    },
+    "teamPlan": {
+      "type": "boolean",
+      "title": "Team or Enterprise plan",
+      "description": "Leaves out the hooks Claude Code skips on Team and Enterprise plans, so no skipped-hook notices show. A compaction or model switch then goes unnoticed there either way.",
+      "default": false
     }
   }
 }

@@ -13,13 +13,13 @@
       "name": "cc-keepwarm",
       "source": "./plugins/cc-keepwarm",
       "description": "Keeps Claude Code's prompt cache warm in every session with a silent background ping timed from your last request, and skips the ping once the cache is already gone. Claude Code only.",
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "name": "cc-wrap-up",
       "source": "./plugins/cc-wrap-up",
       "description": "Wraps up a long session: /better-compact saves what compaction would lose and compacts, /handoff leaves a resume note, /close saves for good and ends the session. Its mod offers them at a natural break, acts on the result with no copy-paste, and runs better-compact by itself at 800k tokens. Claude Code only.",
-      "version": "2.0.0"
+      "version": "2.1.0"
     },
     {
       "name": "cc-pitstop",
@@ -67,13 +67,13 @@
       "name": "cc-autotitle",
       "source": "./plugins/cc-autotitle",
       "description": "Names each Claude Code session on its own: after a few turns it picks a short kebab-case name from the whole session, and renames it again when the work moves on. A name another plugin holds for the session, such as a crew plan, wins; otherwise a name you set by hand stays. Claude Code only.",
-      "version": "1.1.2"
+      "version": "1.2.0"
     },
     {
       "name": "cc-dazzle",
       "source": "./plugins/cc-dazzle",
       "description": "Draws Claude Code's transcript in Catppuccin Mocha: boxed code blocks, box tables, Mermaid diagrams, diff cards in Claude's colors, compact tool rows and timed prompts. Optional stretchtext replies. Claude Code only.",
-      "version": "1.13.1"
+      "version": "1.14.0"
     }
   ]
 }

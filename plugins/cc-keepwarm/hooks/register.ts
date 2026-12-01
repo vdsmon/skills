@@ -184,16 +184,19 @@ export const register: Register = (on, options) => {
   })
 
   // After a compaction or a model switch the cached prefix is dead; the next
-  // request writes the new one and plans again.
-  on('classic.PostCompact', async ($, e, next) => {
-    if (e.agent_id === undefined) await stopFor($, 'compacted')
-    return next(e)
-  })
+  // request writes the new one and plans again. On Team and Enterprise plans
+  // Claude Code sends every classic event past a person's plugins.
+  if (options.teamPlan !== true) {
+    on('classic.PostCompact', async ($, e, next) => {
+      if (e.agent_id === undefined) await stopFor($, 'compacted')
+      return next(e)
+    })
 
-  on('classic.PostModelSwitch', async ($, e, next) => {
-    if (e.agent_id === undefined) await stopFor($, 'switched')
-    return next(e)
-  })
+    on('classic.PostModelSwitch', async ($, e, next) => {
+      if (e.agent_id === undefined) await stopFor($, 'switched')
+      return next(e)
+    })
+  }
 
   on('session.end', async ($, e, next) => {
     if (e.reason === 'clear') await stopFor($, 'cleared')

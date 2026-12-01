@@ -288,7 +288,7 @@ export const register: Register = (on, options) => {
     if (shellCommands.size > 500) shellCommands.delete(shellCommands.keys().next().value!)
   }
   let firstEdit: string | undefined
-  if (options.stretch === true) registerStretch(on)
+  if (options.stretch === true) registerStretch(on, options.teamPlan === true)
 
   const pathChecks: PathChecks = { asked: new Set(), batch: [], found: new Set() }
 

@@ -41,7 +41,7 @@ const FRESH: State = {
 const state = atom({ plugin: 'cc-autotitle', key: 'state' } as const, FRESH)
 
 // Set from the plugin's options each time register runs.
-const cfg = { first: 3, recheck: 10 }
+const cfg = { first: 3, recheck: 10, teamPlan: false }
 
 // A -p run or an SDK session is never named.
 let isInteractive = true
@@ -52,6 +52,7 @@ let inFlight = false
 // A picked name lands only through classic.UserPromptSubmit. On Team and Enterprise plans Claude
 // Code's built-in cc-plugin-sec-default sends classic events past a person's plugins, so until that
 // hook runs no check forks a model for a name that could never land; /autotitle still names by hand.
+// The teamPlan option leaves the classic hooks out there.
 let reachesPrompt = false
 // Whether a main-thread turn has ended since the module loaded, so status can tell a skipped prompt
 // hook from a session that has had no prompt yet.
@@ -279,6 +280,8 @@ async function report($: EngineInterface) {
         : `The held-name file ${file.path} holds no kebab-case name of at most ${MAX_CHARS} characters, so it is ignored.`
   const status = s.isOff
     ? 'Off in this session.'
+    : cfg.teamPlan
+      ? `No automatic names: the Team or Enterprise plan setting leaves out the prompt hook they land through, so only /${COMMAND} names the session.`
     : !reachesPrompt && hasTurnEnded
       ? `No automatic names: a turn ended and the mod's prompt hook has not run. On Team and Enterprise plans Claude Code's security plugin skips it, so only /${COMMAND} names the session there.`
     : file?.name
@@ -306,6 +309,7 @@ async function report($: EngineInterface) {
 export const register: Register = (on, options) => {
   cfg.first = turnsOf(options.firstAfterTurns, 3, 1)
   cfg.recheck = turnsOf(options.recheckEveryTurns, 10, 0)
+  cfg.teamPlan = options.teamPlan === true
   reachesPrompt = false
   hasTurnEnded = false
 
@@ -355,19 +359,6 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // A session resumed or forked with a name the plugin has no record of
-  // predates it: that name may be yours, so it stays.
-  on('classic.SessionStart', async ($, e, next) => {
-    if ((e.source === 'resume' || e.source === 'fork') && e.session_title) {
-      try {
-        if (!(await ensure($, e.session_id))) await pin($)
-      } catch {
-        // Never let bookkeeping break the session start it rides on.
-      }
-    }
-    return next(e)
-  })
-
   on('turn.complete', async ($, e, next) => {
     if (e.agentId === undefined) hasTurnEnded = true
     if (isInteractive && e.agentId === undefined && e.reason === 'answer') {
@@ -382,26 +373,42 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // A held name lands as the prompt's session title, which adds nothing to the
-  // model's context (a /rename run by the mod would leave its lines in the
-  // transcript). It is read in every session, -p and SDK ones included:
-  // reading a file costs nothing, and a background job is named by its plan.
-  on('classic.UserPromptSubmit', async ($, e, next) => {
-    reachesPrompt = true
-    let name: string | undefined
-    try {
-      await ensure($, e.session_id)
-      const held = await follow($, e.session_id)
-      if (isInteractive || held) name = await apply($, e.session_title || null)
-    } catch {
-      // Never let bookkeeping break the prompt it rides on.
-    }
-    const result = await next(e)
-    return name ? { ...result, sessionTitle: name } : result
-  })
+  // On Team and Enterprise plans Claude Code sends every classic event past a person's plugins.
+  if (!cfg.teamPlan) {
+    // A session resumed or forked with a name the plugin has no record of
+    // predates it: that name may be yours, so it stays.
+    on('classic.SessionStart', async ($, e, next) => {
+      if ((e.source === 'resume' || e.source === 'fork') && e.session_title) {
+        try {
+          if (!(await ensure($, e.session_id))) await pin($)
+        } catch {
+          // Never let bookkeeping break the session start it rides on.
+        }
+      }
+      return next(e)
+    })
 
-  on('classic.PostCompact', async ($, e, next) => {
-    if (e.agent_id === undefined) await update($, state, s => ({ ...s, compacted: true }))
-    return next(e)
-  })
+    // A held name lands as the prompt's session title, which adds nothing to the
+    // model's context (a /rename run by the mod would leave its lines in the
+    // transcript). It is read in every session, -p and SDK ones included:
+    // reading a file costs nothing, and a background job is named by its plan.
+    on('classic.UserPromptSubmit', async ($, e, next) => {
+      reachesPrompt = true
+      let name: string | undefined
+      try {
+        await ensure($, e.session_id)
+        const held = await follow($, e.session_id)
+        if (isInteractive || held) name = await apply($, e.session_title || null)
+      } catch {
+        // Never let bookkeeping break the prompt it rides on.
+      }
+      const result = await next(e)
+      return name ? { ...result, sessionTitle: name } : result
+    })
+
+    on('classic.PostCompact', async ($, e, next) => {
+      if (e.agent_id === undefined) await update($, state, s => ({ ...s, compacted: true }))
+      return next(e)
+    })
+  }
 }
