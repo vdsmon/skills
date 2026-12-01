@@ -180,3 +180,12 @@ test('the idle cap stops pinging after that long without a request', { options: 
   await clock.advance(55 * MIN)
   expect(seen.forks).toBe(1)
 })
+
+test('teamPlan leaves the compaction and model-switch hooks out', { options: { teamPlan: true } }, async ($, on) => {
+  const { clock, seen } = world(on)
+  await start($)
+  await request($)
+  await $.classic.PostCompact({ trigger: 'manual', compact_summary: 'summary' })
+  await clock.advance(55 * MIN)
+  expect(seen.forks).toBe(1)
+})

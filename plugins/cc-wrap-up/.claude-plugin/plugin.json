@@ -1,6 +1,6 @@
 {
   "name": "cc-wrap-up",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Wraps up a long session: /better-compact saves what compaction would lose and compacts, /handoff leaves a resume note, /close saves for good and ends the session. Its mod offers them at a natural break, acts on the result with no copy-paste, and runs better-compact by itself at 800k tokens.",
   "author": {
     "name": "Victor De Simone",
@@ -44,6 +44,12 @@
       "default": 800000,
       "min": 0,
       "max": 1000000
+    },
+    "teamPlan": {
+      "type": "boolean",
+      "title": "Team or Enterprise plan",
+      "description": "Leaves out the hook Claude Code skips on Team and Enterprise plans, so no skipped-hook notice shows. A typed /compact then gets no pending wrap-up message there either way.",
+      "default": false
     }
   }
 }

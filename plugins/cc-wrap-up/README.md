@@ -73,6 +73,7 @@ Set them in `/config` under the plugin.
 | `stepTokens` | 100000 | How far Later moves the line, and how long the mod waits for a break before it offers anyway |
 | `urgentTokens` | 750000 | Where the offer turns urgent and notifies, ahead of the automatic wrap-up |
 | `autoTokens` | 800000 | Where the mod stops a running turn and runs `better-compact` by itself; 0 turns it off |
+| `teamPlan` | off | On a Team or Enterprise plan: leaves out the `/compact` hook Claude Code skips there, and its notice |
 
 ## What it costs
 

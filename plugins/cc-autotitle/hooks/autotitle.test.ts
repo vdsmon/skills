@@ -528,3 +528,11 @@ test('a non-interactive session carries a held name too', async ($, on) => {
   await w.turns($, 20, 'plan-a')
   expect(w.seen.forks).toBe(0)
 })
+
+test('teamPlan leaves the classic hooks out: no model is asked and no title lands', { options: { teamPlan: true } }, async ($, on) => {
+  const w = world(on)
+  await w.start($)
+  await w.turns($, 5)
+  expect(w.seen.forks).toBe(0)
+  expect(await w.prompt($)).toBeUndefined()
+})

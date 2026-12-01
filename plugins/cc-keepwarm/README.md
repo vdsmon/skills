@@ -49,6 +49,7 @@ Set them in `/config` under the plugin.
 | `pingAfterMinutes` | 55 | Minutes after the last touch before the ping |
 | `ttlMinutes` | 60 | Cache lifetime; past it the cache counts as gone |
 | `maxIdleHours` | 0 | Stop after this many hours without a request of yours; 0 = never |
+| `teamPlan` | off | On a Team or Enterprise plan: leaves out the compaction and model-switch hooks Claude Code skips there, and their notices |
 
 ## Tests
 

@@ -150,14 +150,15 @@ export async function writtenText($: EngineInterface, text: string): Promise<str
 }
 
 /** The hooks that teach Claude the markup, hide it while a reply streams and keep what the reader opened. The note goes out from cc-dazzle's own prompt.submit hook. */
-export function registerStretch(on: On): void {
+export function registerStretch(on: On, isTeamPlan: boolean): void {
   // While a reply streams, Claude Code draws its lines before the reply reaches AssistantMessage.
   // One filter state per message, until its final flush; null for a message left as written.
   const streams = new Map<string, { state: StreamState | null; raw: string; shown: string }>()
   // Each streaming message's latest flush. As of Claude Code 2.1.302 up to three flushes of a message
   // run at once and the final one does not wait, so each flush filters after the one before it.
   const flushes = new Map<string, Promise<void>>()
-  on('classic.MessageDisplay', ($, e, next) => {
+  // On Team and Enterprise plans Claude Code sends every classic event past a person's plugins.
+  if (!isTeamPlan) on('classic.MessageDisplay', ($, e, next) => {
     const before = flushes.get(e.message_id)
     const flush = (async () => {
       const answer = await next(e)

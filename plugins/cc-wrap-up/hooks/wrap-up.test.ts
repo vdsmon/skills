@@ -909,3 +909,14 @@ test('/wrap-up with an unknown argument says how to use it', async ($, on) => {
   const r = await typed($, 'wrap-up', 'sideways')
   expect(r.text).toContain('/wrap-up off')
 })
+
+test('teamPlan leaves the compaction hook out, so a compaction keeps the cue', { options: { teamPlan: true } }, async ($, on) => {
+  const seen = world(on)
+  await start($)
+  const ui = await band($)
+  await turn($, seen, 530_000)
+  const shown = await buttons(ui)
+  expect(shown.length).toBeGreaterThan(0)
+  await $.session.compact({ trigger: 'manual', messages: KEPT })
+  expect(await buttons(ui)).toEqual(shown)
+})
