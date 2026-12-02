@@ -49,6 +49,11 @@ mark codex-s-plain2
 check "another agent's marker for another session does not count" test -z "$(claude s-plain "$tmp/plain.jsonl")"
 check "silent on a start that is not a compaction" test -z "$(claude s-typed "$tmp/chief.jsonl" startup)"
 check "silent with the off switch" test -z "$(CREW_KEEP_CHIEF=0 claude s-typed "$tmp/chief.jsonl")"
+printf '%s\n' "${typed//crew:chief-engineer/crew:lab-lead}" >"$tmp/lab.jsonl"
+out=$(claude s-lab "$tmp/lab.jsonl")
+check "a lab lead gets its own role back after a compaction" bash -c "grep -q '^<crew-lab>' <<<\"\$1\" && test \"\$(tail -n 1 <<<\"\$1\")\" = '</crew-lab>'" _ "$out"
+check "with the lab lead's text, not the chief's" bash -c "grep -q '^# Lab lead' <<<\"\$1\" && ! grep -q '^# Chief engineer' <<<\"\$1\"" _ "$out"
+check "a lab lead is silent on a start that is not a compaction" test -z "$(claude s-lab "$tmp/lab.jsonl" startup)"
 check "exits 0 without input" bash -c "bash '$hooks/keep-chief.sh' </dev/null"
 mkdir -p "$CREW_HOME/chiefs/claude-a"
 check "a session id that could leave the markers' folder is not looked up" test -z "$(claude 'a/../claude-s-marked' "$tmp/plain.jsonl")"

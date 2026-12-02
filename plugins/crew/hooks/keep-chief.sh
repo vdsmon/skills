@@ -10,6 +10,8 @@
 # Both agents run all three events, so the Codex steps act only on a Codex chief's marker: Claude never gets a second copy.
 # A chief's session is one plans.py chief marked, or a Claude session whose transcript shows the role typed
 # (a chief started before the markers existed).
+# The lab lead's role comes back the same way, for a Claude session whose transcript shows it typed. It has no marker,
+# so a Codex or Antigravity lab lead gets nothing here and finds the role through its notebook's first lines.
 # Off switch: CREW_KEEP_CHIEF=0.
 # Fails open toward silence: any missing input prints nothing, because a wrong role is worse than a missing one.
 set -u
@@ -20,6 +22,13 @@ root=$(cd "$here/.." && pwd)
 . "$here/common.sh"
 input=$(cat)
 
+# Exits 0 when the Claude Code transcript shows /crew:lab-lead typed by the user, as chief-active.sh does for the chief.
+lab_typed() { # transcript
+  [ -n "$1" ] && [ -r "$1" ] &&
+    grep -q -m 1 -F '"role":"user","content":"<command-message>crew:lab-lead</command-message>' "$1"
+}
+
+role=chief-engineer
 event=$(field hook_event_name)
 id=$(field session_id)
 compacted=$crew_home/compacted/codex-$id
@@ -34,11 +43,20 @@ case $event in
     [ "$(field source)" = compact ] || exit 0
     event=SessionStart
     agent=$(marked_chief "$id") ||
-      { bash "$root/scripts/chief-active.sh" "$(field transcript_path)" && agent=claude; } || exit 0 ;;
+      { bash "$root/scripts/chief-active.sh" "$(field transcript_path)" && agent=claude; } ||
+      { lab_typed "$(field transcript_path)" && agent=claude && role=lab-lead; } || exit 0 ;;
 esac
 rm -f "$compacted"
-skill=$root/skills/chief-engineer/SKILL.md
+skill=$root/skills/$role/SKILL.md
 [ -r "$skill" ] || exit 0
+if [ "$role" = lab-lead ]; then
+  # The lab lead holds no plans, so its role comes back alone; its notebook is what it re-reads.
+  printf '<crew-lab>\nThe conversation was just compacted. This session took the lab lead'"'"'s role on Victor'"'"'s crew, so you are still the lab lead. The role below is in force for the rest of this session, not background context. If it reaches you cut short, read it whole from %s before anything else. Then follow its "After a compaction" section.\n\n' "$skill"
+  awk 'f >= 2 { print } /^---$/ { f++ }' "$skill"
+  printf '</crew-lab>\n'
+  log_delivery keep-chief "$agent" "$id" "on $event: the role from $skill"
+  exit 0
+fi
 cwd=$(field cwd)
 [ -n "$cwd" ] && [ -d "$cwd" ] || cwd=$PWD
 report=$(cd "$cwd" && python3 "$root/scripts/plans.py" report --session "$agent" "$id" 2>/dev/null)

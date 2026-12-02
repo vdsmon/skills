@@ -1,12 +1,12 @@
 ---
 name: feedback
-description: Files feedback about the crew itself (the chief engineer role, a builder, a review, a plan or its page) in a local ledger, with the session, the piece concerned and what was wanted instead. Use when the user asks to file crew feedback, or says yes when asked.
+description: Files feedback about the crew itself (the chief engineer or lab lead role, a builder, a review, a plan or its page) in a local ledger, with the session, the piece concerned and what was wanted instead. Use when the user asks to file crew feedback, or says yes when asked.
 argument-hint: "[what you want changed in the crew]"
 ---
 
 # feedback
 
-The user wants something about the crew itself changed: how the chief engineer, a builder, a helper, a review, a plan or a page behaved. File it so it can be acted on later, from the repository where the crew is built. Fix nothing now.
+The user wants something about the crew itself changed: how the chief engineer, the lab lead, a builder, a helper, a review, a plan or a page behaved. File it so it can be acted on later, from the repository where the crew is built. Fix nothing now.
 
 **His words:** $ARGUMENTS
 
