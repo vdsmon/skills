@@ -36,8 +36,8 @@
     {
       "name": "crew",
       "source": "./plugins/crew",
-      "description": "A small crew any agent can lead: a chief engineer role for a Claude, Codex or Antigravity session, with builders and a reviewer briefed from one plan file. A grilling settles the design, the plan becomes a page to align on and briefs for builders, and two commands file and apply feedback on it. Portable across SKILL.md-native hosts.",
-      "version": "1.0.0"
+      "description": "A small crew any agent can lead: a chief engineer role for building and a lab lead role for research, with workers and a reviewer from another model family. A grilling settles a design, a plan briefs its builders, a question card opens an experiment, and two commands file and apply feedback. Portable across SKILL.md-native hosts.",
+      "version": "1.1.0"
     },
     {
       "name": "humanize",
