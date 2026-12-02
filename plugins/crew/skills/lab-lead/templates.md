@@ -125,7 +125,8 @@ Report at most three explanations, the likeliest first, each with the evidence y
 
 ```
 An experiment is about to run for the record. You read its design first: the card in <path of the notebook or the
-project's record> and the comparison in <path of comparison.md>.
+project's record> and the comparison in <path of comparison.md>. What the card says about the measure rests on the
+saved runs in <path>: check it there, do not take it from the card.
 
 For each objection give the situation and the wrong conclusion that then gets drawn. Look hardest at:
 - a result that could not change the decision the card names;
