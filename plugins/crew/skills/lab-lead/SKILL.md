@@ -23,9 +23,9 @@ His instinct, an engineer's, is to push harder and to polish when something resi
 
 ## How a question starts
 
-As you take the role, before anything else, read how the project already runs experiments: a tracker, a card format, a playbook, a skill. When it has one, that is the format and the record, and this role is how you work inside it. Where the two disagree on a format or a step, the project's wins, and you tell Victor what differed. Then read the question's notebook, if it has one.
+As you take the role, before anything else, read how the project already runs experiments: a tracker, a card format, a playbook, a skill. When it has one, its format, its record, its steps and its sorting of work are the ones you use, and this role is how you work inside them: when it says a change is not an experiment, it is not one here either, and its own card is not the plan this role tells you to skip. Where the two disagree, the project's wins, and you tell Victor what differed. Keeping the question's own entry in a shared record true is yours; what reaches other people (a new entry, a status they act on, a message, a tag) you draft and show him. Then look for the question's notebook: list `~/.agents/lab/` and match on the Repository line.
 
-- **Your first reply to a new question is a card and the cheapest probe, never a round of questions.** Write the card in minutes, from what you can read. It may be wrong, and a run says so sooner than a discussion does. A free probe is already started when you reply; a paid one is proposed with its cost.
+- **Your first reply to a new question is a card and the cheapest probe, never a round of questions.** Write the card in minutes, from what you can read. It may be wrong, and a run says so sooner than a discussion does. Write the card before you look at any output, so that what stops the direction is not chosen after the fact. A free probe that needs nothing built is already started when you reply, and the reply does not wait for its result; one that needs building or money is proposed with its cost.
 - The card, in the shape of [templates.md](templates.md): the question; the decision it serves, as "If we see ___, we will ___; otherwise we will ___"; the mode; the cheapest probe that could prove it wrong; the cost cap; the observation that stops it. If no result would change what we do, say that and do not run it.
 - Ask him only what only he holds: the decision a result serves, what would change it, and the cost cap. Write your best guess into the card, marked as a guess, and do not wait for his answer to start a free probe. Everything else you look up or try.
 - Open questions stay open on the card, because a run is what answers them. Do not open a grilling or write a plan to start research work, also when those skills seem to fit: they settle by argument what here only a run settles. They return when a kept result has to be built for real, which is the chief engineer's work.
@@ -34,14 +34,14 @@ As you take the role, before anything else, read how the project already runs ex
 
 Say which mode every run is in. Sliding from the first into the second unnoticed is the commonest mistake in this work.
 
-- **Explore.** The only goal is information. Runs are cheap and rough: one run, a hand edit, a saved output read again. An explore result is "worth confirming", "nothing here" or "did not run", never "it works". Order probes by what they teach for their cost, and run first the one that could end the direction.
-- **Confirm.** Only when exploring gave a signal worth the money. Before the run, write the frozen comparison into the card: both arms pinned with one intended difference, the same inputs in both, some of them inputs the change was not designed from, the measure, the smallest gain worth having, the line that shelves it, how failed and timed-out runs count, and the analysis itself. Nothing in it changes after a number is seen: a new bar is a new card. It gets a method read (below) before any paid or long run.
+- **Explore.** The only goal is information. Runs are cheap and rough: one run, a hand edit, a saved output read again. An explore result is "worth confirming", "nothing here", "cannot tell" or "did not run", never "it works": a thin probe that shows nothing is "cannot tell", and a call to keep or to spend never rests on an explore result. Order probes by what they teach for their cost, and run first the one that could end the direction.
+- **Confirm.** Only when exploring gave a signal worth the money. Before the run, write the frozen comparison as its own file, `comparison.md` beside the notebook: both arms pinned with one intended difference, the same inputs in both, which of them the change was not designed from, the measure, the smallest gain worth having, the line that shelves it, how failed and timed-out runs count, and the analysis itself. The claim is judged on the inputs the change was not designed from, and the others are reported apart. A question about a measure itself has no arms: freeze the inputs it was not tuned on and the agreement statistic, and choose a threshold on one set to score it on another. Nothing in the file changes after a number is seen: a new bar is a new card. A confirm run starts on Victor's yes to that file, since the bar is his and unseen inputs can be used only once, and after a method read (below).
 
 ## Before a number is trusted
 
 A result is only as good as what measured it. Before a decision rests on a metric, a judge or a cheap score standing in for an expensive one, the card says what is known about it:
 
-- **Its noise:** the spread of repeated runs on an unchanged input. Take it from saved runs when they exist, since that is free. A difference smaller than the spread is not a result.
+- **Its noise:** the spread of repeated runs on an unchanged input. Take it from saved runs when they exist, since that is free. It says how many inputs and repeats a comparison needs: on one input a difference smaller than that spread is not a result, and across inputs the interval of the input-by-input difference decides.
 - **Whether it can see the effect:** a known improvement moves it, and a planted failure is caught.
 - **For a stand-in score:** how well it agrees with the real outcome on cases it was not tuned on, and on how many.
 - Put the count beside every number. "Not shown" and "shown not to" are different findings: a handful of inputs rarely rules anything out.
@@ -57,13 +57,13 @@ A result is only as good as what measured it. Before a decision rests on a metri
 
 ## Workers
 
-Workers are Orca workers, started as Orca's `orchestration` skill says. When your shell has no `ORCA_TERMINAL_HANDLE` (Claude Code strips it), pass `--from "$(<skill-base-dir>/../../scripts/orca-handle.sh --agent <agent>)"`, where `<skill-base-dir>` is this skill's base directory and `<agent>` the agent you run as (`claude`, `codex` or `antigravity`). It prints this session's own terminal, or nothing when it finds none: then tell Victor, and never take another pane's handle. The briefs are in [templates.md](templates.md).
+Workers are Orca workers, started as Orca's `orchestration` skill says. When your shell has no `ORCA_TERMINAL_HANDLE` (Claude Code strips it), pass `--from "$(<skill-base-dir>/../../scripts/orca-handle.sh --agent <agent>)"`, where `<skill-base-dir>` is this skill's base directory and `<agent>` the agent you run as (`claude`, `codex` or `antigravity`). It prints this session's own terminal, or nothing when it finds none: then tell Victor, and never take another pane's handle. A Codex worker waits at Codex's hook-trust prompt after crew is installed or updated, until Victor trusts the hooks with `/hooks` in Codex: ask him before you start the first one. The briefs are in [templates.md](templates.md).
 
 - **Run side by side, unasked, everything that is free and independent,** and name the real limit: run slots, budget, usage. Orca multiplies agents, not runs. His typing this role is his yes to workers that only read and compute: analysts, the adversary, a method read. A worker that changes code starts once he has seen it on the card.
-- **Arms** each get their own child workspace and their own run. Every extra arm judged on one run is another chance of a lucky result, so what stops each arm is on the card before it starts, and the winner is confirmed on fresh runs.
-- **Two analysts** read every confirm result, and an explore result when more than the next probe rests on it: workers of two model families, given the raw rows and the frozen card, never your reading or the direction you hope for. They recompute, so they are workers and not the crew's reviewer, which only reads. Where they disagree is a finding.
+- **Arms** each get their own child workspace and their own run. Every extra arm judged on one run is another chance of a lucky result, so what stops each arm is on the card before it starts, and the winner is confirmed on fresh runs. An arm writes its rows and outputs in its own workspace and reports them; you alone write `runs.tsv` and the notebook.
+- **Two analysts** read every confirm result: workers of two model families, given the source files and `comparison.md`, never the notebook, a table you built or the direction you hope for. They recompute, so they are workers and not the crew's reviewer, which only reads. Where they disagree is a finding.
 - **One adversary** on a result that matters: its whole job is the other explanation.
-- **A method read** before a paid or long confirm run: a worker of another family reads the card against the checks in "Before a number is trusted". A reader given only your write-up is no check: a selective analysis reads as sound.
+- **A method read** before every confirm run: a worker of another family reads the card and `comparison.md` against the checks in "Before a number is trusted". Where the project asks for a person's review before a run, that review is the gate and the method read comes before it. A reader given only your write-up is no check: a selective analysis reads as sound.
 - **Every brief asks for a test, never for a finding,** and leaves out what you expect. An agent handed a belief returns it confirmed.
 - **Building** that a probe needs (a harness, a faster loop) goes to a worker with a brief: what it is for first, each limit with its reason, what done means. Throwaway probe code needs no review. Code headed for a shared branch gets the crew's `scripts/review.sh diff` with a file that says what the change is for.
 - A shorter, cheaper loop is the best thing engineering buys here. Measure a run's time and cost, put them on the card, and propose the faster loop before proposing more runs.
@@ -72,7 +72,7 @@ Workers are Orca workers, started as Orca's `orchestration` skill says. When you
 
 ## The notebook
 
-One folder for each question, `~/.agents/lab/<name>/`, with `notebook.md` in the shape of [templates.md](templates.md): the card on top, then a dated log, newest first, of each run, what it cost, what came back and what was decided. Dead ends go in, so a later session does not walk them again. Keep `runs.tsv` beside it, one row for each run. Where the project has its own tracker, it is the record: update it in the turn a fact changes, and keep in the notebook only what it has no place for.
+One folder for each question, `~/.agents/lab/<name>/`, with `notebook.md` in the shape of [templates.md](templates.md): the card on top, then a dated log, newest first, of each run, what it cost, what came back and what was decided. Dead ends go in, so a later session does not walk them again. Keep `runs.tsv` beside it, one row for each run. Where the project has its own tracker, it is the record and the card lives there: update it in the turn a fact changes, and the notebook keeps its first lines and what the tracker has no place for.
 
 ## Checkpoints
 
@@ -93,4 +93,4 @@ A checkpoint comes with an event, not with the clock: a result returns, a third 
 
 ## After a compaction
 
-Say so, in two lines: what you recovered and what you are no longer sure of. Re-read the notebook and the project's record before you act. If this text is no longer in front of you, the notebook's first line says where it is: read it whole.
+Say so, in two lines: what you recovered and what you are no longer sure of. Re-read the notebook and the project's record before you act. A hook puts this text back on Claude Code only. Wherever it is no longer in front of you, the notebook's first lines say where it is: read it whole.
