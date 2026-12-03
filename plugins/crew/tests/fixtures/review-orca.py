@@ -35,14 +35,29 @@ else:
     if args[:2] == ["orchestration", "worker-show"]:
         assert option("--dispatch") == call.name and "--full" in args
         result = {"worker": {"state": "succeeded" if success else "failed"}, "dispatch": {"assigneeHandle": "worker-" + call.name}}
+        if mode in {"usage", "uncertain-stop"}:
+            result = {"worker": {"state": "ready", "stage": "input_accepted"}}
+        if mode == "launch-quota":
+            result["worker"]["lastError"] = "usage limit reached"
         if mode == "lost":
             result = {"worker": {"state": "ready"}, "projection": {"liveness": {"verdict": "lost"}}}
+    elif args[:2] == ["orchestration", "inbox"]:
+        assert option("--run") == "r1" and "--full" in args
+        target = call.name if mode in {"usage", "uncertain-stop"} else "other-dispatch"
+        # Orca 1.4.287 emits this escalation while the worker is still assigned.
+        # https://github.com/stablyai/orca/blob/v1.4.287/src/main/runtime/orchestration/workers/turn-stops/chat-worker-exit-reporting.test.ts
+        facts = {"dispatchId": target, "failureKind": "usageLimitReached", "orcaContinues": True}
+        result = {"messages": [{"type": "escalation", "payload": json.dumps(facts)}]}
+    elif args[:2] == ["orchestration", "worker-stop"]:
+        assert option("--dispatch") == call.name and mode in {"usage", "uncertain-stop"}
+        if mode == "uncertain-stop":
+            sys.exit("stop_unknown")
+        (call / "fenced").touch()
+        result = {"dispatchId": call.name, "state": "stopped", "alreadySettled": False}
     elif args[:2] == ["orchestration", "task-list"]:
         assert option("--run") == "r1" and "--full" in args
         outcome = "succeeded" if success else "failed"
-        quota = {"claude": "You've hit your monthly spend limit", "codex": "usage limit reached", "antigravity": "quota exhausted"}
         replies = {
-            "usage": quota[family],
             "fail": "500 Internal Server Error",
             "crash": "unexpected exit",
             "empty": "",
@@ -51,7 +66,7 @@ else:
         body = replies.get(mode, "The review.\nIt quotes hit your limit as a finding.\nEnd of review.")
         sender = "another-worker" if mode == "wrong-sender" else "worker-" + call.name
         report = json.dumps({"outcome": outcome, "body": body, "provenance": "worker_report", "reportedBy": sender})
-        result = {"tasks": [{"id": "unrelated", "result": "invalid"}, {"id": call.name, "result": report}]}
+        result = {"tasks": [{"id": "unrelated", "result": "invalid"}, {"id": call.name, "result": None if mode == "launch-quota" else report}]}
     else:
         sys.exit("unexpected Orca command: " + repr(args))
 print(json.dumps({"ok": True, "result": result}))

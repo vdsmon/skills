@@ -199,8 +199,9 @@ printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800
 check "a lab lead with a stuck watch may yield" test -z "$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")"
 printf '%s\n' '{"watches:s-lab":[{"name":"another-job","stuckAfterMs":1800000}]}' >"$store/cc-quiet-watch_test.json"
 check "another job with its own heartbeat cannot hide a stalled worker" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")"
-printf '%s\n' '{"watches:s-lab":[{"name":"news","keep":true}]}' >"$store/cc-quiet-watch_test.json"
+printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800000}]}' >"$store/cc-quiet-watch_test.json"
 check "a watch in another session does not cover this dispatch" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-marked "$tmp/plain.jsonl")"
+printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800000,"keep":true}]}' >"$store/cc-quiet-watch_test.json"
 check "a persistent tracker is not a stuck watch" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")"
 check "a failed Orca inspection fails open" test -z "$(ORCA_CLI_COMMAND="$tmp/missing" stop s-lab "$tmp/lab.jsonl")"
 out=$(printf '{"session_id":"s-lab","transcript_path":"%s","background_tasks":[{"id":"shell1"}],"stop_hook_active":true}' "$tmp/lab.jsonl" | bash "$hooks/turn-end.sh")

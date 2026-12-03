@@ -94,6 +94,7 @@ check "follow-up starts a fresh worker on the same snapshot" 'has_args "$call" -
 check "follow-up prompt has the question and names the earlier answer" 'prompt_of "$call" | grep -q "Why is step 2 risky?" && prompt_of "$call" | grep -q "answer.md"'
 run usage follow-up "$folder" "$tmp/q.md"
 check "a follow-up refused by its reader goes to the next free family, never the writer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = codex ] && [ "$(who 2)" = antigravity ] && [ "$(who 3)" = none ] && [ "$last" = "$folder/answer-3.md" ]'
+check "the quota-limited reviewer was fenced before the fallback" '[ -f "$call/fenced" ]'
 check "and says why in the answer's last line" '[ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by claude). codex was out of usage." ]'
 rm "$folder/answer-3.md"
 FAKE_ANTIGRAVITY=usage run usage follow-up "$folder" "$tmp/q.md"
@@ -112,6 +113,10 @@ run fail plan "$tmp/plan.md" "$tmp/out"
 check "other Codex failure exits 4 with the log tail, and asks no other family" '[ "$rc" -eq 4 ] && printf "%s" "$err" | grep -q "500 Internal Server Error" && [ "$(who 2)" = none ]'
 run empty plan "$tmp/plan.md" "$tmp/out"
 check "empty answer exits 4, not 0" '[ "$rc" -eq 4 ]'
+run uncertain-stop plan "$tmp/plan.md" "$tmp/out"
+check "an unconfirmed stop cannot start the next reviewer" '[ "$rc" -eq 4 ] && grep -q stop_unknown "$tmp/stderr" && [ "$(who 2)" = none ]'
+run launch-quota plan "$tmp/plan.md" "$tmp/out"
+check "a settled quota failure with no worker report still falls back" '[ "$rc" -eq 0 ] && [ "$(who 2)" = antigravity ]'
 run lost plan "$tmp/plan.md" "$tmp/out"
 check "losing contact names the dispatch and starts no replacement" '[ "$rc" -eq 4 ] && grep -q "inspect 1 before retrying" "$tmp/stderr" && [ "$(who 2)" = none ]'
 run wrong-sender plan "$tmp/plan.md" "$tmp/out"

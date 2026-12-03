@@ -59,7 +59,22 @@ def failed_review(family, message):
     return 3 if re.search(quota[family], message, re.I) else 4
 
 
-def wait_for_report(dispatch):
+class WorkerQuotaReached(Exception):
+    pass
+
+
+def quota_escalation(dispatch, run):
+    messages = orca("orchestration", "inbox", "--run", run, "--full", "--limit", "100")["messages"]
+    for message in messages:
+        if message["type"] != "escalation" or not message.get("payload"):
+            continue
+        facts = json.loads(message["payload"])
+        if isinstance(facts, dict) and facts.get("dispatchId") == dispatch and facts.get("failureKind") == "usageLimitReached":
+            return True
+    return False
+
+
+def wait_for_report(dispatch, run):
     last_progress = time.monotonic()
     previous = None
     # Background collectors must leave coordinator mail for its recipient.
@@ -71,13 +86,21 @@ def wait_for_report(dispatch):
         projection = info.get("projection") or {}
         liveness = (projection.get("liveness") or {}).get("verdict")
         waiting = (info.get("observation") or {}).get("agentWait")
-        if liveness in {"lost", "exited"} or waiting or worker["state"] in {"stopped", "abandoned"}:
-            raise ValueError(f"inspect {dispatch} before retrying: {waiting or liveness or worker['state']}")
+        if quota_escalation(dispatch, run):
+            # Orca can resume a quota-limited chat. Fence this attempt before switching families.
+            stopped = orca("orchestration", "worker-stop", "--dispatch", dispatch)
+            if stopped["state"] == "stopped":
+                raise WorkerQuotaReached(f"{dispatch} reached its usage limit and was stopped")
+            if stopped["alreadySettled"] and stopped["state"] in {"succeeded", "failed"}:
+                continue
+            raise ValueError(f"inspect {dispatch} before retrying: {stopped}")
+        if liveness in {"lost", "exited"} or worker["state"] in {"stopped", "abandoned"}:
+            raise ValueError(f"inspect {dispatch} before retrying: {liveness or worker['state']}")
         observation = (
             worker["state"], worker["stage"], (info.get("dispatch") or {}).get("progressUpdatedAt"),
             (projection.get("evidence") or {}).get("lastObservedAt"),
         )
-        if observation != previous:
+        if waiting or observation != previous:
             last_progress = time.monotonic()
             previous = observation
         if time.monotonic() - last_progress > 30 * 60:
@@ -91,7 +114,8 @@ def review(family, folder, answer, log, model):
     spec.write_text(
         f"Review the snapshot in {folder}. Resolve all relative paths below inside that folder. "
         "Read only the supplied artifacts. Leave the checkout and the snapshot untouched. "
-        "Return the full review as the body of worker_done, including all blockers and notes.\n\n"
+        "Return the full review as the body of worker_done, including all blockers and notes. "
+        f"Name {answer} in the subject so the coordinator opens the saved answer before acting.\n\n"
         + sys.stdin.read()
     )
     identity = caller()
@@ -106,7 +130,7 @@ def review(family, folder, answer, log, model):
     )
     dispatch, task, run = start["dispatchId"], start["taskId"], start["runId"]
     print(f"Orca review {dispatch} on {run}. Receipt: {receipt}", file=sys.stderr, flush=True)
-    worker, assignee = wait_for_report(dispatch)
+    worker, assignee = wait_for_report(dispatch, run)
     tasks = orca("orchestration", "task-list", "--run", run, "--full", *identity)["tasks"]
     result = next((row["result"] for row in tasks if row["id"] == task), None)
     if not result and worker["state"] == "failed" and worker.get("lastError"):
@@ -133,6 +157,9 @@ if __name__ == "__main__":
         else:
             family, folder, answer, log, model = sys.argv[1:]
             sys.exit(review(family, Path(folder), Path(answer), Path(log), model))
+    except WorkerQuotaReached as error:
+        print(error, file=sys.stderr)
+        sys.exit(3)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         print(f"Orca review: {error}", file=sys.stderr)
         sys.exit(4)
