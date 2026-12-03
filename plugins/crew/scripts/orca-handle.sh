@@ -74,5 +74,5 @@ if [ "$agent" = claude ] && [ -n "$sid" ]; then
   esac
 fi
 
-echo "orca-handle.sh: this session was not started in an Orca terminal" >&2
+echo "orca-handle.sh: could not identify this session's terminal. A claude agents client does not name its attached session. Use the recipient handle from Orca's wake instruction for this session, if available." >&2
 exit 1

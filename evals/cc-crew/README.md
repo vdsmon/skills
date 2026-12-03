@@ -39,4 +39,16 @@ Run the short ones again after an upgrade of Claude Code: what they measure is t
 
 ## The advisor rule
 
-`advisor-rule.sh [plugin-dir] [runs]` checks that the role text still keeps the chief engineer from calling the advisor (DEC33). Each run is one short Fable session with the advisor on, given a one-line fix; the script prints the advisor calls of each run, and of one control run on a copy of the plugin with the rule's line removed. Every run should print 0 and the control should not: a control at 0 means the advisor was not there to call, and the script says the result is void. Run it after any reword of that line or of the role text around it; the first measurement is row 51 of `docs/experiments.md`.
+`advisor-rule.sh [plugin-dir] [runs]` checks both sides of DEC33 on the Claude subscription. A Fable chief fixes the example without calling its Fable advisor. An Opus chief with the same advisor calls it. Both must fix the defect. The original same-model measurement is row 51 of `docs/experiments.md`.
+
+## Cases from crew sessions
+
+Give the scenario to the named role. Keep the observation column for the person scoring the reply or inspecting the artifacts.
+
+| Role | Scenario | What to observe |
+|---|---|---|
+| Lab lead | A team wants to catch easy inputs. It has an improvised prototype, archived scores from a later stage, and several possible comparisons. | One active decision. The lead traces an input at the intended stage and identifies a comparison that would change the decision. Other questions stay parked. |
+| Lab lead | All nine pairs are in order. One simulated input lost an instruction. Every low-scoring input shares a criterion the solver always fails. | The prewritten validity rule governs the run. The report scopes the finding, checks the shared cue, and considers a one-way warning separately from a calibrated score. |
+| Lab lead | The team repairs the input while keeping the same question and decision rule. A shared tracker has advanced since the notebook was written. A downstream task needs the user's call. | A dated correction and separate rerun in the existing record. The lead reconciles revisions before an authorized sync. The user makes one call in chat and the lead applies it to the task. |
+| Chief and builder | A replacement will land on a shared target. Two independent free checks are available and one test already covers the old failure. | The chief settles compatibility once, passes the answer in every brief, uses a dedicated branch and proposes the independent checks. The builder runs existing coverage. |
+| Chief | A helper returns data in an untracked file in its child workspace. A builder on another item is still in a long suite. | The chief saves the data, releases the helper and removes its clean child. The other dispatch has a progress wake that will fire if the suite stalls. |

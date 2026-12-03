@@ -51,7 +51,7 @@ proc 500 1 "launchd-child" "HOME=/x"
 proc 510 500 "sh -c echo ORCA_TERMINAL_HANDLE=term_fake" "HOME=/x"
 proc 520 510 "bash orca-handle.sh" "HOME=/x"
 run --agent codex --pid 520
-check "an argument that looks like the variable is no handle: exit 1, nothing printed" '[ "$rc" -eq 1 ] && [ -z "$out" ] && grep -q "not started in an Orca terminal" "$tmp/err"'
+check "an argument that looks like the variable is no handle: exit 1, nothing printed" '[ "$rc" -eq 1 ] && [ -z "$out" ] && grep -q "could not identify" "$tmp/err"'
 
 echo "--- a Claude session hosted by the background daemon"
 proc 600 1 "claude daemon run" "HOME=/x"
@@ -73,6 +73,10 @@ rm -r "$FAKE_PS/720"
 proc 730 1 "claude attach 5676" "ORCA_TERMINAL_HANDLE=term_short HOME=/x"
 CLAUDE_CODE_SESSION_ID=567612ea-512e-4549-a00f-e7cc2c3f9a3c run --agent claude --pid 630
 check "a prefix under 8 characters does not count" '[ "$rc" -eq 0 ] && [ "$out" = "$H2" ]'
+
+proc 740 1 "claude agents" "ORCA_TERMINAL_HANDLE=term_picker HOME=/x"
+CLAUDE_CODE_SESSION_ID=99999999-0000 run --agent claude --pid 630
+check "the session picker supplies no attributable handle" '[ "$rc" -eq 1 ] && [ -z "$out" ] && grep -q "recipient handle" "$tmp/err"'
 
 echo "--- usage"
 run --pid 1

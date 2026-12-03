@@ -11,7 +11,7 @@ Where the project has its own card or tracker format, use that one and keep thes
 
 Role: the crew's lab lead. If the role text is not in front of you, read it whole: <path of the lab-lead SKILL.md>
 Repository: <path of the repository the question is about>
-Record: <the project's tracker entry, or "this file">
+Record: <the project's tracker entry and last synced revision, or "this file">
 
 ## Card
 
@@ -20,12 +20,17 @@ Record: <the project's tracker entry, or "this file">
 - Mode: explore | confirm (the comparison is in comparison.md)
 - Cheapest probe: <what runs, on what, and what it cannot tell>
 - Cost cap: <for the whole question, set by Victor; "free runs only" until he sets one>
+- Valid probe: <what must match the real input at the stage of use, and what would invalidate the run>
 - Stops it: <the observation that ends this direction>
 - Known about the measure: noise <spread, n, source> | can it see the effect <how checked> | stand-in agreement <value, n> | "not known yet"
 
 ## Log
 
 - <YYYY-MM-DD HH:MM> <mode> · <what ran> · <cost, time> · <what came back, with n> · <what we learned> · <the call, and who made it>
+
+## Parked
+
+- <a question set aside, and when to reopen it>
 
 ## Found
 
@@ -71,10 +76,7 @@ Each is a file the worker is given by path. Fill the angle brackets, keep the re
 Every brief ends with this block:
 
 ```
-You run as an Orca worker: questions go to me through `ask`, and your report is your `worker_done`. When your shell has
-no ORCA_TERMINAL_HANDLE, pass --from "$(<path of the crew plugin>/scripts/orca-handle.sh --agent <the agent you run as>)";
-when that prints nothing, stop and say so in your last message. Push nothing. A commit you make ends with the trailer
-"Agent: <the agent you run as>".
+You run as an Orca worker: questions go to me through `ask`, and your report is your `worker_done`. Use the caller identity guidance in <crew plugin>/skills/builder/orca.md. Report milestones and what you are waiting for before a long run. Push nothing. A commit you make ends with the trailer "Agent: <the agent you run as>".
 ```
 
 ### An arm

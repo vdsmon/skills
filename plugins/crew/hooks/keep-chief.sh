@@ -22,12 +22,6 @@ root=$(cd "$here/.." && pwd)
 . "$here/common.sh"
 input=$(cat)
 
-# Exits 0 when the Claude Code transcript shows /crew:lab-lead typed by the user, as chief-active.sh does for the chief.
-lab_typed() { # transcript
-  [ -n "$1" ] && [ -r "$1" ] &&
-    grep -q -m 1 -F '"role":"user","content":"<command-message>crew:lab-lead</command-message>' "$1"
-}
-
 role=chief-engineer
 event=$(field hook_event_name)
 id=$(field session_id)
