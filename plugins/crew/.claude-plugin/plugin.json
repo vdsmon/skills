@@ -1,7 +1,7 @@
 {
   "name": "crew",
-  "version": "1.1.0",
-  "description": "A small crew any agent can lead: a chief engineer role for building and a lab lead role for research, with workers and a reviewer from another model family. A grilling settles a design, a plan briefs its builders, a question card opens an experiment, and two commands file and apply feedback.",
+  "version": "1.2.0",
+  "description": "An Orca-first crew for engineering and research. The chief engineer and lab lead use Orca for all delegation, including independent review by another model family. A grilling settles a design, a plan briefs its builders, a question card opens an experiment, and two commands file and apply feedback.",
   "author": {
     "name": "Victor De Simone",
     "email": "victorsmoliveira@gmail.com",

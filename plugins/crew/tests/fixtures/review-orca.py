@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""A local Orca host for review.sh tests. No provider is launched."""
+import json
+import os
+from pathlib import Path
+import sys
+
+args = sys.argv[1:]
+
+
+def option(name):
+    return args[args.index(name) + 1]
+
+
+root = Path(os.environ["FAKE_ARGS"])
+assert option("--environment") == "local"
+if args[:2] == ["agent", "installed"]:
+    result = {"agents": [{"id": name} for name in os.getenv("FAKE_INSTALLED", "codex claude antigravity").split()]}
+elif args[:2] == ["orchestration", "worker-start"]:
+    call = root / str(len(list(root.iterdir())) + 1)
+    call.mkdir()
+    family = option("--agent")
+    (call / "who").write_text(family)
+    (call / "spec").write_text(Path(option("--spec-file")).read_text())
+    for index, arg in enumerate(args, 1):
+        (call / f"{index:02d}").write_text(arg)
+    assert option("--worktree") == "current"
+    assert sys.stdin.read() == ""
+    result = {"dispatchId": call.name, "taskId": call.name, "runId": "r1", "state": "ready", "terminal": "worker-" + call.name}
+else:
+    call = root / str(len(list(root.iterdir())))
+    family = (call / "who").read_text()
+    mode = os.getenv("FAKE_" + family.upper(), "ok")
+    success = mode in {"ok", "short", "empty", "wrong-sender"}
+    if args[:2] == ["orchestration", "worker-show"]:
+        assert option("--dispatch") == call.name and "--full" in args
+        result = {"worker": {"state": "succeeded" if success else "failed"}, "dispatch": {"assigneeHandle": "worker-" + call.name}}
+        if mode in {"usage", "uncertain-stop"}:
+            result = {"worker": {"state": "ready", "stage": "input_accepted"}}
+        if mode == "launch-quota":
+            result["worker"]["lastError"] = "usage limit reached"
+        if mode == "lost":
+            result = {"worker": {"state": "ready"}, "projection": {"liveness": {"verdict": "lost"}}}
+    elif args[:2] == ["orchestration", "inbox"]:
+        assert option("--run") == "r1" and "--full" in args
+        target = call.name if mode in {"usage", "uncertain-stop"} else "other-dispatch"
+        # Orca 1.4.287 emits this escalation while the worker is still assigned.
+        # https://github.com/stablyai/orca/blob/v1.4.287/src/main/runtime/orchestration/workers/turn-stops/chat-worker-exit-reporting.test.ts
+        facts = {"dispatchId": target, "failureKind": "usageLimitReached", "orcaContinues": True}
+        result = {"messages": [{"type": "escalation", "payload": json.dumps(facts)}]}
+    elif args[:2] == ["orchestration", "worker-stop"]:
+        assert option("--dispatch") == call.name and mode in {"usage", "uncertain-stop"}
+        if mode == "uncertain-stop":
+            sys.exit("stop_unknown")
+        (call / "fenced").touch()
+        result = {"dispatchId": call.name, "state": "stopped", "alreadySettled": False}
+    elif args[:2] == ["orchestration", "task-list"]:
+        assert option("--run") == "r1" and "--full" in args
+        outcome = "succeeded" if success else "failed"
+        replies = {
+            "fail": "500 Internal Server Error",
+            "crash": "unexpected exit",
+            "empty": "",
+            "short": "No blockers.",
+        }
+        body = replies.get(mode, "The review.\nIt quotes hit your limit as a finding.\nEnd of review.")
+        sender = "another-worker" if mode == "wrong-sender" else "worker-" + call.name
+        report = json.dumps({"outcome": outcome, "body": body, "provenance": "worker_report", "reportedBy": sender})
+        result = {"tasks": [{"id": "unrelated", "result": "invalid"}, {"id": call.name, "result": None if mode == "launch-quota" else report}]}
+    else:
+        sys.exit("unexpected Orca command: " + repr(args))
+print(json.dumps({"ok": True, "result": result}))

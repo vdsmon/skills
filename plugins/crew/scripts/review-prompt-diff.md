@@ -8,7 +8,7 @@ Judge the change against its principle. For each objection give a concrete failu
 
 - behaviour that contradicts the principle;
 - something that worked before the change and no longer does;
-- a test that passes while the thing it names does not work;
+- a test that misses its claimed failure, duplicates existing coverage or adds suite time and upkeep without a concrete failure or rule to cover;
 - anything that got worse.
 
 Label each objection BLOCKER (shipped as it is, something fails) or NOTE (worth knowing, but the result would still be right). If the change holds no blocker, say so in the first line.

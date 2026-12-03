@@ -24,7 +24,7 @@ Page: <the page's link>
 
 ## Every brief
 
-<What every builder on this plan needs beyond the builder's own text: shared limits, who else is working where. May be empty.>
+<What every builder on this plan needs beyond the builder's own text: shared limits, who else is working where, and any decision on replacing old behavior. May be empty.>
 
 ## The ladder
 

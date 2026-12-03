@@ -21,6 +21,12 @@ marked_chief() { # session id
   return 1
 }
 
+# Exits 0 when the Claude Code transcript shows /crew:lab-lead typed by the user, as chief-active.sh does for the chief.
+lab_typed() { # transcript
+  [ -n "$1" ] && [ -r "$1" ] &&
+    grep -q -m 1 -F '"role":"user","content":"<command-message>crew:lab-lead</command-message>' "$1"
+}
+
 # Appends what a hook delivered to the model to <crew home>/hooks.log: a line with the time, the hook, the agent
 # and the session, then the text, indented. Never fails the hook.
 log_delivery() { # hook, agent, session id, text

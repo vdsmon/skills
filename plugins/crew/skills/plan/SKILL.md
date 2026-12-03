@@ -5,7 +5,7 @@ description: Turns a design settled with the user into one plan file, a page to 
 
 # plan
 
-A design was settled with the user. Make it buildable, and align with him on the whole without making him read again what he already decided.
+A design was settled with the user. Make it buildable, and align with him on the whole without making him read again what he already decided. Use Orca for every delegated step, including the plan review, publishing through another agent and dispatching builders.
 
 ## 1. Write the plan file
 
@@ -20,7 +20,7 @@ A grilling that kept a record already wrote this file: its principle, approved a
 - **Decisions.** Each with who decided it and why. A decision without a reason cannot be applied to a new case; if he gave none, ask once.
 - **The ladder.** The shortest runs that tell whether the work does what it is for, cheapest first, each a rung. Every plan answers it; `None, because <reason>.` is an answer. Each rung says, in labelled sub-items, what it runs, what it mocks or skips, what it cannot tell, and its time and cost, measured or "not measured yet", never estimated; the page script refuses a rung that lacks one. Its cases start from the grilling's example and its hard cases, so the lowest rung runs what you already discussed. A lowest rung that does not exist yet is built first, as Work item 1, unless it costs more than the real runs it saves; then the section says so. A paid rung goes under what approval starts, as Victor's to start. A rung passed is not the plan done: `Done means: Rung <n>.` says which one is.
 - **Work.** Each item is its builder's brief: what it is for first, what the builder owns, where, the work in order, each limit with its reason, what done means (the rung its builder must pass, when the plan has rungs), the items it waits on (`After:`), what it runs beside. An item stands on its own: it may name another item, but never sends the reader there for instructions. The last work item is shipping, yours, written for this plan: the combined diff to the reviewer, the push, the pull request, the merge, and what the repository needs after it.
-- **Every brief.** What every builder on this plan needs beyond the builder's own text: shared limits, who else is working where.
+- **Every brief.** What every builder on this plan needs beyond the builder's own text: shared limits, who else is working where, and the agreed compatibility decision when replacing behavior. A requested new test names the failure or rule that earns its suite time and upkeep.
 - **What approval starts.** Everything his approval sets in motion that is his to decide: paid runs, edits outside the repository, merges, anything outward.
 - **Sign-off.** Yours. A plan you present carries your signature: you stand behind it, and it is ready for his. A plan you are not yet behind is a draft, unsigned, with what you do not agree with. You may withdraw your signature before work starts, and you say why.
 
@@ -43,7 +43,7 @@ On top the page shows the plan's name, where it stands, the principle and the ve
 
 The script serves a plan with `page/` beside its file. A plan whose page was written by hand before the script keeps that page to its end: never run the script on it, and wherever a step says to run the script and publish, bring that page up to date by hand.
 
-Experiments that run side by side are work items marked `Runs with:`, which the page's work part shows, or they do not run. His "approved" covers what the page showed him: anything that is his to decide and is not on it is not approved.
+Show planned concurrent experiments as work items marked `Runs with:`. Inside an approved experiment, start free, independent measurements together when resources allow. Ask before adding an experiment, a paid run or a parallel writing agent outside the approved scope.
 
 ## 4. On "approved"
 
@@ -55,6 +55,7 @@ Experiments that run side by side are work items marked `Runs with:`, which the 
 ## 5. While it is built
 
 - Where a work item stands is written in the plan file: `plans.py item <plan.md> <n> <not started|under way|done> [note] --agent <agent>` when it starts, at every handback and at the push. The note of a handback names its report and its commits; what the builder suggested, and what you did with it, goes under `## What the builders suggested`.
+- At each handback, follow the [worker guide](../builder/orca.md) to release the worker. Record where its commits landed or why its workspace still holds work. This also applies to helpers outside numbered items.
 - Whenever the plan cannot move, say who or what it waits on: `plans.py wait <plan.md> "<who or what>: <what for, in a few words>" --agent <agent>` (Victor's approval or answer, another plan's merge), and `plans.py go <plan.md> --agent <agent>` when it moves again.
 - Every change to the plan file is followed by the page script and a publish to the same link; the script draws the work's states from the phase and the Progress section. A hand-written page is kept, as section 3 says.
 - A comment on the page that shows something is unclear: change the plan file or the piece, republish, post nothing beyond the automatic reply, and resolve the thread.
@@ -66,7 +67,7 @@ Experiments that run side by side are work items marked `Runs with:`, which the 
 When the last work item is done, finish the plan, unasked. A plan is done when its own work is: a notice to the team or to other people, or a question about another piece, does not hold it open. An act of Victor's that the plan's own work needs does: the merge, a run only he may start.
 
 1. Record the decisions, and what the builders suggested, where the project keeps them.
-2. Remove the plan's worktrees and branches.
+2. Remove the remaining plan-owned worktrees and branches after verifying that their changes have landed or were explicitly dropped.
 3. `plans.py close <plan.md> done "<how it ended, and what is left for Victor>" --agent <agent>`. It refuses while a work item is not done or the plan still waits on something, and it asks for one line on each point of this list: give them in your reply.
 4. Bring the page to its final state: run the script and publish.
 5. Give him the stamp, from the counts it prints: `🚢 Shipped: <n> work items · <n> reads · pull request <n>`.

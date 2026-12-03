@@ -12,6 +12,7 @@ Judge the plan against its principle. For each objection give a concrete failure
 - two decisions, or a decision and a work item, that contradict each other;
 - a work item that cannot be built as written, or whose "done when" can pass while the thing does not work;
 - a role that ends up judging its own work, or a decision nobody is named for;
+- a proposed test that duplicates an existing check or consumes shared suite time without covering a concrete failure or rule;
 - a cheaper run that would tell the same thing as the ladder's lowest rung: a NOTE, unless the rung the plan calls done can pass while the thing does not work.
 
 Label each objection BLOCKER (built as written, something fails or the wrong thing gets built) or NOTE (worth knowing, but the build would still be right). If the plan holds no blocker, say so in the first line.

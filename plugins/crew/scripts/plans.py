@@ -1252,17 +1252,38 @@ def session_state(transcript):
     return state
 
 
-def armed_watches(session):
-    """Names of the job watches this session has armed with cc-quiet-watch, from the mod's store.
+def job_watches(session):
+    """Job watches this session has armed with cc-quiet-watch, from the mod's store.
     Trackers are left out: they run until Victor stops them, so the session does not wait on them."""
-    names = []
+    jobs = []
     for store in sorted((Path.home() / ".claude" / "plugins" / "store").glob("cc-quiet-watch_*.json")):
         try:
             watches = json.loads(store.read_text(encoding="utf-8")).get(f"watches:{session}") or []
-            names += [w["name"] for w in watches if not w.get("keep")]
+            jobs.extend(w for w in watches if isinstance(w, dict) and w.get("name") and not w.get("keep"))
         except (OSError, ValueError, AttributeError, TypeError, KeyError):
             continue
-    return names
+    return jobs
+
+
+def active_dispatches():
+    """Only inspect a Run bound to this caller. An unscoped worker-list can include other sessions."""
+    cli = os.environ.get("ORCA_CLI_COMMAND")
+    if not cli:
+        return []
+
+    def read(*args):
+        reply = subprocess.run([cli, "orchestration", *args, "--json"], capture_output=True, timeout=3, check=True)
+        return json.loads(reply.stdout)["result"]
+
+    try:
+        run = read("run-current").get("runId")
+        if run:
+            rows = read("worker-list", "--run", run, "--terminal-state", "active")["workers"]
+            settled = {"succeeded", "failed", "cancelled", "completed"}
+            return [r["dispatchId"] for r in rows if r.get("dispatchId") and r.get("state") not in settled]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, AttributeError, TypeError):
+        pass
+    return []
 
 
 def turn_end(hook_input):
@@ -1272,14 +1293,33 @@ def turn_end(hook_input):
     session = data.get("session_id") or ""
     if not valid_session(session):
         return
-    tasks = [{"type": t.get("type") or "task", "agent": t.get("agent_type")} for t in data.get("background_tasks") or []
-             if isinstance(t, dict)]
-    crons = [{"recurring": bool(c.get("recurring"))} for c in data.get("session_crons") or [] if isinstance(c, dict)]
+    background = [t for t in data.get("background_tasks") or []
+                  if isinstance(t, dict) and t.get("status") not in ("completed", "failed", "cancelled", "stopped")]
+    scheduled = [c for c in data.get("session_crons") or [] if isinstance(c, dict)]
+    tasks = [{"type": t.get("type") or "task", "agent": t.get("agent_type")} for t in background]
+    crons = [{"recurring": bool(c.get("recurring"))} for c in scheduled]
     path = turns_dir() / f"{session}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{session}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps({"tasks": tasks, "crons": crons}), encoding="utf-8")
     os.replace(tmp, path)
+
+    if data.get("stop_hook_active"):
+        return
+    outstanding = [str(t.get("id") or t.get("type") or "task") for t in background] + active_dispatches()
+    if not outstanding:
+        return
+    wake_text = [str(c.get("prompt") or "") for c in scheduled]
+    for w in job_watches(session):
+        if w.get("stuckAfterMs"):
+            wake_text.extend([w["name"], str(w.get("goal") or ""), json.dumps(w.get("probe"))])
+    wake_targets = " ".join(wake_text)
+    missing = [job for job in outstanding if not re.search(rf"(?<!\w){re.escape(job)}(?!\w)", wake_targets)]
+    if missing:
+        reason = ("Work still needs a progress wake: " + ", ".join(missing) +
+                  ". Name each ID in a watch with a 30-minute stuck limit or in a scheduled wake prompt. "
+                  "If neither is available, keep this turn active until it settles.")
+        print(json.dumps({"decision": "block", "reason": reason}))
 
 
 def turn_record(session, last):
@@ -1308,7 +1348,7 @@ def waits(session, record):
     if record:
         items += counted(short_agent(t.get("agent")) if t.get("type") == "subagent" else t.get("type") or "task"
                          for t in record.get("tasks") or [])
-    items += armed_watches(session)
+    items.extend(w["name"] for w in job_watches(session))
     if record:
         items += counted("loop" if c.get("recurring") else "wakeup" for c in record.get("crons") or [])
     return items
