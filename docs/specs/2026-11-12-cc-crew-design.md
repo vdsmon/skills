@@ -1,6 +1,6 @@
 # cc-crew: design
 
-Written from the plan file when the plugin shipped (2026-11-12), again when the role became a command (2026-11-13), extended when the feedback ledger got its apply side (2026-11-13), and again after the first and the second pass through that ledger (both on 2026-11-13). The decisions and their reasons are the record; the plugin's texts under `plugins/cc-crew/` are what runs.
+Written from the plan file when the plugin shipped (2026-11-12), again when the role became a command (2026-11-13), extended when the feedback ledger got its apply side (2026-11-13), and again after the first and the second pass through that ledger (both on 2026-11-13). The decisions and their reasons are the record; the current roles ship under `plugins/crew/`.
 
 ## Principle
 
@@ -20,6 +20,8 @@ Victor works with Claude Code on his work repositories through one main session 
 - **Tracker (cc-quiet-watch):** watches a source and wakes the chief engineer.
 
 ## Decisions
+
+Crew uses Orca for all delegation across hosts. Quick checks stay inline. Builders, helpers, researchers and reviewers run as Orca workers, including when a crew role was invoked outside an Orca workspace. A missing Orca connection leaves the delegated step pending.
 
 - DEC1 **No coordinator layer.** Design and decisions happen with Victor in the main session; nothing sits between it and the builders. Why: two coordinator sessions built one wrong plan sentence faithfully and agreed on it.
 - DEC2 **Decision rights.** Victor's: what the system does, who judges what, anything paid, outward or irreversible. The chief engineer's: how a settled decision is built. In between, it acts and reports under a fixed heading. Why: a design decision taken alone once went unnoticed inside a review.

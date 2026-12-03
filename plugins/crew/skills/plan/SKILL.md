@@ -5,7 +5,7 @@ description: Turns a design settled with the user into one plan file, a page to 
 
 # plan
 
-A design was settled with the user. Make it buildable, and align with him on the whole without making him read again what he already decided.
+A design was settled with the user. Make it buildable, and align with him on the whole without making him read again what he already decided. Use Orca for every delegated step, including the plan review, publishing through another agent and dispatching builders.
 
 ## 1. Write the plan file
 
