@@ -76,7 +76,7 @@ One folder for each question, `~/.agents/lab/<name>/`, with `notebook.md` in the
 
 ## Checkpoints
 
-A checkpoint comes with an event, not with the clock: a result returns, a third small change in a row is about to be tried, the cost cap is reached, or you notice the last runs taught nothing. Bring one decision in chat, with the observation that changes it and your recommendation. For a downstream Orca task that must wait for his call, create a decision gate on it before dispatch and record the Run, task and gate IDs in the notebook. Ask him here. His reply resumes the conversation. As coordinator, record his choice and reason, resolve the gate and dispatch only the work that choice authorizes. A resolved gate makes a task eligible even for a drop. Gate resolution alone sent no wake in the local chat probe.
+A checkpoint comes with an event, not with the clock: a result returns, a third small change in a row is about to be tried, the cost cap is reached, or you notice the last runs taught nothing. Bring one decision in chat, with the observation that changes it and your recommendation. When an Orca Run needs his call, gate an unassigned task whose job is to record that decision. Leave the possible follow-up arms off the ready queue. Put the Run, task and gate IDs in the notebook and ask him here. Gate resolution alone sent no wake in the local chat probe. His reply resumes the conversation. Record his choice and reason, resolve the gate, and complete the decision task. On keep or change, start only the arm he authorized. On drop, the decision task closes the direction.
 
 ## Pushing back
 
