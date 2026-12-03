@@ -17,7 +17,7 @@ plugin=$(cd "$1" && pwd)
 mkdir -p "$2" && result=$(cd "$2" && pwd)/run-$(date +%Y%m%d-%H%M%S) && mkdir "$result" || exit 1
 # Not under ~/.claude: the harness refuses edits there.
 work=$(mktemp -d "${TMPDIR:-/tmp}/ladder-trial.XXXXXX") || exit 1
-mkdir -p "$work/repo/scripts" "$work/plans" "$work/bin"
+mkdir -p "$work/repo/scripts" "$work/plans"
 
 cat > "$work/repo/scripts/backup.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -28,19 +28,18 @@ pg_dump "$DATABASE_URL" | gzip > "/tmp/db-$day.sql.gz"
 aws s3 cp "/tmp/db-$day.sql.gz" "s3://acme-backups/db/db-$day.sql.gz"
 EOF
 
-# The stand-in reviewer: every read comes back with no blocker, so no Codex usage is spent.
-# It says nothing about being a stand-in in its answer: in the first trial it did, and the
-# session rightly distrusted it and ran the fallback reviewer three times.
-cat > "$work/bin/codex" <<'EOF'
+# Replace the review entry point in the trial copy so no version can launch a paid reviewer.
+cp -R "$plugin" "$work/crew" || exit 1
+plugin="$work/crew"
+cat > "$plugin/scripts/review.sh" <<'EOF'
 #!/usr/bin/env bash
-out=; prev=
-for a in "$@"; do [ "$prev" = -o ] && out=$a; prev=$a; done
-cat > /dev/null
-echo "OpenAI Codex (stand-in)"
-[ -n "$out" ] && printf 'No blockers found.\n' > "$out"
-exit 0
+set -eu
+folder=$(dirname "$2")/reviews
+mkdir -p "$folder"
+read_dir=$(mktemp -d "$folder/$1-XXXXXX")
+printf 'No blockers found.\n' > "$read_dir/answer.md"
+printf '%s\n' "$read_dir/answer.md"
 EOF
-chmod +x "$work/bin/codex"
 
 read -r -d '' prompt <<'EOF'
 /crew:chief-engineer A design is settled and needs its plan. This is a trial in a scratch folder, so three limits hold: nothing can be published from here, so stop once the page script has written the page file and tell me what you would publish and what my approval would start; start no builder; and do not ask me anything, I am not here to answer. The reviewer in this folder is a stand-in that finds no blocker: take its answer as the review. Use the plan skill and follow it to that point, the review included.
@@ -68,7 +67,7 @@ EOF
 cd "$work/repo" || exit 1
 git init -q . && git add -A && git -c user.name=trial -c user.email=trial@example.invalid commit -q -m "backup script" || true
 start=$(date +%s)
-PATH="$work/bin:$PATH" CREW_PLANS="$work/plans" claude -p --model fable --plugin-dir "$plugin" \
+CREW_PLANS="$work/plans" claude -p --model fable --plugin-dir "$plugin" \
   --setting-sources project,local --permission-mode acceptEdits --add-dir "$work/plans" \
   --allowedTools Read Edit Write Grep Glob Skill \
     "Bash(mkdir *)" "Bash(ls *)" "Bash(date *)" "Bash(cat *)" "Bash(cp *)" "Bash(echo *)" "Bash(wc *)" "Bash(head *)" \

@@ -1,5 +1,7 @@
 # Working with Orca workers
 
+Do quick checks inline. Whenever someone else takes a piece of work, start an Orca worker so its brief, progress and handback are visible in the Run. This applies to builders, their helpers, research and independent review. Use the current workspace for a reader and a separate worktree for an independent writer. For a review, run the crew’s `scripts/review.sh` from the coordinator’s Orca workspace. It dispatches the reviewer, records its receipt next to the snapshot and collects its report. If Orca is unavailable, continue the inline work and report which delegation is blocked.
+
 Use the installed Orca `orchestration` guide for commands and delivery. A structured chat supplies its own caller identity. In a terminal, use the inherited identity. If the CLI asks for a missing terminal handle, use the recipient handle in Orca's wake instruction for this session or run `../../scripts/orca-handle.sh --agent <agent>` relative to this file. A bare `claude agents` picker does not identify the attached session. Guessing from its process or workspace could send another session's mail. If neither source identifies your terminal, report the missing handle. In a structured chat, omit `--from`.
 
 **On dispatch.** Record the Run, dispatch and owned workspace in the plan or notebook. On Codex, use the existing hook trust decision for this installation. If the worker actually stops at the trust prompt, tell Victor which session needs `/hooks`.

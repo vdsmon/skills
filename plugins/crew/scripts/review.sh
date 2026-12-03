@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ask a fresh, read-only session of a model family that wrote none of what it reads
+# Ask a fresh Orca worker from a model family that wrote none of what it reads
 # for a review of a clean copy.
 #
 #   review.sh plan [--wrote <agent>]... <plan-file> [<out-dir>]
@@ -35,12 +35,6 @@ FAMILIES="codex claude antigravity"
 PRINCIPLE_TOKEN='{{PRINCIPLE}}'
 # What record.py writes under "## Principle" until the grilling proposes one.
 NO_PRINCIPLE='Not proposed yet.'
-# Each family's words for a refusal for usage, from its CLI: codex-cli 0.167.2, Claude
-# Code 2.1.332, and agy's changelog. A capacity error (503) is not usage: it passes.
-USAGE_CODEX="usage limit|usage_limit_reached|usage_not_included|quota exceeded|insufficient_quota|upgrade to plus"
-USAGE_CLAUDE="you've hit your ([a-z]+ )*limit|usage limit reached|out of extra usage"
-USAGE_ANTIGRAVITY="exhausted your quota|quota exhausted|resource_exhausted|prepaid balance is insufficient|out of credits"
-
 wrote=""
 
 fail() { echo "review.sh: $*" >&2; exit 4; }
@@ -56,8 +50,6 @@ add_writer() { # <agent>
   has_word "$1" "$FAMILIES" || fail "'$1' is not an agent: one of $FAMILIES"
   has_word "$1" "$wrote" || wrote="${wrote:+$wrote }$1"
 }
-
-cli_of() { case $1 in antigravity) echo agy ;; *) echo "$1" ;; esac; }
 
 # Codex has no alias that follows the newest Astra, so read it from the model list
 # Codex keeps; REVIEW_MODEL pins one.
@@ -183,71 +175,22 @@ add_reminder() { # <folder>
   } >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
 }
 
-# Each run_<family> runs one fresh read-only session in <folder>, with stdin closed.
-# It returns 0 with an answer, 3 when refused for usage, 4 on any other failure.
-run_codex() { # <folder> <answer-file> <log-file> <prompt>
-  local folder=$1 answer=$2 log=$3 prompt=$4 rc sid model
-  model=$(review_model)
-  [ -n "$model" ] || fail "no Astra model in Codex's model list; run codex once, or set REVIEW_MODEL"
-  codex exec -C "$folder" --skip-git-repo-check --sandbox read-only \
-    -m "$model" -c model_reasoning_effort='"high"' --color never \
-    -o "$answer" "$prompt" </dev/null >"$log" 2>&1
-  rc=$?
-  # Informational only: follow-ups start a fresh session (see cmd_follow_up).
-  sid=$(sed -n 's/^session id: *//p' "$log" | head -n 1)
-  [ -n "$sid" ] && [ ! -e "$folder/session-id" ] && printf '%s\n' "$sid" > "$folder/session-id"
-  [ "$rc" -eq 0 ] && [ -s "$answer" ] && return 0
-  # Judge only Codex's last error line, skipping lines the prompt itself holds: the
-  # log also echoes the prompt and whatever the reviewer read, and either may quote
-  # a usage message.
-  if printf '%s\n' "$prompt" | grep -vxFf - "$log" | grep -E '^(\[[^]]*\] *)?ERROR:' | tail -n 1 \
-    | grep -qiE "$USAGE_CODEX"; then
-    return 3
-  fi
-  return 4
-}
-
-# Plan mode lets Claude read and never edit; no session is saved for a resume.
-run_claude() { # <folder> <answer-file> <log-file> <prompt>
-  (cd "$1" && claude -p --permission-mode plan --model opus --effort xhigh --no-session-persistence "$4") \
-    </dev/null >"$2" 2>"$3"
-  printed_verdict $? "$2" "$3" "$USAGE_CLAUDE"
-}
-
-# Plan mode alone is not enough headless: a terminal command needs a permission -p
-# cannot ask for, and the run ends with no output. Denying every command and every
-# file write, for this session only, leaves Antigravity its file-reading tools; its
-# terminal sandbox would not do, since a sandboxed command may write the workspace.
-# --mode comes before -p, which may take the prompt as its value.
-AGY_READ_ONLY='{"permissions":{"deny":["command(*)","write_file(*)"]}}'
-run_antigravity() { # <folder> <answer-file> <log-file> <prompt>
-  (cd "$1" && agy --mode plan --settings "$AGY_READ_ONLY" -p "$4") </dev/null >"$2" 2>"$3"
-  printed_verdict $? "$2" "$3" "$USAGE_ANTIGRAVITY"
-}
-
-# For a CLI that prints its answer on stdout: a refusal for usage is a failed run, or
-# a run of two lines at most, whose last lines carry the family's usage words. A real
-# review may quote those words; it is longer than that.
-printed_verdict() { # <rc> <answer-file> <log-file> <usage-pattern>
-  local rc=$1 lines
-  lines=$(grep -c '[^[:space:]]' "$2")
-  if [ "$rc" -ne 0 ] || [ "$lines" -le 2 ]; then
-    cat "$2" "$3" | grep '[^[:space:]]' | tail -n 3 | grep -qiE "$4" && return 3
-  fi
-  [ "$rc" -eq 0 ] && [ "$lines" -gt 0 ] && return 0
-  return 4
-}
-
 # Runs the first free family in <order> on <folder> and exits with the script's code.
 # With a sixth argument, a good answer gets the reminder.
 review() { # <folder> <answer-file> <log-base> <prompt> <order> [remind]
-  local folder=$1 answer=$2 log fam rc skipped="" why=""
+  local folder=$1 answer=$2 log fam rc skipped="" why="" installed model
+  installed=$(python3 "$here/review-worker.py" installed) || exit 4
   for fam in $5; do
     if has_word "$fam" "$wrote"; then why="$why$fam wrote some of it. "; continue; fi
-    if ! command -v "$(cli_of "$fam")" >/dev/null 2>&1; then why="$why$fam is not installed. "; continue; fi
+    if ! grep -qxF "$fam" <<< "$installed"; then why="$why$fam is not installed. "; continue; fi
     log="$3-$fam.log"
     rm -f "$answer"
-    "run_$fam" "$folder" "$answer" "$log" "$4"; rc=$?
+    model=""
+    case $fam in
+      codex) model=$(review_model); [ -n "$model" ] || fail "no Astra model in Codex's model list; run codex once, or set REVIEW_MODEL" ;;
+      claude) model=opus ;;
+    esac
+    python3 "$here/review-worker.py" "$fam" "$folder" "$answer" "$log" "$model" <<< "$4" 2> "$log"; rc=$?
     case $rc in
       0)
         [ -e "$folder/reader" ] || printf '%s\n' "$fam" > "$folder/reader"
@@ -324,8 +267,7 @@ cmd_diff() {
   review "$folder" "$folder/answer.md" "$folder/review" "$(cat "$folder/prompt.md")" "$FAMILIES" remind
 }
 
-# A resume cannot be shown to stay read-only (`codex exec resume` takes no --sandbox),
-# so a follow-up is a fresh read-only session that reads the earlier turns as files.
+# Follow-ups receive the recorded exchange in a fresh Orca worker.
 cmd_follow_up() {
   [ $# -eq 2 ] || usage
   local folder question=$2 n=2 i earlier=answer.md prompt first order fam w

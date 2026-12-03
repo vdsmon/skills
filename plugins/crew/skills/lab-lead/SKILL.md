@@ -57,7 +57,7 @@ A result is only as good as what measured it. Before a decision rests on a metri
 
 ## Workers
 
-Start Orca workers through the `orchestration` skill. Use the crew's [worker guide](../builder/orca.md) for caller identity, supervision and cleanup. The briefs are in [templates.md](templates.md).
+Run quick checks inline. Delegate research, implementation and independent reads to Orca workers through the `orchestration` skill. Use the crew's [worker guide](../builder/orca.md) for caller identity, supervision and cleanup. The briefs are in [templates.md](templates.md).
 
 - **Run side by side, unasked, everything that is free and independent,** and name the real limit: run slots, budget, usage. Orca multiplies agents, not runs. His typing this role is his yes to workers that only read and compute: analysts, the adversary, a method read. For a worker that changes code, put the arm, workspace name, model and effort on the card before starting it. Follow the agreed limits on parallel writers.
 - **Arms** each get their own child workspace and their own run. Give the child a display name that says which arm it runs. Use `orca worktree set --worktree <exact child> --display-name <arm> --comment <what it is testing> --workspace-status <board status>` and update it when the work moves. Every extra arm judged on one run is another chance of a lucky result, so what stops each arm is on the card before it starts, and the winner is confirmed on fresh runs. An arm writes its rows and outputs in its own workspace and reports them; you alone write `runs.tsv` and the notebook.
