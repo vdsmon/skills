@@ -60,7 +60,7 @@ Show planned concurrent experiments as work items marked `Runs with:`. Inside an
 - Every change to the plan file is followed by the page script and a publish to the same link; the script draws the work's states from the phase and the Progress section. A hand-written page is kept, as section 3 says.
 - A comment on the page that shows something is unclear: change the plan file or the piece, republish, post nothing beyond the automatic reply, and resolve the thread.
 - Before the push, the combined diff goes to the reviewer: `review.sh diff <plan.md> <repo> <base> <head>`. A question about an answer goes through `review.sh follow-up <folder> <question-file>`.
-- Where Victor merges, the wait for his merge is part of shipping: `plans.py wait <plan.md> "Victor: the merge of #<n>" --agent <agent>`, arm a watch on the pull request, and only then end your turn. A watch also wakes you when it is stuck or its check fails, so look at the pull request first: merged, `plans.py go <plan.md> --agent <agent>` and finish what is left of shipping; not merged, leave the wait as it is and arm the watch again.
+- Where Victor merges, the wait for his merge is part of shipping: `plans.py wait <plan.md> "Victor: the merge of #<n>" --agent <agent>`, arm the crew's watch on the pull request (`python3 "<skill-base-dir>/../../scripts/watch.py" start --name pr-<n> --pr <n>`), and only then end your turn. The watch also wakes you when a check fails or its day runs out, so look at the pull request first: merged, `plans.py go <plan.md> --agent <agent>` and finish what is left of shipping; not merged, leave the wait as it is and arm the watch again.
 
 ## 6. The closing step
 
