@@ -44,7 +44,7 @@ def caller():
         return []
     handle = os.environ.get("ORCA_TERMINAL_HANDLE")
     if not handle:
-        raise ValueError("run review.sh from an Orca chat or terminal: Orca has no way to tell who is asking")
+        raise ValueError("run review.sh from an Orca chat: Orca cannot tell who is asking here (Claude Code in an Orca terminal hides its handle)")
     return ["--from", handle]
 
 

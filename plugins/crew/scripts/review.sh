@@ -257,10 +257,10 @@ cmd_collect() {
       start_review "$folder" "$answer" "$logbase" "$prompt" "$order" "$remind" 5 \
         "${skipped:+$skipped and }$fam" "$why$fam is out of usage. " ;;
     *)
-      # The review is over, so asking again can start fresh.
-      rm -f "$folder/pending"
+      # The report may still be in Orca when reading it failed, so the review stays open.
       echo "review.sh: $fam failed (exit $rc), with no answer. Log tail ($log):" >&2
       tail -n 30 "$log" >&2
+      echo "review.sh: collect again once it can be read, or remove $folder/pending to give this review up." >&2
       exit 4 ;;
   esac
 }

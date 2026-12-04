@@ -6,7 +6,7 @@
 # Claude Code gets every plugin. Codex and Antigravity get the portable ones (no cc- prefix): Codex from its
 # own marketplace, Antigravity from Claude Code's marketplace clone, which `agy plugin install` converts and
 # replaces in place, so Claude Code goes first. crew goes to Codex only through ~/bin/update-crew, which also
-# trusts its hooks. An agent whose CLI is missing is skipped with a line saying so. Exits with the number
+# trusts its hooks, and its Orca panel is updated from the main checkout, so pull main there first. An agent whose CLI is missing is skipped with a line saying so. Exits with the number
 # of failed steps.
 set -u
 
@@ -37,6 +37,11 @@ if [ -n "$portable" ] && have codex; then
     fi
   done
 fi
+
+# Orca loads the crew's panel from the main checkout's plugins/crew/orca, so pull main there first.
+case " $* " in
+  *" crew "*) if have orca; then step orca plugin update local.crew-plans; fi ;;
+esac
 
 clone="$HOME/.claude/plugins/marketplaces/vdsmon-skills/plugins"
 if [ -n "$portable" ] && have agy; then

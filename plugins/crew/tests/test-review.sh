@@ -97,8 +97,8 @@ check "collect with no review under way exits 4" '! bash "$review" collect "$pen
 printf 'Question A\n' > "$tmp/qa.md"; printf 'Question B\n' > "$tmp/qb.md"
 start ok follow-up "$pending" "$tmp/qa.md"
 check "a second follow-up while the first is under way is refused, and leaves the first question alone" '! bash "$review" follow-up "$pending" "$tmp/qb.md" 2>/dev/null && grep -q "Question A" "$pending/question-2.md"'
-FAKE_CODEX=fail bash "$review" collect "$pending" > /dev/null 2>&1; rc=$?
-check "a failed follow-up ends the review, so the question can be asked again" '[ "$rc" -eq 4 ] && [ ! -e "$pending/pending" ] && bash "$review" follow-up "$pending" "$tmp/qb.md" > /dev/null 2>&1'
+FAKE_CODEX=fail bash "$review" collect "$pending" > /dev/null 2> "$tmp/stderr"; rc=$?
+check "a failed collect keeps the review open and says how to give it up" '[ "$rc" -eq 4 ] && [ -s "$pending/pending" ] && grep -q "remove $pending/pending" "$tmp/stderr"'
 bash "$review" collect "$pending" > /dev/null 2>&1
 
 echo "--- REVIEW_MODEL from the environment"
