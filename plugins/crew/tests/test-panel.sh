@@ -17,8 +17,7 @@ tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/panel-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" CREW_PLANS="$tmp/home/.agents/plans" LC_ALL=C
 unset CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID ANTIGRAVITY_CONVERSATION_ID
-old="$HOME/.claude/plans"
-mkdir -p "$CREW_PLANS" "$old"
+mkdir -p "$CREW_PLANS"
 
 # plan <folder> <name>: a plan file from stdin.
 plan() { mkdir -p "$1/$2"; cat > "$1/$2/plan.md"; }
@@ -101,7 +100,7 @@ EOF
 mkdir -p "$CREW_PLANS/latin1" && printf '# latin1\n\nPhase: grilling. caf\xe9\n' > "$CREW_PLANS/latin1/plan.md"
 mkdir -p "$CREW_PLANS/crlf" && printf '# crlf\r\n\r\nPhase: building. Windows lines.\r\nWaiting on: Victor: a look\r\n\r\n## Progress\r\n\r\n- Work item 1: done.\r\n' > "$CREW_PLANS/crlf/plan.md"
 mkdir -p "$CREW_PLANS/no-plan"
-plan "$old" teapot <<'EOF'
+plan "$CREW_PLANS" teapot <<'EOF'
 # teapot
 
 Phase: building.
@@ -122,7 +121,7 @@ compare() {
 import json, sys
 py, ts = (json.load(open(p)) for p in sys.argv[1:])
 fields = ("name", "path", "repository", "phase", "phase_text", "waiting_on", "waits_on_victor", "items_done",
-          "items_total", "holder_agent", "holder_session", "run", "page", "old_folder")
+          "items_total", "holder_agent", "holder_session", "run", "page")
 want = [{k: p[k] for k in fields} for p in py["plans"]]
 got = [{k: p[k] for k in fields} for p in ts["plans"]]
 ok = want == got and py["unreadable"] == ts["unreadable"]
@@ -134,11 +133,10 @@ PY
 
 if [ "$can_strip" -eq 1 ]; then
   echo "--- the panel reads the plans as plans.py does"
-  check "every field and every unreadable file agrees, the old folder included" 'compare'
+  check "every field and every unreadable file agrees" 'compare'
   check "the plans compared include the edge cases" '[ "$(python3 -c "import json; print(len(json.load(open(\"$tmp/py.json\"))[\"plans\"]))")" -eq 7 ]'
   check "the page beside a plan file is found, and only there" 'python3 -c "import json,sys; sys.exit([p[\"name\"] for p in json.load(open(sys.argv[1]))[\"plans\"] if p[\"local_page\"]] != [\"kettle\"])" "$tmp/ts.json"'
-  CREW_PLANS="$old" check "with the plans home in the old folder, it is read once" 'compare'
-  CREW_PLANS="$tmp/none" check "with no plans home yet, the old folder alone" 'compare'
+  CREW_PLANS="$tmp/none" check "with no plans home yet, nothing on either side" 'compare'
 else
   echo "skip the panel's reader: this node cannot run TypeScript (it needs node 22.6 or later)"
 fi

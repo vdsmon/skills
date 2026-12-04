@@ -38,17 +38,13 @@ def orca(*args, receipt=None):
 
 
 def caller():
+    """The --from a send needs: none in an Orca chat, which carries its identity; the terminal's handle in an
+    Orca terminal. The crew runs in Orca, so anywhere else is refused."""
     if os.environ.get("ORCA_AGENT_SESSION_ID"):
         return []
     handle = os.environ.get("ORCA_TERMINAL_HANDLE")
     if not handle:
-        family = "codex"
-        if os.environ.get("ANTIGRAVITY_CONVERSATION_ID"):
-            family = "antigravity"
-        elif os.environ.get("CLAUDE_CODE_SESSION_ID") and not os.environ.get("CODEX_THREAD_ID"):
-            family = "claude"
-        helper = Path(__file__).with_name("orca-handle.sh")
-        handle = subprocess.check_output([helper, "--agent", family], text=True).strip()
+        raise ValueError("run review.sh from an Orca chat or terminal: Orca has no way to tell who is asking")
     return ["--from", handle]
 
 

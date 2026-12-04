@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline checks for the grilling's record.py: start writes the skeleton under
-# $CREW_PLANS (or ~/.claude/plans), holds it for the session, refuses a name that does
+# $CREW_PLANS (or ~/.agents/plans), holds it for the session, refuses a name that does
 # not fit and leaves an existing record untouched; check
 # refuses each failure it knows by line, prints its four lines in order, and reads
 # nothing outside the Terms, Decisions, Open and Set aside sections.
@@ -13,6 +13,7 @@ check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/grilling-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" CREW_PLANS="$tmp/plans" CLAUDE_CODE_SESSION_ID=sess-g LC_ALL=C
+unset ORCA_STRUCTURED_SESSION ORCA_CLI_COMMAND
 mkdir -p "$HOME" "$tmp/work"
 cd "$tmp/work" || exit 1
 reminder='Before this round goes out, print "New words:" with each term in it that the user has not used or agreed to, or "New words: none". Agreed so far: the words above, and the words of the repo'"'"'s glossary when it has one.'
@@ -58,17 +59,11 @@ Tea for the office, & nothing / else.
 ## Set aside
 EOF
 check "the skeleton is exact" 'cmp -s "$file" "$tmp/expected.md"'
-check "start holds the record: the session carries its name" '[ "$(cat "$HOME/.claude/.cc-autotitle/held/sess-g")" = kettle ]'
+check "start holds the record for the session" 'grep -qxF "Held by: claude sess-g" "$file"'
 check "a fresh record is checked too" 'printf "%s\n" "$out" | head -n 1 | grep -qxF "0 settled · 0 open · 0 waiting · 0 set aside" && printf "%s\n" "$out" | grep -qxF "Next question: Q1"'
 run start kettle words passed unquoted
 check "the subject may come as several words" '[ "$rc" -eq 0 ] && [ "$last" = "$file" ]'
 check "nothing written by a second start" 'cmp -s "$file" "$tmp/expected.md"'
-
-echo "--- start: a record still in the old folder is not split in two"
-mkdir -p "$HOME/.claude/plans/samovar" && printf '# samovar\n\nPhase: grilling.\n' > "$HOME/.claude/plans/samovar/plan.md"
-run start samovar "Tea, from the old folder."
-check "start refuses a name still in the old folder" '[ "$rc" -eq 1 ] && printf "%s" "$err" | grep -q "still in the old folder"'
-check "nothing written in the plans home" '[ ! -e "$CREW_PLANS/samovar" ]'
 
 echo "--- start: an existing record is left alone and checked"
 write "$file" <<'EOF'
@@ -224,19 +219,8 @@ check "fenced items and other sections pass" '[ "$rc" -eq 0 ] && printf "%s\n" "
 echo "--- usage"
 run check "$tmp/missing.md"
 check "an unreadable file exits 2" '[ "$rc" -eq 2 ]'
-echo "--- check: the session's name follows the record it edited by hand"
-held="$HOME/.claude/.cc-autotitle/held/sess-g"
-run start mug-first "The first of two records one session holds."
-run start mug-second "The second, started later."
-check "the name is the record started last" '[ "$(cat "$held")" = mug-second ]'
-# A hand edit, as a grilling round makes it; a later timestamp stands in for the wait between rounds.
-printf '\n- A point set aside.\n' >> "$tmp/plans/mug-first/plan.md"
-touch -t 203001010000 "$tmp/plans/mug-first/plan.md"
-run check "$tmp/plans/mug-first/plan.md"
-check "after check, the name is the record edited by hand" '[ "$rc" -eq 0 ] && [ "$(cat "$held")" = mug-first ]'
-
 CODEX_THREAD_ID=019a-cx python3 "$record" start --agent codex cup-codex "A Codex chief's record." > "$tmp/stdout" 2>&1
-check "a Codex chief's record is held by its Codex session, with no held-name file" 'grep -qxF "Held by: codex 019a-cx" "$tmp/plans/cup-codex/plan.md" && [ ! -e "$HOME/.claude/.cc-autotitle/held/019a-cx" ]'
+check "a Codex chief's record is held by its Codex session" 'grep -qxF "Held by: codex 019a-cx" "$tmp/plans/cup-codex/plan.md"'
 run start onlyname
 check "start without a subject exits 2" '[ "$rc" -eq 2 ] && printf "%s" "$err" | grep -q "^usage:"'
 run

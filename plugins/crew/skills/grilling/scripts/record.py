@@ -11,8 +11,7 @@ plan name rule, checked before anything is created. A file that already exists i
 untouched, not held, and only checked, so a second session continues the same record
 without taking it over. The file's path is always the last line.
 
-check reads the Terms, Decisions, Open and Set aside sections and nothing else, then
-brings the session's held-name file up to date, since the record is edited by hand. It refuses, naming each line: a decision with no reason after "Why:", a
+check reads the Terms, Decisions, Open and Set aside sections and nothing else. It refuses, naming each line: a decision with no reason after "Why:", a
 term with no source in parentheses or no meaning, and a question number used twice
 across Decisions and Open. Otherwise it prints what is settled and open, the next
 question's number and the agreed words.
@@ -151,12 +150,6 @@ def run_start(name, subject, session):
         print(f'record.py: "{name}" does not fit: {plans.NAME_RULE}', file=sys.stderr)
         return 1
     path = plans.plans_root() / name / "plan.md"
-    old = plans.old_plans_root() / name / "plan.md"
-    if not path.exists() and old.exists() and old.resolve() != path.resolve():
-        # A record left in the old folder by cc-crew: starting a second one here would split it in two.
-        print(f"record.py: {name} is still in the old folder ({old}); move its folder to {plans.plans_root()} "
-              "and hold it, then start again", file=sys.stderr)
-        return 1
     if not path.exists():
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -181,10 +174,7 @@ def main(argv):
     if len(args) >= 3 and args[0] == "start" and args[1].strip():
         return run_start(args[1], " ".join(args[2:]), session)
     if len(args) == 2 and args[0] == "check":
-        rc = run_check(Path(args[1]))
-        # The record is written by hand, so this is where the session's name catches up with it.
-        plans.sync_held({session})
-        return rc
+        return run_check(Path(args[1]))
     print("usage: record.py start <name> <subject...> [--agent <agent> | --session <agent> <id>]\n"
           "       record.py check <plan.md> [--agent <agent> | --session <agent> <id>]", file=sys.stderr)
     return 2

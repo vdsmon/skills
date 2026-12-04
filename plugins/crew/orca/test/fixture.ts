@@ -1,4 +1,4 @@
-// Plans folders made for one test: a home with ~/.agents/plans and the old ~/.claude/plans, never the real ones.
+// A plans folder made for one test, in a home of its own, never the real one.
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,7 +33,7 @@ The kettle boils water.
 export const TEAPOT = `# teapot
 
 Phase: awaiting approval.
-Held by: 567612ea-512e-4549-a00f-e7cc2c3f9a3c
+Held by: claude 567612ea-512e-4549-a00f-e7cc2c3f9a3c
 Page: https://claude.ai/artifact/fixture-teapot (the second version)
 
 ## Principle
@@ -41,21 +41,20 @@ Page: https://claude.ai/artifact/fixture-teapot (the second version)
 The teapot pours.
 `
 
-export type Home = { home: string; plans: string; old: string; bin: string; dispose: () => void }
+export type Home = { home: string; plans: string; bin: string; dispose: () => void }
 
-/** A home holding toy-kettle, whose page.html was made and never published, in the plans home, and
- * teapot, published and with no page.html here, in the old folder. */
+/** A home holding toy-kettle, whose page.html was made and never published, and teapot, published and
+ * with no page.html here. */
 export function makeHome(): Home {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'crew-panel-')))
   const home = join(root, 'home')
   const plans = join(home, '.agents', 'plans')
-  const old = join(home, '.claude', 'plans')
   const bin = join(root, 'bin')
-  for (const dir of [join(plans, 'toy-kettle'), join(old, 'teapot'), bin]) mkdirSync(dir, { recursive: true })
+  for (const dir of [join(plans, 'toy-kettle'), join(plans, 'teapot'), bin]) mkdirSync(dir, { recursive: true })
   writeFileSync(join(plans, 'toy-kettle', 'plan.md'), KETTLE)
   writeFileSync(join(plans, 'toy-kettle', 'page.html'), '<!doctype html><title>toy-kettle</title>')
-  writeFileSync(join(old, 'teapot', 'plan.md'), TEAPOT)
-  return { home, plans, old, bin, dispose: () => rmSync(root, { recursive: true, force: true }) }
+  writeFileSync(join(plans, 'teapot', 'plan.md'), TEAPOT)
+  return { home, plans, bin, dispose: () => rmSync(root, { recursive: true, force: true }) }
 }
 
 /** Points the reader at the home for the test's length; the worker runs in this process. */

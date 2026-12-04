@@ -372,10 +372,6 @@ PY
 run "$r/plan.md"
 check "a Done means line right under the last rung still marks its rung" '[ $rc -eq 0 ] && grep -q "class=\"rung done-means\" data-rung=\"1\"" "$r/page.html"'
 
-old="$tmp/old"; mkdir -p "$old"; pieces "$old"
-sed 's/^Phase: awaiting approval\. .*/Status: the old sentence./' "$base/plan.md" > "$old/plan.md"
-run "$old/plan.md"
-check "a plan in the older shape is refused in one line" '[ $rc -eq 1 ] && [ "$(echo "$err" | wc -l | tr -d " ")" = 1 ] && echo "$err" | grep -q "older shape" && [ ! -f "$old/page.html" ]'
 nf="$tmp/nofolder"; mkdir -p "$nf"; cp "$base/plan.md" "$nf/plan.md"
 run "$nf/plan.md"
 check "a plan with no page/ folder is refused in one line" '[ $rc -eq 1 ] && [ "$(echo "$err" | wc -l | tr -d " ")" = 1 ] && echo "$err" | grep -q "no page/ folder" && [ ! -f "$nf/page.html" ]'

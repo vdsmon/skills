@@ -51,7 +51,6 @@ test('shows each plan under way with where it stands', async () => {
   assert.ok(shows(view, '1 of 3 done'), '1 of 3 done')
   assert.ok(shows(view, 'not published'), 'not published')
   assert.ok(shows(view, 'teapot'), 'teapot')
-  assert.ok(shows(view, 'old folder'), 'old folder')
   assert.ok(shows(view, 'https://claude.ai/artifact/fixture-teapot'), 'https://claude.ai/artifact/fixture-teapot')
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.warnings, [])

@@ -463,16 +463,9 @@ def build(plan_path):
     except (OSError, UnicodeDecodeError) as err:
         raise Refused([f"cannot read {plan_path}: {getattr(err, 'strerror', None) or err}"])
     lines = text.split("\n")
-    head = []
-    for line in lines[1:] if lines and lines[0].startswith("# ") else []:
-        if line.startswith("## "):
-            break
-        head.append(line)
-    if plan.first("Phase") is None and any(l.startswith("Status:") for l in head):
-        raise Refused(["the plan file is in the older shape (a 'Status:' line, no 'Phase:' line): its page stays the hand-written one"])
     folder = plan_path.parent / "page"
     if not folder.is_dir():
-        raise Refused([f"no page/ folder beside the plan file ({folder}): a plan without one keeps its hand-written page"])
+        raise Refused([f"no page/ folder beside the plan file ({folder}): make the plan's pieces there first"])
 
     problems, pieces = [], {}
     for name in PIECES + ("own.html",):

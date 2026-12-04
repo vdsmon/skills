@@ -13,7 +13,7 @@
 # with no plan takes a file that holds one sentence on what the change is for.
 #
 # Who wrote what it reads: for a plan or a grilling, the agent in the plan file's
-# "Held by" line (a bare id is a Claude session's); for a diff, the "Agent:" trailer
+# "Held by" line ("<agent> <id>"); for a diff, the "Agent:" trailer
 # of every commit in it, merges aside. --wrote adds a writer the file or the commits
 # do not show, and lets a diff hold commits with no trailer. The reviewer is the first
 # of codex, claude and antigravity that wrote none of it, is installed and is not out
@@ -123,7 +123,7 @@ holder_of() { # <plan-file>
   fi
   case $v in
     *" "*) add_writer "${v%% *}" ;;
-    *) add_writer claude ;;
+    *) fail "$1 has \"Held by: $v\", not \"<agent> <id>\": pass --wrote <agent>, or hold the plan again with plans.py" ;;
   esac
 }
 

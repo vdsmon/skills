@@ -14,7 +14,7 @@ mkdir -p "$tmp/.codex"
 printf '%s' '{"models":[{"slug":"gpt-6.2-sol","visibility":"list"},{"slug":"gpt-6.2-astra","visibility":"list"},{"slug":"gpt-6.10-astra","visibility":"hide"},{"slug":"gpt-6-astra","visibility":"list"}]}' > "$tmp/.codex/models_cache.json"
 
 mkdir -p "$tmp/bin" "$tmp/scripts" "$tmp/out"
-cp "$here/../scripts/"{review.sh,review-worker.py,orca-handle.sh} "$tmp/scripts/"
+cp "$here/../scripts/"{review.sh,review-worker.py} "$tmp/scripts/"
 review="$tmp/scripts/review.sh"
 printf 'Stand-in plan template: judge the plan.\n{{PRINCIPLE}}\nEnd of plan template.\n' > "$tmp/scripts/review-prompt-plan.md"
 printf 'Stand-in diff template: judge the diff.\n{{PRINCIPLE}}\nEnd of diff template.\n' > "$tmp/scripts/review-prompt-diff.md"
@@ -182,7 +182,7 @@ run usage plan "$tmp/plan.md" "$tmp/out"
 check "codex out of usage on a claude plan: antigravity reads it" '[ "$rc" -eq 0 ] && [ "$(who 2)" = antigravity ] && [ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by claude). codex was out of usage." ]'
 plan_with "$tmp/principle.md" "$tmp/plan-bare-id.md" "0123abcd-1111"
 run ok plan "$tmp/plan-bare-id.md" "$tmp/out"
-check "a bare id in Held by is a Claude session" '[ "$rc" -eq 0 ] && [ "$(cat "$(dirname "$last")/wrote")" = claude ] && [ "$(who 1)" = codex ]'
+check "a Held by without its agent exits 4 before any reader" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && grep -q "<agent> <id>" "$tmp/stderr"'
 run ok plan --wrote codex "$tmp/plan.md" "$tmp/out"
 check "--wrote adds a writer the file does not show" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && [ "$(cat "$(dirname "$last")/wrote")" = "codex claude" ]'
 plan_with "$tmp/principle.md" "$tmp/plan-unheld.md" ""
