@@ -257,6 +257,8 @@ cmd_collect() {
       start_review "$folder" "$answer" "$logbase" "$prompt" "$order" "$remind" 5 \
         "${skipped:+$skipped and }$fam" "$why$fam is out of usage. " ;;
     *)
+      # The review is over, so asking again can start fresh.
+      rm -f "$folder/pending"
       echo "review.sh: $fam failed (exit $rc), with no answer. Log tail ($log):" >&2
       tail -n 30 "$log" >&2
       exit 4 ;;
@@ -319,6 +321,7 @@ cmd_follow_up() {
   local folder question=$2 n=2 i earlier=answer.md prompt first order fam w
   folder=$(cd "$1" 2>/dev/null && pwd -P) || fail "no such folder: $1"
   { [ -f "$folder/prompt.md" ] && [ -s "$folder/answer.md" ]; } || fail "not a review folder with an answer: $folder"
+  [ ! -s "$folder/pending" ] || fail "a review is still under way in $folder: collect it first"
   [ -s "$folder/wrote" ] || fail "$folder does not record who wrote what it reads"
   for w in $(cat "$folder/wrote"); do add_writer "$w"; done
   readable "$question" "question file"
@@ -330,7 +333,6 @@ cmd_follow_up() {
   while [ -s "$folder/answer-$n.md" ]; do n=$((n + 1)); done
   cp "$question" "$folder/question-$n.md" || fail "cannot copy into $folder"
   for ((i = 2; i < n; i++)); do earlier="$earlier, question-$i.md, answer-$i.md"; done
-  [ ! -s "$folder/pending" ] || fail "a review is still under way in $folder: collect it first"
   { printf 'This is a follow-up to a review given in this folder. The original request is in prompt.md; the earlier turns, in order, are %s. Read them first, then answer the question below (also saved as question-%s.md). Stay a reviewer: read, do not change anything.\n\n' "$earlier" "$n"
     cat "$question"; } > "$folder/prompt-$n.md" || fail "cannot write $folder/prompt-$n.md"
   start_review "$folder" "$folder/answer-$n.md" "$folder/review-$n" "$folder/prompt-$n.md" "$order" 0 0

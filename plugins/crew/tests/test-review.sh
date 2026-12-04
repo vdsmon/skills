@@ -88,12 +88,18 @@ echo "--- nothing waits: start returns, Orca wakes the coordinator, collect save
 start ok plan "$tmp/plan.md" "$tmp/out-start"
 check "a start returns at once with the folder, before any report, and says to collect" '[ "$rc" -eq 0 ] && [ -d "$last" ] && [ -s "$last/pending" ] && [ ! -e "$last/answer.md" ] && printf "%s" "$err" | grep -q "review.sh collect $last"'
 pending=$last
-check "a follow-up while a review is under way is refused" 'printf "Q\n" > "$tmp/q0.md" && ! bash "$review" follow-up "$pending" "$tmp/q0.md" 2>/dev/null'
+
 FAKE_CODEX=reading bash "$review" collect "$pending" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
 check "collect while the reviewer still reads exits 5, starts no one else and keeps the review open" '[ "$rc" -eq 5 ] && [ "$(who 2)" = none ] && [ -s "$pending/pending" ] && grep -q "still reading" "$tmp/stderr"'
 bash "$review" collect "$pending" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
 check "collect after the report saves the answer and closes the review" '[ "$rc" -eq 0 ] && [ "$(tail -n 1 "$tmp/stdout")" = "$pending/answer.md" ] && [ ! -e "$pending/pending" ]'
 check "collect with no review under way exits 4" '! bash "$review" collect "$pending" 2>/dev/null'
+printf 'Question A\n' > "$tmp/qa.md"; printf 'Question B\n' > "$tmp/qb.md"
+start ok follow-up "$pending" "$tmp/qa.md"
+check "a second follow-up while the first is under way is refused, and leaves the first question alone" '! bash "$review" follow-up "$pending" "$tmp/qb.md" 2>/dev/null && grep -q "Question A" "$pending/question-2.md"'
+FAKE_CODEX=fail bash "$review" collect "$pending" > /dev/null 2>&1; rc=$?
+check "a failed follow-up ends the review, so the question can be asked again" '[ "$rc" -eq 4 ] && [ ! -e "$pending/pending" ] && bash "$review" follow-up "$pending" "$tmp/qb.md" > /dev/null 2>&1'
+bash "$review" collect "$pending" > /dev/null 2>&1
 
 echo "--- REVIEW_MODEL from the environment"
 REVIEW_MODEL=other-model run ok plan "$tmp/plan.md" "$tmp/out"
