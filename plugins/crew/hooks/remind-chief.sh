@@ -1,6 +1,6 @@
 #!/bin/bash
 # PreInvocation hook for Antigravity, declared in the plugin's root hooks.json, the only hooks file it reads: at the first
-# model call of each turn in a chief's session, a one-line reminder to re-read the role.
+# model call of each turn in a crew role's session, a one-line reminder to re-read the role.
 # Antigravity has no compaction event and no UserPromptSubmit for plugins, and its SessionStart fires only when a
 # conversation starts, so nothing can put the role back the moment a compaction drops it. PreInvocation fires before every
 # model call; invocationNum is 0 on the first of each turn, so the line comes once per prompt, not once per tool call.
@@ -16,8 +16,10 @@ input=$(cat)
 
 [ "$(number invocationNum)" = 0 ] || silent
 id=$(field conversationId)
-[ "$(marked_chief "$id")" = antigravity ] || silent
-line="You are the chief engineer; if the role text is no longer in front of you, re-read it: $(cd "$here/.." && pwd)/skills/chief-engineer/SKILL.md"
+marked=$(marked_role "$id") || silent
+[ "${marked% *}" = antigravity ] || silent
+role=${marked#* }
+line="You are the ${role/-/ } on Victor's crew; if the role text is no longer in front of you, re-read it: $(cd "$here/.." && pwd)/skills/$role/SKILL.md"
 log_delivery remind-chief antigravity "$id" "$line"
 printf '%s' "<crew-chief>$line</crew-chief>" |
   python3 -c 'import json, sys; json.dump({"injectSteps": [{"systemMessage": {"systemMessage": sys.stdin.read()}}]}, sys.stdout)'

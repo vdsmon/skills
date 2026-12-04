@@ -86,7 +86,6 @@ function PlanCard({ plan }: { plan: Plan }) {
         <Row gap="xs" wrap>
           <Badge tone={PHASE_TONE[plan.phase] ?? 'neutral'}>{plan.phase}</Badge>
           {plan.waits_on_victor ? <Badge tone="danger">your move</Badge> : null}
-          {plan.old_folder ? <Badge>old folder</Badge> : null}
         </Row>
         <KeyValue
           items={[

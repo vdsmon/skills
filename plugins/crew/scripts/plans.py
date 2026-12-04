@@ -2,7 +2,7 @@
 """Keep a plan file's first lines and Progress section, and read where every plan stands.
 
 Usage:
-  plans.py hold <plan.md>              (takes it over when another session holds it)
+  plans.py hold <plan.md>              (takes it over when another session holds it, and names the Orca chat after it)
   plans.py phase <plan.md> <grilling|awaiting approval|building> [sentence...]
   plans.py wait <plan.md> <who or what>: <what for>
   plans.py go <plan.md>
@@ -10,42 +10,37 @@ Usage:
   plans.py progress <plan.md>          (again after work items are added to or taken out of the plan)
   plans.py item <plan.md> <n> <not started|under way|done> [note...]
   plans.py close <plan.md> <done|dropped> <sentence...>
-  plans.py chief                       (run by a session as it takes the chief's role)
-  plans.py report [--all] [--json]     (--all: every repository's plans; --json: for programs, shape version 1)
-  plans.py badge <session id> [<transcript.jsonl>]
-  plans.py turn-end                    (a Stop hook's input on stdin)
-  plans.py migrate [--dry-run]         (once: finished plans and the feedback ledger to their new home)
+  plans.py chief                       (run by a session as it takes the chief engineer's role)
+  plans.py lab                         (run by a session as it takes the lab lead's role)
+  plans.py report                      (the plans under way in this repository)
+  plans.py report --all --json         (every plan under way, as the crew's Orca panel reads them)
 
 The session is named anywhere on the line: --agent <claude|codex|antigravity> takes its id from that
 agent's variable ($CLAUDE_CODE_SESSION_ID, $CODEX_THREAD_ID, $ANTIGRAVITY_CONVERSATION_ID), and
 --session <agent> <id> gives both. Without either, no session is named. Plans are
-<plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.agents/plans. Plans in the old folder,
-~/.claude/plans, are read too: a plan under way stays there until it is done or handed over.
+<plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.agents/plans.
 
 A plan file's first lines sit between its "# " title and its first "## " heading: Phase,
-Waiting on, Repository, Held by, Run, Page. Held by is "<agent> <id>"; a bare id, as plans held before
-other agents could hold one have, is a Claude session's. In a plan file the script writes those lines
-and the "## Progress" section and nothing else. After every write it derives each touched session's held-name
-file, ~/.claude/.cc-autotitle/held/<session id>, from the plan files as they now stand; only a
-Claude session has one, since cc-autotitle names Claude Code sessions.
+Waiting on, Repository, Held by, Run, Page. Held by is "<agent> <id>". In a plan file the script
+writes those lines and the "## Progress" section and nothing else.
 
-chief writes the session's marker, <crew home>/chiefs/<agent>-<id>, <crew home> being $CREW_HOME or
-~/.agents/.crew, so each agent's hooks can tell a chief's session apart whether or not it holds a plan.
+chief and lab write the session's role marker, <crew home>/chiefs/<agent>-<id> or <crew home>/labs/<agent>-<id>,
+<crew home> being $CREW_HOME or ~/.agents/.crew, so each agent's hooks bring the role back after a compaction.
 
-report and badge only read: a file they cannot read is listed as not readable, never fatal,
-and the only program they start is git (report alone).
+report only reads: a file it cannot read is listed as not readable, never fatal, and the only
+program it starts is git.
 
 Exits 0 on success, 1 on a refusal, 2 on bad usage or a file that cannot be read or written.
 """
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
+
 
 PHASES = ("grilling", "awaiting approval", "building", "done", "dropped")
 OPEN_PHASES = ("grilling", "awaiting approval", "building")
@@ -85,29 +80,9 @@ def plans_root():
     return Path(os.environ.get("CREW_PLANS") or str(Path.home() / ".agents" / "plans")).expanduser()
 
 
-def old_plans_root():
-    return Path.home() / ".claude" / "plans"
-
-
-def plans_roots():
-    """The folders plans are read from: the plans home, then the old folder unless it is the same one."""
-    new, old = plans_root(), old_plans_root()
-    return [new] if os.path.realpath(new) == os.path.realpath(old) else [new, old]
-
-
-def in_old_folder(path):
-    """Whether a plan file sits in the old folder, when that is not also the plans home."""
-    old = os.path.realpath(old_plans_root())
-    return old != os.path.realpath(plans_root()) and os.path.realpath(Path(path).parent.parent) == old
-
-
 def crew_home():
-    """The crew's own state beside the plans: the feedback ledger, the chiefs' markers, the badge's turn records."""
+    """The crew's own state beside the plans: the feedback ledger and the role markers."""
     return Path(os.environ.get("CREW_HOME") or str(Path.home() / ".agents" / ".crew")).expanduser()
-
-
-def held_dir():
-    return Path.home() / ".claude" / ".cc-autotitle" / "held"
 
 
 def valid_name(name):
@@ -124,10 +99,8 @@ def holder(agent, sid):
 
 
 def parse_holder(value):
-    """A Held by value as (agent, id), or None; a bare id is a Claude session's."""
+    """A Held by value, "<agent> <id>", as (agent, id), or None."""
     words = (value or "").split()
-    if len(words) == 1:
-        words.insert(0, "claude")
     return holder(*words) if len(words) == 2 else None
 
 
@@ -187,8 +160,8 @@ def sections(lines):
 
 # -- a plan file's work items and ladder -------------------------------------------
 # One reader, with the checks on them, shared by page.py and cut_briefs.py, so that a plan file
-# passes or fails the same checks in both. report and badge never use it: they run at every
-# session start and every refresh of the status line, and stay as cheap as reading first lines.
+# passes or fails the same checks in both. report never uses it: it runs at every role start and after
+# every compaction, and stays as cheap as reading first lines.
 
 WORK_ITEM_RE = re.compile(r"^### Work item (\d+)\s+(.*?)\s*\(([^()]*)\)\s*$")
 FIELD_RE = re.compile(r"^- ([A-Z][^:\n]*?):\s*(.*)$")
@@ -624,13 +597,12 @@ class Plan:
 
 
 def all_plans():
-    """[(path, Plan or None, reason)] for every */plan.md of each plans folder; None with a reason when unreadable."""
-    out, paths = [], []
-    for root in plans_roots():
-        try:
-            paths += sorted(root.glob("*/plan.md"))
-        except OSError:
-            continue
+    """[(path, Plan or None, reason)] for every */plan.md of the plans folder; None with a reason when unreadable."""
+    out = []
+    try:
+        paths = sorted(plans_root().glob("*/plan.md"))
+    except OSError:
+        paths = []
     for path in paths:
         try:
             out.append((path, Plan(path), ""))
@@ -646,39 +618,10 @@ def mtime(path):
         return 0.0
 
 
-def latest_held(session):
-    """The Plan that session, (agent, id), holds and wrote to last, or None. Ties go to the name, so it is stable."""
-    if session is None:
-        return None
-    mine = [(mtime(path), plan.name, plan) for path, plan, _ in all_plans()
-            if plan is not None and plan.held_by() == session and valid_name(plan.name)]
-    return max(mine, key=lambda t: (t[0], t[1]))[2] if mine else None
-
-
-def sync_held(sessions):
-    """Derive each Claude session's held-name file from the plan files as they now stand."""
-    for sid in sorted({s[1] for s in sessions if s is not None and s[0] == "claude"}):
-        plan, path = latest_held(("claude", sid)), held_dir() / sid
-        try:
-            if plan is None:
-                path.unlink(missing_ok=True)
-                continue
-            want = plan.name + "\n"
-            if not path.is_file() or path.read_text(encoding="utf-8") != want:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                tmp = path.with_name(f".{sid}.{os.getpid()}.tmp")
-                tmp.write_text(want, encoding="utf-8")
-                os.replace(tmp, path)
-        except (OSError, UnicodeDecodeError) as err:
-            print(f"plans.py: cannot update {path}: {err}", file=sys.stderr)
-
-
-def write(plan, change, session=None):
-    """Apply change(plan), save, and bring the held-name files of every touched session up to date."""
-    before = plan.held_by()
+def write(plan, change):
+    """Apply change(plan) and save."""
     result = change(plan)
     plan.save()
-    sync_held({before, plan.held_by(), session})
     return result
 
 
@@ -697,7 +640,21 @@ def hold(plan, session, cwd=None):
         if session:
             p.set_first("Held by", shown(session))
 
-    write(plan, change, session)
+    write(plan, change)
+    if session:
+        name_chat(plan)
+
+
+def name_chat(plan):
+    """Names this Orca chat after the plan it now holds, so Victor finds the chat by the plan in Orca's sidebar.
+    Fails open: outside an Orca chat, or when Orca does not answer, the chat keeps its name."""
+    cli = os.environ.get("ORCA_CLI_COMMAND")
+    if not cli or os.environ.get("ORCA_STRUCTURED_SESSION") != "1":
+        return
+    try:
+        subprocess.run([cli, "chat", "rename", "--name", plan.name, "--json"], capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def cmd_hold(plan, args, session):
@@ -726,11 +683,10 @@ def cmd_phase(plan, args, session):
         raise Refused(f'"{phase}" goes through plans.py close, which checks the closing step')
     if phase is None:
         raise Unusable("phase takes grilling, awaiting approval or building, then an optional sentence")
-    write(plan, lambda p: p.set_first("Phase", f"{phase}." + (f" {sentence}" if sentence else "")), session)
+    write(plan, lambda p: p.set_first("Phase", f"{phase}." + (f" {sentence}" if sentence else "")))
     print(f"{plan.name}: Phase: {plan.first('Phase')}")
 
 
-WAIT_MAX = 24
 WAIT_EXAMPLE = "Victor: the merge of #121"
 
 
@@ -739,9 +695,7 @@ def cmd_wait(plan, args, session):
     who, colon, what = text.partition(":")
     if not colon or not who.strip() or not what.strip():
         raise Unusable(f"wait takes <who or what>: <what for>, for example: {WAIT_EXAMPLE}")
-    if len(what.strip()) > WAIT_MAX:
-        raise Unusable(f"say what for in {WAIT_MAX} characters or fewer, as the status line shows it whole; for example: {WAIT_EXAMPLE}")
-    write(plan, lambda p: p.set_first("Waiting on", f"{who.strip()}: {what.strip()}"), session)
+    write(plan, lambda p: p.set_first("Waiting on", f"{who.strip()}: {what.strip()}"))
     print(f"{plan.name}: Waiting on: {plan.first('Waiting on')}")
 
 
@@ -751,21 +705,21 @@ def cmd_go(plan, args, session):
     if plan.first("Waiting on") is None:
         print(f"{plan.name}: waits on nothing")
         return
-    write(plan, lambda p: p.drop_first("Waiting on"), session)
+    write(plan, lambda p: p.drop_first("Waiting on"))
     print(f"{plan.name}: Waiting on removed")
 
 
 def cmd_run(plan, args, session):
     if len(args) != 1 or not RUN_RE.match(args[0]):
         raise Unusable("run takes the plan file and one Orca Run id, for example: run_76e99b91d37a")
-    write(plan, lambda p: p.set_first("Run", args[0]), session)
+    write(plan, lambda p: p.set_first("Run", args[0]))
     print(f"{plan.name}: Run: {args[0]}")
 
 
 def cmd_progress(plan, args, session):
     if args:
         raise Unusable("progress takes only the plan file")
-    added, removed = write(plan, Plan.fill_progress, session)
+    added, removed = write(plan, Plan.fill_progress)
     done, total = plan.counts()
     listed = lambda numbers: ", ".join(str(n) for n in numbers) if numbers else "none"
     print(f"{plan.name}: {total} work items, {done} done; added: {listed(added)}; removed: {listed(removed)}")
@@ -778,7 +732,7 @@ def cmd_item(plan, args, session):
     state, note = split_words(args[1:], STATES)
     if state is None:
         raise Unusable("item takes <n> <not started|under way|done> [note...]")
-    write(plan, lambda p: p.set_item(n, state, note), session)
+    write(plan, lambda p: p.set_item(n, state, note))
     print(f"{plan.name}: Work item {n}: {state}." + (f" {note}" if note else ""))
 
 
@@ -813,7 +767,7 @@ def cmd_close(plan, args, session):
         p.set_first("Phase", f"{end}. {sentence}")
         p.drop_first("Held by")
 
-    write(plan, change, session)
+    write(plan, change)
     total = len(plan.work_items())
     plan_reads, diff_reads = reviewer_reads(plan)
     print(f"{plan.name}: Phase: {plan.first('Phase')}")
@@ -828,15 +782,16 @@ def cmd_close(plan, args, session):
         print("Unmerged branches and worktrees stay until Victor says to delete them.")
 
 
-def chief_marker(session):
-    return crew_home() / "chiefs" / f"{session[0]}-{session[1]}"
+# Each role's marker folder under <crew home>: the crew's hooks bring a marked session's role back after a compaction.
+ROLES = {"chief": "chiefs", "lab": "labs"}
 
 
-def chief(session, cwd=None):
-    """Mark the session as a chief's. Only this command writes a marker: a builder that reads the report never becomes one."""
+def mark(role, session, cwd=None):
+    """Mark the session as holding role. Only this command writes a marker: a builder that reads the report never
+    becomes a chief."""
     if session is None:
-        raise Unusable(f"chief needs the session: {NAMING}")
-    path = chief_marker(session)
+        raise Unusable(f"{role} needs the session: {NAMING}")
+    path = crew_home() / ROLES[role] / f"{session[0]}-{session[1]}"
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"{iso(time.time())} {cwd or os.getcwd()}\n", encoding="utf-8")
@@ -845,141 +800,21 @@ def chief(session, cwd=None):
     return path
 
 
-def old_ledger():
-    return Path.home() / ".claude" / ".cc-crew" / "feedback"
-
-
-def migrate(dry):
-    """Move each finished plan's folder, and the feedback ledger, from where cc-crew kept them to the new
-    home; a plan under way stays where it is until it is done or handed over, since its chief writes to its
-    path. Never overwrites. Returns the lines to print and whether every move went through."""
-    old, new, ok = old_plans_root(), plans_root(), True
-    if os.path.realpath(old) == os.path.realpath(new):
-        return [f"The plans home is the old folder {old}: nothing to move."], True
-    moved, under_way, left = [], [], []
-    try:
-        folders = sorted(d for d in old.iterdir() if d.is_dir())
-    except OSError:
-        folders = []
-    for folder in folders:
-        try:
-            plan = Plan(folder / "plan.md")
-        except (OSError, UnicodeDecodeError):
-            left.append(f"{folder.name} ({'no plan.md' if not (folder / 'plan.md').exists() else 'cannot be read'})")
-            continue
-        phase = plan.phase()
-        if phase is None:
-            left.append(f"{folder.name} ({'no Phase line' if plan.first('Phase') is None else 'Phase line not one of the five'})")
-        elif phase[0] in OPEN_PHASES:
-            under_way.append(folder.name)
-        elif (new / folder.name).exists():
-            left.append(f"{folder.name} (already in {new})")
-        else:
-            try:
-                if not dry:
-                    new.mkdir(parents=True, exist_ok=True)
-                    shutil.move(str(folder), str(new / folder.name))
-                moved.append(folder.name)
-            except OSError as err:
-                ok = False
-                left.append(f"{folder.name} (cannot be moved: {err.strerror or err})")
-    verb = "Would move" if dry else "Moved"
-    lines = [f"{verb} to {new}: {', '.join(moved)}." if moved else f"No finished plan to move from {old}."]
-    if under_way:
-        lines.append(f"Left in {old}, under way until done or handed over: {', '.join(under_way)}.")
-    if left:
-        lines.append(f"Left in {old}: {', '.join(left)}.")
-    ledger, target = old_ledger(), crew_home() / "feedback"
-    if ledger.is_dir():
-        if target.exists():
-            lines.append(f"Feedback ledger left in {ledger}: {target} already exists.")
-        else:
-            try:
-                if not dry:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.move(str(ledger), str(target))
-                lines.append(f"{verb} the feedback ledger to {target}.")
-            except OSError as err:
-                ok = False
-                lines.append(f"Feedback ledger left in {ledger}: cannot be moved: {err.strerror or err}.")
-    return lines, ok
-
-
 # -- commands that only read -----------------------------------------------------------
 
 
-CWD_RE = re.compile(rb'"cwd":("(?:[^"\\]|\\.)*")')
 
 
-def project_cwd(data, folder):
-    """The folder the transcript's project folder stands for, or None.
-
-    Claude Code keeps a transcript in a folder named after a working folder with every character
-    but letters and digits turned into "-", which cannot be turned back, so the answer is the last
-    "cwd" the transcript records that has exactly that name.
-    """
-    at = len(data)
-    while (at := data.rfind(b'"cwd":"', 0, at)) >= 0:  # from the end: almost always the last line
-        m = CWD_RE.match(data, at)
-        try:
-            cwd = json.loads(m.group(1)) if m else None
-        except ValueError:
-            continue
-        if isinstance(cwd, str) and re.sub(r"[^A-Za-z0-9]", "-", cwd) == folder:
-            return cwd
-    return None
-
-
-def transcript(session):
-    """(current name or None, last write time, the folder it was written from or None) from the
-    session's transcript, or None without one."""
-    for path in (Path.home() / ".claude" / "projects").glob(f"*/{session}.jsonl"):
-        try:
-            data = path.read_bytes()
-            when = path.stat().st_mtime
-        except OSError:
-            continue
-        name, at = None, data.rfind(b'"type":"custom-title"')
-        if at >= 0:
-            start, stop = data.rfind(b"\n", 0, at) + 1, data.find(b"\n", at)
-            try:
-                record = json.loads(data[start:stop if stop >= 0 else len(data)])
-                name = record.get("customTitle") or None
-            except (ValueError, AttributeError):
-                pass
-        return name, when, project_cwd(data, path.parent.name)
-    return None
-
-
-def ago(seconds):
-    seconds = max(0, int(seconds))
-    if seconds < 60:
-        return "just now"
-    if seconds < 3600:
-        return f"{seconds // 60} min ago"
-    if seconds < 48 * 3600:
-        return f"{seconds // 3600} h ago"
-    return f"{seconds // 86400} d ago"
-
-
-def holder_text(plan, session, now):
+def holder_text(plan, session):
     held = plan.held_by()
     if held is None:
         return "held by no session"
     if held == session:
         return "held by this session"
-    agent, sid = held
-    if agent != "claude":
-        return f"held by another session ({agent} {sid[:8]})"
-    seen = transcript(sid)
-    if seen is None:
-        return f"held by another session ({sid[:8]})"
-    name, when, _ = seen
-    who = f'"{name}"' if name else sid[:8]
-    return f"held by another session ({who}, last wrote {ago(now - when)})"
+    return f"held by another session ({held[0]} {held[1][:8]})"
 
 
-def report_line(plan, session, now, repo_named=True, repo_shown=False):
+def report_line(plan, session, repo_named=True, repo_shown=False):
     parts = [plan.name, plan.phase()[0]]
     counts = plan.counts()
     if counts:
@@ -987,7 +822,7 @@ def report_line(plan, session, now, repo_named=True, repo_shown=False):
     waiting = plan.first("Waiting on")
     if waiting:
         parts.append(f"waiting on {waiting}")
-    parts.append(holder_text(plan, session, now))
+    parts.append(holder_text(plan, session))
     if not repo_named:
         parts.append("names no repository")
     elif repo_shown:
@@ -1025,9 +860,9 @@ def survey(repo):
 
 
 def report(session, cwd=None, everywhere=False):
-    repo, now = None if everywhere else repository(cwd), time.time()
+    repo = None if everywhere else repository(cwd)
     found, elsewhere, unreadable_files = survey(repo)
-    here = [report_line(plan, session, now, repo_named=named, repo_shown=everywhere) for plan, named in found]
+    here = [report_line(plan, session, repo_named=named, repo_shown=everywhere) for plan, named in found]
     unreadable = {}
     for path, why in unreadable_files:
         unreadable.setdefault(why, []).append(path.parent.name)
@@ -1038,60 +873,16 @@ def report(session, cwd=None, everywhere=False):
         lines.append("1 plan under way in another repository.")
     elif elsewhere:
         lines.append(f"{elsewhere} plans under way in other repositories.")
-    old = [plan.name for plan, _ in found if in_old_folder(plan.path)]
-    if old:
-        lines.append(f"Still in the old folder {old_plans_root()} until done or handed over: {', '.join(old)}.")
     for why, names in sorted(unreadable.items()):
         lines.append(f"Not readable ({why}): {', '.join(names)}.")
     lines.append("</crew-plans>")
     return "\n".join(lines)
 
 
-# review.sh's own kinds; a read by another model or tool is any "<word>-..." folder with a prompt.md.
-REVIEW_KINDS = ("grilling", "plan", "diff")
-REVIEW_NAME_RE = re.compile(r"^([a-z0-9]+)-(?:(\d{8}-\d{6})(?:\.|$))?")
-QUESTION_RE = re.compile(r"^question-(\d+)\.md$")
 
 
 def iso(seconds):
     return datetime.fromtimestamp(seconds).astimezone().isoformat(timespec="seconds")
-
-
-def nonempty(path):
-    try:
-        return path.stat().st_size > 0
-    except OSError:
-        return False
-
-
-def reviews(plan):
-    """[{kind, folder, started, answered}] of the reads under the plan's reviews/, oldest first: the
-    folders review.sh made, and any other "<kind>-..." folder that holds a prompt.md. answered: the newest question (prompt.md, then question-<n>.md) has a non-empty answer
-    (answer.md, then answer-<n>.md). Whether a read without one still runs is not decided here: a read
-    that was killed leaves the same files."""
-    out = []
-    try:
-        folders = sorted(d for d in (plan.path.parent / "reviews").iterdir() if d.is_dir())
-    except OSError:
-        return out
-    for d in folders:
-        m = REVIEW_NAME_RE.match(d.name)
-        if not m or (m.group(1) not in REVIEW_KINDS and not (d / "prompt.md").is_file()):
-            continue
-        try:
-            started = time.mktime(time.strptime(m.group(2), "%Y%m%d-%H%M%S")) if m.group(2) else None
-        except ValueError:
-            started = None
-        if started is None:
-            started = mtime(d / "prompt.md") or mtime(d)
-        try:
-            asked = [int(q.group(1)) for q in (QUESTION_RE.match(f.name) for f in d.iterdir()) if q]
-        except OSError:
-            asked = []
-        answer = d / (f"answer-{max(asked)}.md" if asked else "answer.md")
-        out.append((started, {"kind": m.group(1), "folder": str(d), "started": iso(started),
-                              "answered": (d / "prompt.md").is_file() and nonempty(answer)}))
-    return [r for _, r in sorted(out, key=lambda t: t[0])]
 
 
 def page_url(value):
@@ -1106,20 +897,11 @@ def page_url(value):
     return url
 
 
-def mentions_victor(who):
-    """Whether a Waiting on line's who names Victor, alone or among others: one of the names it lists,
-    split on " and ", ",", "&" and "+", is exactly Victor. So "Victor and Caique" is his move, and
-    victor-api, Victor's CI job and Victoria are not."""
-    return any(name.strip().lower() == "victor" for name in re.split(r",|&|\+|\s+and\s+", who, flags=re.I))
-
-
 def plan_record(plan, named):
     phase, sentence = plan.phase()
     waiting = plan.waiting()
     done, total = plan.counts() or (0, 0)
     held = plan.held_by()
-    # Only a Claude session leaves a transcript where this can read it.
-    seen = transcript(held[1]) if held and held[0] == "claude" else None
     return {
         "name": plan.name, "path": str(plan.path), "repository": plan.first("Repository") if named else None,
         "phase": phase, "phase_text": sentence,
@@ -1130,14 +912,16 @@ def plan_record(plan, named):
         "items_done": done, "items_total": total,
         "holder_session": held[1] if held else None,
         "holder_agent": held[0] if held else None,
-        "holder_name": seen[0] if seen else None,
-        "holder_last_write": iso(seen[1]) if seen else None,
-        "holder_cwd": seen[2] if seen else None,
         "run": plan.first("Run") or None,
         "page": page_url(plan.first("Page")),
-        "old_folder": in_old_folder(plan.path),
-        "reviews": reviews(plan),
     }
+
+
+def mentions_victor(who):
+    """Whether a Waiting on line's who names Victor, alone or among others: one of the names it lists,
+    split on " and ", ",", "&" and "+", is exactly Victor. So "Victor and Caique" is his move, and
+    victor-api, Victor's CI job and Victoria are not."""
+    return any(name.strip().lower() == "victor" for name in re.split(r",|&|\+|\s+and\s+", who, flags=re.I))
 
 
 def report_json(cwd=None, everywhere=False):
@@ -1149,250 +933,6 @@ def report_json(cwd=None, everywhere=False):
     }, ensure_ascii=False, indent=1)
 
 
-# The badge shares a status line row that cuts what does not fit, so every part of it is short:
-# kinds and counts, never free text a model wrote.
-BADGE_PHASES = {"grilling": "🔥", "awaiting approval": "👀", "building": "🔨"}
-TURN_OVER = ("end_turn", "stop_sequence", "max_tokens")
-# Tools that hold the turn on Victor's answer while they run.
-ASKS = {"AskUserQuestion": "question", "ExitPlanMode": "plan approval"}
-DOING = {"Bash": "shell", "Read": "reading", "Grep": "reading", "Glob": "reading", "Edit": "editing", "Write": "editing",
-         "NotebookEdit": "editing", "WebFetch": "web", "WebSearch": "web", "Skill": "skill", "Monitor": "monitor"}
-
-
-def turns_dir():
-    return crew_home() / "turns"
-
-
-def stamp(entry):
-    """A transcript entry's time in epoch seconds, or None."""
-    try:
-        return datetime.fromisoformat(entry["timestamp"].replace("Z", "+00:00")).timestamp()
-    except (KeyError, TypeError, ValueError, AttributeError):
-        return None
-
-
-def short_agent(kind):
-    """crew:builder -> builder."""
-    return (kind or "agent").rsplit(":", 1)[-1]
-
-
-def doing(tool):
-    """What a running tool_use block says the session is doing, as one or two words."""
-    name, given = tool.get("name") or "", tool.get("input") or {}
-    if name in ("Agent", "Task"):
-        return short_agent(given.get("subagent_type"))
-    if name.startswith("mcp__"):
-        return name.split("__")[1]
-    return DOING.get(name, name.lower() or "working")
-
-
-def turn_over(entry):
-    """True when this entry ends the session's turn, False when it shows the turn running, None when it says neither."""
-    kind = entry.get("type")
-    if kind == "system":
-        return True if entry.get("subtype") in ("stop_hook_summary", "turn_duration") else None
-    if kind == "assistant":
-        return (entry.get("message") or {}).get("stop_reason") in TURN_OVER
-    if kind == "user" and not entry.get("isMeta"):
-        return "[Request interrupted by user" in json.dumps((entry.get("message") or {}).get("content"))
-    return None
-
-
-def session_state(transcript):
-    """What the transcript says, read from the end so a long one costs only its tail: a dict with
-    answered: epoch seconds of Victor's last typed prompt or AskUserQuestion answer (0.0 when none);
-    title: the session's current name or None; over: whether its turn is over (None when it does not say);
-    last: the epoch seconds of the last user or assistant entry; tools: the tool_use blocks of the last
-    entry when it is an assistant's, which are what the turn is running."""
-    state = {"answered": None, "title": None, "over": None, "last": None, "tools": None}
-    try:
-        with open(transcript, "rb") as fh:
-            end = fh.seek(0, os.SEEK_END)
-            carry = b""
-            while end > 0 and None in state.values():
-                start = max(0, end - (1 << 20))
-                fh.seek(start)
-                lines = (fh.read(end - start) + carry).split(b"\n")
-                carry = lines.pop(0) if start else b""
-                for raw in reversed(lines):
-                    talk = b'"type":"user"' in raw or b'"type":"assistant"' in raw
-                    if not ((state["title"] is None and b'"type":"custom-title"' in raw)
-                            or (talk and (state["answered"] is None or state["last"] is None or state["tools"] is None))
-                            or (state["over"] is None and (talk or b'"type":"system"' in raw))):
-                        continue
-                    try:
-                        entry = json.loads(raw)
-                    except ValueError:
-                        continue
-                    kind = entry.get("type")
-                    if state["title"] is None and kind == "custom-title":
-                        state["title"] = entry.get("customTitle") or ""
-                    if state["over"] is None:
-                        state["over"] = turn_over(entry)
-                    if kind not in ("user", "assistant") or entry.get("isMeta"):
-                        continue
-                    if state["last"] is None:
-                        state["last"] = stamp(entry) or 0.0
-                    if state["tools"] is None:
-                        content = (entry.get("message") or {}).get("content")
-                        state["tools"] = [b for b in content if isinstance(b, dict) and b.get("type") == "tool_use"] \
-                            if kind == "assistant" and isinstance(content, list) else []
-                    if state["answered"] is None and kind == "user":
-                        origin, result = entry.get("origin"), entry.get("toolUseResult")
-                        if (isinstance(origin, dict) and origin.get("kind") == "human") or (
-                                isinstance(result, dict) and "answers" in result):
-                            state["answered"] = stamp(entry) or 0.0
-                    if None not in state.values():
-                        break
-                end = start
-    except OSError:
-        pass
-    state["answered"] = state["answered"] or 0.0
-    state["title"] = state["title"] or None
-    return state
-
-
-def job_watches(session):
-    """Job watches this session has armed with cc-quiet-watch, from the mod's store.
-    Trackers are left out: they run until Victor stops them, so the session does not wait on them."""
-    jobs = []
-    for store in sorted((Path.home() / ".claude" / "plugins" / "store").glob("cc-quiet-watch_*.json")):
-        try:
-            watches = json.loads(store.read_text(encoding="utf-8")).get(f"watches:{session}") or []
-            jobs.extend(w for w in watches if isinstance(w, dict) and w.get("name") and not w.get("keep"))
-        except (OSError, ValueError, AttributeError, TypeError, KeyError):
-            continue
-    return jobs
-
-
-def active_dispatches():
-    """Only inspect a Run bound to this caller. An unscoped worker-list can include other sessions."""
-    cli = os.environ.get("ORCA_CLI_COMMAND")
-    if not cli:
-        return []
-
-    def read(*args):
-        reply = subprocess.run([cli, "orchestration", *args, "--json"], capture_output=True, timeout=3, check=True)
-        return json.loads(reply.stdout)["result"]
-
-    try:
-        run = read("run-current").get("runId")
-        if run:
-            rows = read("worker-list", "--run", run, "--terminal-state", "active")["workers"]
-            settled = {"succeeded", "failed", "cancelled", "completed"}
-            return [r["dispatchId"] for r in rows if r.get("dispatchId") and r.get("state") not in settled]
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, AttributeError, TypeError):
-        pass
-    return []
-
-
-def turn_end(hook_input):
-    """Record what the session's Stop hook says is still out when its turn ends: background tasks and wakeups.
-    Kinds only, never their descriptions, which the badge has no room for."""
-    data = json.loads(hook_input)
-    session = data.get("session_id") or ""
-    if not valid_session(session):
-        return
-    background = [t for t in data.get("background_tasks") or []
-                  if isinstance(t, dict) and t.get("status") not in ("completed", "failed", "cancelled", "stopped")]
-    scheduled = [c for c in data.get("session_crons") or [] if isinstance(c, dict)]
-    tasks = [{"type": t.get("type") or "task", "agent": t.get("agent_type")} for t in background]
-    crons = [{"recurring": bool(c.get("recurring"))} for c in scheduled]
-    path = turns_dir() / f"{session}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{session}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps({"tasks": tasks, "crons": crons}), encoding="utf-8")
-    os.replace(tmp, path)
-
-    if data.get("stop_hook_active"):
-        return
-    outstanding = [str(t.get("id") or t.get("type") or "task") for t in background] + active_dispatches()
-    if not outstanding:
-        return
-    wake_text = [str(c.get("prompt") or "") for c in scheduled]
-    for w in job_watches(session):
-        if w.get("stuckAfterMs"):
-            wake_text.extend([w["name"], str(w.get("goal") or ""), json.dumps(w.get("probe"))])
-    wake_targets = " ".join(wake_text)
-    missing = [job for job in outstanding if not re.search(rf"(?<!\w){re.escape(job)}(?!\w)", wake_targets)]
-    if missing:
-        reason = ("Work still needs a progress wake: " + ", ".join(missing) +
-                  ". Name each ID in a watch with a 30-minute stuck limit or in a scheduled wake prompt. "
-                  "If neither is available, keep this turn active until it settles.")
-        print(json.dumps({"decision": "block", "reason": reason}))
-
-
-def turn_record(session, last):
-    """The Stop hook's record of this session's last turn end, or None when there is none written since the
-    transcript's last user or assistant entry: an interrupted turn, a restart or a hook not loaded yet."""
-    path = turns_dir() / f"{session}.json"
-    if not valid_session(session) or last is None or mtime(path) < last:
-        return None
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-
-
-def counted(labels):
-    """['builder', 'shell', 'shell'] -> ['builder', '2 shells'], in first-seen order."""
-    seen = {}
-    for label in labels:
-        seen[label] = seen.get(label, 0) + 1
-    return [label if n == 1 else f"{n} {label}s" for label, n in seen.items()]
-
-
-def waits(session, record):
-    """What a session whose turn is over waits on, from the Stop record and cc-quiet-watch's store."""
-    items = []
-    if record:
-        items += counted(short_agent(t.get("agent")) if t.get("type") == "subagent" else t.get("type") or "task"
-                         for t in record.get("tasks") or [])
-    items.extend(w["name"] for w in job_watches(session))
-    if record:
-        items += counted("loop" if c.get("recurring") else "wakeup" for c in record.get("crons") or [])
-    return items
-
-
-def status(session, s, plan):
-    """What the session is doing now, from its transcript's state s, as the badge's last part. It starts
-    with ✋ exactly when the move is Victor's, so badge.sh can color it."""
-    waiting = plan.waiting() if plan is not None else None
-    on_victor = bool(waiting and mentions_victor(waiting[0]) and waiting[1])
-    # The chief clears a wait only when it gets to it, often at the end of its turn: once Victor has
-    # answered since the plan was last written, the wait is his no longer.
-    if on_victor and s["answered"] < mtime(plan.path):
-        return f"✋ {waiting[1]}"
-    if s["over"] is False:
-        asks = [ASKS[t.get("name")] for t in s["tools"] or [] if t.get("name") in ASKS]
-        if asks:
-            return f"✋ {asks[0]}"
-        return "⚙ " + (doing(s["tools"][-1]) if s["tools"] else "thinking")
-    if not s["over"]:
-        return ""
-    items = [f"{waiting[0]}: {waiting[1]}"] if waiting and not on_victor else []
-    items += waits(session, turn_record(session, s["last"]))
-    if not items:
-        return "💤 idle"
-    return "⏳ " + ", ".join(items[:2]) + (f" +{len(items) - 2}" if len(items) > 2 else "")
-
-
-def badge(session, transcript=None):
-    """The plan the Claude session holds, where it stands, and what the session is doing now, each part after " · "."""
-    plan = latest_held(holder("claude", session))
-    s = session_state(transcript) if transcript else {"answered": 0.0, "title": None, "over": None, "last": None, "tools": None}
-    parts = []
-    if plan is not None:
-        # The session's name already shows the plan's name when cc-autotitle named the session after it.
-        if s["title"] != plan.name:
-            parts.append(plan.name)
-        phase, counts = plan.phase(), plan.counts()
-        if phase:
-            parts.append(BADGE_PHASES.get(phase[0], phase[0]) + (f" {counts[0]}/{counts[1]}" if counts else ""))
-    now = status(session, s, plan)
-    if now:
-        parts.append(now)
-    return "".join(f" · {p}" for p in parts)
 
 
 # -- entry ---------------------------------------------------------------------
@@ -1442,25 +982,12 @@ def main(argv):
         return 2
     command, rest = args[0], args[1:]
     try:
-        if command == "report" and set(rest) <= {"--all", "--json"} and len(set(rest)) == len(rest):
-            everywhere = "--all" in rest
-            print(report_json(everywhere=everywhere) if "--json" in rest else report(session, everywhere=everywhere))
+        if command == "report" and rest in ([], ["--all", "--json"]):
+            print(report_json(everywhere=True) if rest else report(session))
             return 0
-        if command == "chief" and not rest:
-            marker = chief(session)
-            print(f"{shown(session)}: chief engineer, marked in {marker}")
-            return 0
-        if command == "migrate" and rest in ([], ["--dry-run"]):
-            lines, ok = migrate(dry=bool(rest))
-            print("\n".join(lines))
-            return 0 if ok else 2
-        if command == "turn-end" and not rest:
-            turn_end(sys.stdin.read())
-            return 0
-        if command == "badge" and len(rest) in (1, 2):
-            out = badge(*rest)
-            if out:
-                sys.stdout.write(out)
+        if command in ROLES and not rest:
+            marker = mark(command, session)
+            print(f"{shown(session)}: {'chief engineer' if command == 'chief' else 'lab lead'}, marked in {marker}")
             return 0
         if command in WRITERS and rest:
             try:

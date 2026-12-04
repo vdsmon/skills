@@ -4,7 +4,7 @@ Working guide for agents maintaining this plugin marketplace.
 
 ## Repository purpose
 
-`vdsmon/skills` is a personal plugin marketplace for Claude Code and Codex. Each feature ships as one plugin, which may hold several skills (cc-wrap-up holds better-compact, handoff and close; thinking holds the modes of talking). It serves Victor's own workflows; others take it as inspiration, so a rename or merge needs no migration path. There is no build and no package manager: plugins are Markdown skills, plus helper scripts and shell hooks where a plugin needs them. The one exception is cc-dazzle's vendor bundles, built on demand and committed.
+`vdsmon/skills` is a personal plugin marketplace for Claude Code and Codex. Each feature ships as one plugin, which may hold several skills (cc-wrap-up holds better-compact, handoff and close; thinking holds the modes of talking). It serves Victor's own workflows; others take it as inspiration, so nothing keeps backwards compatibility: a rename, a merge or a new format drops the old one, with no migration path and no reader for old files. There is no build and no package manager: plugins are Markdown skills, plus helper scripts and shell hooks where a plugin needs them. The one exception is cc-dazzle's vendor bundles, built on demand and committed.
 
 ## Layout and the marketplace contract
 
@@ -100,9 +100,9 @@ These plugins started as copies of other repos. Upstream is read, never merged: 
 ## Shipping a change
 
 - Every plugin change ships in the same pull request as its version bump: `mise run bump <plugin> [patch|minor|major]` (patch = fix or wording, minor = new behavior, new option or removed feature, major = breaking). Then run `mise run sync` and commit the plugin files together with the generated changes. A plugin edit without a bump is incomplete.
+- A change under `plugins/crew/orca` also raises the version in its `orca-plugin.json`: `orca plugin update` installs only a newer version, so Orca would keep showing the old panel.
 - Work on a branch and open a pull request. Never push to main.
-- After a pull request merges, update the local Claude Code install with `claude plugin marketplace update vdsmon-skills`, then `claude plugin update <plugin>@vdsmon-skills` for each changed plugin. Tell the user when Claude Code is ready for `/reload-plugins`.
-- When the merge changes `crew`, the agent handling the release also runs `~/bin/update-crew` on the maintainer’s machine, using the same `CODEX_HOME` as Orca Chat. Run it even for changes to a bundled hook script alone. The command installs the published plugin and verifies that Codex trusts every enabled `crew@vdsmon-skills` hook. A zero exit status completes the Codex update, including when the command reports zero approvals updated. If it fails, diagnose the error and report any blocker.
+- After a pull request merges, pull main in the main checkout, then run `mise run update <plugin>...` with each changed plugin. It updates Claude Code, and for a portable plugin also Codex and Antigravity, so every agent Orca launches runs the same version; for `crew` it runs `~/bin/update-crew` (with the same `CODEX_HOME` as Orca Chat), which also verifies that Codex trusts every enabled `crew@vdsmon-skills` hook (run it even for a change to a bundled hook script alone; zero approvals updated is still success). If a step fails, diagnose it and report any blocker. Tell the user when Claude Code is ready for `/reload-plugins`.
 - No docs inside plugins: SKILL.md is the prompt, and separate docs rot and cost context. One exception: a plugin with a mod may ship one `README.md`, since no SKILL.md explains the mod's opt-in and config. Research notes, retros and experiment logs never ship; put them under `docs/` or another folder outside `plugins/`.
 
 ## Installing locally for testing

@@ -39,6 +39,8 @@ else:
             result = {"worker": {"state": "ready", "stage": "input_accepted"}}
         if mode == "launch-quota":
             result["worker"]["lastError"] = "usage limit reached"
+        if mode == "reading":
+            result = {"worker": {"state": "ready", "stage": "input_accepted"}, "dispatch": {"assigneeHandle": "worker-" + call.name}}
         if mode == "lost":
             result = {"worker": {"state": "ready"}, "projection": {"liveness": {"verdict": "lost"}}}
     elif args[:2] == ["orchestration", "inbox"]:

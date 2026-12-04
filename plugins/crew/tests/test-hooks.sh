@@ -12,7 +12,7 @@ trap 'rm -rf "$tmp"' EXIT
 fails=0
 # The hooks print the opening report and write markers' and log's home: keep them off the machine's real ones.
 export HOME=$tmp/home CREW_PLANS=$tmp/plans CREW_HOME=$tmp/crew
-unset CREW_KEEP_CHIEF CREW_STATUS ORCA_CLI_COMMAND
+unset CREW_KEEP_CHIEF ORCA_CLI_COMMAND
 log=$CREW_HOME/hooks.log
 
 check() { # name, condition...
@@ -24,6 +24,7 @@ input() { # file, session, transcript, cwd, source or invocation number
   sed -e "s|@SESSION@|$2|g" -e "s|@TRANSCRIPT@|$3|g" -e "s|@CWD@|$4|g" -e "s|@SOURCE@|${5:-compact}|g" -e "s|@INVOCATION@|${5:-0}|g" "$here/hook-input/$1"
 }
 mark() { mkdir -p "$CREW_HOME/chiefs" && : >"$CREW_HOME/chiefs/$1"; }
+labmark() { mkdir -p "$CREW_HOME/labs" && : >"$CREW_HOME/labs/$1"; }
 
 typed='{"type":"user","message":{"role":"user","content":"<command-message>crew:chief-engineer</command-message>\n<command-name>/crew:chief-engineer</command-name>"}}'
 printf '%s\n' "$typed" >"$tmp/chief.jsonl"
@@ -36,24 +37,25 @@ echo "--- keep-chief, Claude Code"
 claude() { # session, transcript, [source], [cwd]
   input claude-session-start.json "$1" "$2" "${4:-$work}" "${3:-compact}" | bash "$hooks/keep-chief.sh"
 }
-out=$(claude s-typed "$tmp/chief.jsonl")
+mark claude-s-typed
+out=$(claude s-typed "$tmp/plain.jsonl")
 check "re-states the role after a compaction" bash -c "grep -q '^<crew-chief>' <<<\"\$1\" && test \"\$(tail -n 1 <<<\"\$1\")\" = '</crew-chief>'" _ "$out"
 check "carries the skill body" grep -q '## After a compaction' <<<"$out"
 check "leaves out the frontmatter" bash -c "! grep -q 'disable-model-invocation' <<<\"\$1\"" _ "$out"
-printf '%s\n' "${typed//crew:chief-engineer/cc-crew:chief-engineer}" >"$tmp/old.jsonl"
-check "a chief started before the rename keeps its role" grep -q '^<crew-chief>' <<<"$(claude s-old "$tmp/old.jsonl")"
+check "the role typed in a transcript with no marker gets nothing: only markers count" test -z "$(claude s-unmarked "$tmp/chief.jsonl")"
 mark claude-s-marked
 check "a session plans.py chief marked keeps its role, whatever its transcript" grep -q '^<crew-chief>' <<<"$(claude s-marked "$tmp/plain.jsonl")"
 check "silent in a session without the role" test -z "$(claude s-plain "$tmp/plain.jsonl")"
 mark codex-s-plain2
 check "another agent's marker for another session does not count" test -z "$(claude s-plain "$tmp/plain.jsonl")"
-check "silent on a start that is not a compaction" test -z "$(claude s-typed "$tmp/chief.jsonl" startup)"
-check "silent with the off switch" test -z "$(CREW_KEEP_CHIEF=0 claude s-typed "$tmp/chief.jsonl")"
+check "silent on a start that is not a compaction" test -z "$(claude s-typed "$tmp/plain.jsonl" startup)"
+check "silent with the off switch" test -z "$(CREW_KEEP_CHIEF=0 claude s-typed "$tmp/plain.jsonl")"
 printf '%s\n' "${typed//crew:chief-engineer/crew:lab-lead}" >"$tmp/lab.jsonl"
-out=$(claude s-lab "$tmp/lab.jsonl")
+labmark claude-s-lab
+out=$(claude s-lab "$tmp/plain.jsonl")
 check "a lab lead gets its own role back after a compaction" bash -c "grep -q '^<crew-lab>' <<<\"\$1\" && test \"\$(tail -n 1 <<<\"\$1\")\" = '</crew-lab>'" _ "$out"
 check "with the lab lead's text, not the chief's" bash -c "grep -q '^# Lab lead' <<<\"\$1\" && ! grep -q '^# Chief engineer' <<<\"\$1\"" _ "$out"
-check "a lab lead is silent on a start that is not a compaction" test -z "$(claude s-lab "$tmp/lab.jsonl" startup)"
+check "a lab lead is silent on a start that is not a compaction" test -z "$(claude s-lab "$tmp/plain.jsonl" startup)"
 check "exits 0 without input" bash -c "bash '$hooks/keep-chief.sh' </dev/null"
 mkdir -p "$CREW_HOME/chiefs/claude-a"
 check "a session id that could leave the markers' folder is not looked up" test -z "$(claude 'a/../claude-s-marked' "$tmp/plain.jsonl")"
@@ -117,6 +119,10 @@ check "the off switch delivers nothing on a prompt" test -e "$compacted"
 codex 019a-cx >/dev/null
 check "a SessionStart on compact clears the mark" test ! -e "$compacted"
 check "so no second copy follows on the prompt" test -z "$(prompt 019a-cx)"
+labmark codex-019a-lab
+postcompact 019a-lab >/dev/null
+out=$(prompt 019a-lab | context UserPromptSubmit)
+check "a marked Codex lab lead gets its role back too, after /compact" bash -c "grep -q '^<crew-lab>' <<<\"\$1\" && grep -q '^# Lab lead' <<<\"\$1\"" _ "$out"
 
 echo "--- no second copy for Claude Code, which runs the same events"
 cpost() { printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PostCompact","trigger":"manual"}' "$1" "$2" "$work" | bash "$hooks/keep-chief.sh"; }
@@ -124,7 +130,6 @@ cprompt() { printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_e
 check "PostCompact in a marked Claude chief prints nothing" test -z "$(cpost s-marked "$tmp/plain.jsonl")"
 check "and marks nothing" test ! -e "$CREW_HOME/compacted/codex-s-marked"
 check "the next prompt in it gets nothing" test -z "$(cprompt s-marked "$tmp/plain.jsonl")"
-check "nor in a typed Claude chief" test -z "$(cpost s-typed "$tmp/chief.jsonl"; cprompt s-typed "$tmp/chief.jsonl")"
 
 echo "--- remind-chief, Antigravity"
 agy() { # conversation, [invocation number]
@@ -134,16 +139,18 @@ reminder() { python3 -c 'import json, sys; print(json.load(sys.stdin)["injectSte
 mark antigravity-c2cb-ag
 rm -f "$log"
 out=$(agy c2cb-ag | reminder)
-check "a marked Antigravity chief gets the one-line reminder as a system message" grep -qx "<crew-chief>You are the chief engineer; if the role text is no longer in front of you, re-read it: .*/skills/chief-engineer/SKILL.md</crew-chief>" <<<"$out"
+check "a marked Antigravity chief gets the one-line reminder as a system message" grep -qx "<crew-chief>You are the chief engineer on Victor's crew; if the role text is no longer in front of you, re-read it: .*/skills/chief-engineer/SKILL.md</crew-chief>" <<<"$out"
 check "the reminder names a role file that exists" test -r "$(sed 's/.*re-read it: \(.*\)<\/crew-chief>/\1/' <<<"$out")"
 check "the delivery is logged as Antigravity's" grep -qE ' remind-chief antigravity c2cb-ag$' "$log"
-check "the log carries the line" grep -qF '  You are the chief engineer; if the role text' "$log"
+check "the log carries the line" grep -qF "  You are the chief engineer on Victor's crew; if the role text" "$log"
 check "a later model call in the same turn gets {}" test "$(agy c2cb-ag 1)" = '{}'
 check "an unmarked conversation gets {}" test "$(agy c2cb-other)" = '{}'
 check "a Codex chief's conversation id gets {}: only Antigravity's marker counts" test "$(agy 019a-cx)" = '{}'
 check "the off switch gives {}" test "$(CREW_KEEP_CHIEF=0 agy c2cb-ag)" = '{}'
 check "no input gives {}" test "$(bash "$hooks/remind-chief.sh" </dev/null)" = '{}'
 check "the log holds one delivery" test "$(grep -c ' remind-chief ' "$log")" = 1
+labmark antigravity-c2cb-lab
+check "a marked Antigravity lab lead is reminded of its own role" grep -q "You are the lab lead on Victor's crew;.*/skills/lab-lead/SKILL.md" <<<"$(agy c2cb-lab | reminder)"
 
 echo "--- declarations"
 # Every command each agent's hooks file declares runs a script of the plugin that exists and is executable.
@@ -152,7 +159,7 @@ declared() { python3 - "$plugin" <<'PY'
 import json, re, sys
 root = sys.argv[1]
 hooks_of = {
-    ".claude-plugin/plugin.json": lambda d: d["hooks"],
+    ".claude-plugin/plugin.json": lambda d: d.get("hooks", {}),
     "hooks/hooks.json": lambda d: d["hooks"],
     "hooks.json": lambda d: {e: v for h in d.values() for e, v in h.items() if e != "enabled"},
 }
@@ -169,45 +176,6 @@ while read -r file event path; do
 done < <(declared)
 check "keep-chief runs on compactions only" python3 -c "import json; assert json.load(open('$plugin/hooks/hooks.json'))['hooks']['SessionStart'][0]['matcher'] == 'compact'"
 check "Codex keeps the role in context, never in a file, on both events that deliver it" python3 -c "import json; h = json.load(open('$plugin/hooks/hooks.json'))['hooks']; assert all(h[e][0]['hooks'][0]['additionalContextLimit'] == 0 for e in ('SessionStart', 'UserPromptSubmit'))"
-
-echo "--- turn-end, Claude Code"
-stop() { printf '{"session_id":"%s","transcript_path":"%s","background_tasks":[]}' "$1" "$2" | bash "$hooks/turn-end.sh"; }
-out=$(stop s-marked "$tmp/plain.jsonl")
-check "a marked chief's turn is recorded, and nothing printed" bash -c "test -z '$out' && test -f '$CREW_HOME/turns/s-marked.json'"
-stop s-typed "$tmp/chief.jsonl" >/dev/null
-check "a typed chief's turn is recorded" test -f "$CREW_HOME/turns/s-typed.json"
-mark codex-cx-1
-stop cx-1 "$tmp/plain.jsonl" >/dev/null
-check "a Codex chief's Stop records nothing: the badge is Claude Code's" test ! -e "$CREW_HOME/turns/cx-1.json"
-stop s-plain "$tmp/plain.jsonl" >/dev/null
-check "a session outside the role records nothing" test ! -e "$CREW_HOME/turns/s-plain.json"
-
-cat >"$tmp/orca" <<'SH'
-#!/bin/sh
-case "$*" in
-  "orchestration run-current --json") echo '{"result":{"runId":"run_ours"}}' ;;
-  "orchestration worker-list --run run_ours --terminal-state active --json") echo '{"result":{"workers":[{"dispatchId":"ctx_ours","state":"running"}]}}' ;;
-  *) exit 1 ;;
-esac
-SH
-chmod +x "$tmp/orca"
-out=$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")
-check "an Orca worker can be out even when Claude lists no background tasks" python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["decision"] == "block" and "ctx_ours" in d["reason"]' <<<"$out"
-store="$HOME/.claude/plugins/store"
-mkdir -p "$store"
-printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800000}]}' >"$store/cc-quiet-watch_test.json"
-check "a lab lead with a stuck watch may yield" test -z "$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")"
-printf '%s\n' '{"watches:s-lab":[{"name":"another-job","stuckAfterMs":1800000}]}' >"$store/cc-quiet-watch_test.json"
-check "another job with its own heartbeat cannot hide a stalled worker" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")"
-printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800000}]}' >"$store/cc-quiet-watch_test.json"
-check "a watch in another session does not cover this dispatch" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-marked "$tmp/plain.jsonl")"
-printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800000,"keep":true}]}' >"$store/cc-quiet-watch_test.json"
-check "a persistent tracker is not a stuck watch" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")"
-check "a failed Orca inspection fails open" test -z "$(ORCA_CLI_COMMAND="$tmp/missing" stop s-lab "$tmp/lab.jsonl")"
-out=$(printf '{"session_id":"s-lab","transcript_path":"%s","background_tasks":[{"id":"shell1"}],"stop_hook_active":true}' "$tmp/lab.jsonl" | bash "$hooks/turn-end.sh")
-check "a blocked Stop cannot create a Stop loop" test -z "$out"
-out=$(printf '{"session_id":"s-lab","transcript_path":"%s","background_tasks":[{"id":"shell1"}],"session_crons":[{"id":"tick","prompt":"Inspect shell1 for progress"}]}' "$tmp/lab.jsonl" | bash "$hooks/turn-end.sh")
-check "an armed wake lets the turn end with work out" test -z "$out"
 
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit "$fails"

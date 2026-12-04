@@ -21,7 +21,6 @@ export type Plan = {
   page: string | null
   /** page.html beside the plan file, the page as it was last made, published or not. */
   local_page: string | null
-  old_folder: boolean
 }
 
 export type Unreadable = { name: string; path: string; why: string }
@@ -47,12 +46,10 @@ function real(path: string): string {
   }
 }
 
-/** The plans home ($CREW_PLANS or ~/.agents/plans), then the old folder unless it is the same one. */
+/** The plans home: $CREW_PLANS or ~/.agents/plans. */
 export function plansFolders(env: Record<string, string | undefined> = process.env): string[] {
   const home = env.HOME || homedir()
-  const fresh = env.CREW_PLANS ? env.CREW_PLANS.replace(/^~(?=$|\/)/, home) : join(home, '.agents', 'plans')
-  const old = join(home, '.claude', 'plans')
-  return real(fresh) === real(old) ? [fresh] : [fresh, old]
+  return [env.CREW_PLANS ? env.CREW_PLANS.replace(/^~(?=$|\/)/, home) : join(home, '.agents', 'plans')]
 }
 
 /** The first lines between the "# " title and the first "## " heading outside code fences. */
@@ -110,7 +107,6 @@ function counts(lines: string[]): [number, number] {
 
 function holder(value: string | undefined): [string, string] | null {
   const words = (value ?? '').split(/\s+/).filter(Boolean)
-  if (words.length === 1) words.unshift('claude')
   if (words.length !== 2 || !AGENTS.includes(words[0]) || !SESSION_RE.test(words[1])) return null
   return [words[0], words[1]]
 }
@@ -143,10 +139,9 @@ function planFiles(folder: string): string[] {
   }
 }
 
-/** Every plan under way in the plans folders, and the plan files that cannot be read. Only reads. */
+/** Every plan under way in the plans folder, and the plan files that cannot be read. Only reads. */
 export function readPlans(env: Record<string, string | undefined> = process.env): Plans {
   const folders = plansFolders(env)
-  const old = folders.length > 1 ? real(folders[1]) : null
   const plans: Plan[] = []
   const unreadable: Unreadable[] = []
   for (const path of folders.flatMap(planFiles)) {
@@ -187,8 +182,7 @@ export function readPlans(env: Record<string, string | undefined> = process.env)
       holder_session: held?.[1] ?? null,
       run: keys.get('Run') || null,
       page: pageUrl(keys.get('Page')),
-      local_page: existsSync(page) ? page : null,
-      old_folder: old !== null && real(dirname(dirname(path))) === old
+      local_page: existsSync(page) ? page : null
     })
   }
   return { plans, unreadable, folders }

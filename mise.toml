@@ -13,6 +13,10 @@ run = "scripts/sync-codex.sh"
 description = "Bump a plugin version + marketplace entry (level: patch|minor|major)"
 run = "scripts/bump-plugin.sh {{arg(name='plugin')}} {{arg(name='level', default='patch')}}"
 
+[tasks.update]
+description = "After a merge, bring Claude Code, Codex and Antigravity on this machine to the published version of the named plugins"
+run = "scripts/update-local.sh {{arg(name='plugins', var=true)}}"
+
 [tasks.test]
 description = "Run every offline test suite (plugins/*/tests/test-*.sh), never the live token-spending ones"
 run = "scripts/test-offline.sh"

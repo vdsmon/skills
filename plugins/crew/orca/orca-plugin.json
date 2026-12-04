@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "crew-plans",
   "name": "Crew plans",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The crew's plans under way, read from their plan files: phase, what each waits on, who holds it, work items done, and its page.",
   "engines": {
     "orca": ">=1.4.246"

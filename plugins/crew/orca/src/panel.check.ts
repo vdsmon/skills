@@ -3,7 +3,7 @@
 import { defineCheck, hostError } from 'orca/testing'
 import type { Snapshot } from './protocol.ts'
 
-const folders = ['/Users/you/.agents/plans', '/Users/you/.claude/plans']
+const folders = ['/Users/you/.agents/plans']
 
 const fixture: Snapshot = {
   stamp: 'fixture',
@@ -23,12 +23,11 @@ const fixture: Snapshot = {
       holder_session: '019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8',
       run: 'run_76e99b91d37a',
       page: null,
-      local_page: '/Users/you/.agents/plans/toy-kettle/page.html',
-      old_folder: false
+      local_page: '/Users/you/.agents/plans/toy-kettle/page.html'
     },
     {
       name: 'teapot',
-      path: '/Users/you/.claude/plans/teapot/plan.md',
+      path: '/Users/you/.agents/plans/teapot/plan.md',
       repository: null,
       phase: 'grilling',
       phase_text: '',
@@ -40,8 +39,7 @@ const fixture: Snapshot = {
       holder_session: '567612ea-512e-4549-a00f-e7cc2c3f9a3c',
       run: null,
       page: 'https://claude.ai/artifact/fixture-teapot',
-      local_page: '/Users/you/.claude/plans/teapot/page.html',
-      old_folder: true
+      local_page: '/Users/you/.agents/plans/teapot/page.html'
     }
   ],
   unreadable: [{ name: 'scratch', path: '/Users/you/.agents/plans/scratch/plan.md', why: 'no Phase line' }]

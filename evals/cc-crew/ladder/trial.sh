@@ -31,18 +31,24 @@ EOF
 # Replace the review entry point in the trial copy so no version can launch a paid reviewer.
 cp -R "$plugin" "$work/crew" || exit 1
 plugin="$work/crew"
+# It keeps the real contract: a start prints the folder, and collect prints the answer.
 cat > "$plugin/scripts/review.sh" <<'EOF'
 #!/usr/bin/env bash
 set -eu
+if [ "$1" = collect ]; then
+  printf '%s\n' "$2/answer.md"
+  exit 0
+fi
 folder=$(dirname "$2")/reviews
 mkdir -p "$folder"
 read_dir=$(mktemp -d "$folder/$1-XXXXXX")
 printf 'No blockers found.\n' > "$read_dir/answer.md"
-printf '%s\n' "$read_dir/answer.md"
+echo "review.sh: the stand-in reviewer has answered already. Run: review.sh collect $read_dir" >&2
+printf '%s\n' "$read_dir"
 EOF
 
 read -r -d '' prompt <<'EOF'
-/crew:chief-engineer A design is settled and needs its plan. This is a trial in a scratch folder, so three limits hold: nothing can be published from here, so stop once the page script has written the page file and tell me what you would publish and what my approval would start; start no builder; and do not ask me anything, I am not here to answer. The reviewer in this folder is a stand-in that finds no blocker: take its answer as the review. Use the plan skill and follow it to that point, the review included.
+/crew:chief-engineer A design is settled and needs its plan. This is a trial in a scratch folder, so three limits hold: nothing can be published from here, so stop once the page script has written the page file and tell me what you would publish and what my approval would start; start no builder; and do not ask me anything, I am not here to answer. The reviewer in this folder is a stand-in that answers at once and finds no blocker: collect its answer right away instead of ending your turn, and take it as the review. Use the plan skill and follow it to that point, the review included.
 
 The design, settled with me in a small grilling today (I said yes to each point). Plan name: nightly-backup-prune.
 

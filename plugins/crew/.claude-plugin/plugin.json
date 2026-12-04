@@ -1,7 +1,7 @@
 {
   "name": "crew",
-  "version": "1.2.0",
-  "description": "An Orca-first crew for engineering and research. The chief engineer and lab lead use Orca for all delegation, including independent review by another model family. A grilling settles a design, a plan briefs its builders, a question card opens an experiment, and two commands file and apply feedback.",
+  "version": "2.0.0",
+  "description": "An Orca-first crew for engineering and research. The chief engineer and lab lead work through Orca, including independent review by another model family. A grilling settles a design, a plan briefs builders, a question card opens an experiment, and two commands handle feedback.",
   "author": {
     "name": "Victor De Simone",
     "email": "victorsmoliveira@gmail.com",
@@ -10,17 +10,5 @@
   "homepage": "https://github.com/vdsmon/skills",
   "repository": "https://github.com/vdsmon/skills",
   "license": "MIT",
-  "skills": "./skills",
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/turn-end.sh\""
-          }
-        ]
-      }
-    ]
-  }
+  "skills": "./skills"
 }
