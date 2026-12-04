@@ -12,7 +12,7 @@ trap 'rm -rf "$tmp"' EXIT
 fails=0
 # The hooks print the opening report and write markers' and log's home: keep them off the machine's real ones.
 export HOME=$tmp/home CREW_PLANS=$tmp/plans CREW_HOME=$tmp/crew
-unset CREW_KEEP_CHIEF CREW_STATUS ORCA_CLI_COMMAND ORCA_STRUCTURED_SESSION ORCA_AGENT_SESSION_ID ORCA_TERMINAL_HANDLE
+unset CREW_KEEP_CHIEF CREW_STATUS ORCA_CLI_COMMAND
 log=$CREW_HOME/hooks.log
 
 check() { # name, condition...
@@ -192,32 +192,9 @@ esac
 SH
 chmod +x "$tmp/orca"
 out=$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")
-check "an Orca worker can be out even when Claude lists no background tasks" python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["decision"] == "block" and "ctx_ours" in d["reason"]' <<<"$out"
-store="$HOME/.claude/plugins/store"
-mkdir -p "$store"
-printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800000}]}' >"$store/cc-quiet-watch_test.json"
-check "a lab lead with a stuck watch may yield" test -z "$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")"
-printf '%s\n' '{"watches:s-lab":[{"name":"another-job","stuckAfterMs":1800000}]}' >"$store/cc-quiet-watch_test.json"
-check "another job with its own heartbeat cannot hide a stalled worker" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")"
-printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800000}]}' >"$store/cc-quiet-watch_test.json"
-check "a watch in another session does not cover this dispatch" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-marked "$tmp/plain.jsonl")"
-printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800000,"keep":true}]}' >"$store/cc-quiet-watch_test.json"
-check "a persistent tracker is not a stuck watch" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")"
-rm -f "$store/cc-quiet-watch_test.json"
-mkdir -p "$CREW_HOME/watches"
-printf '{"name":"ctx_ours","kind":"dispatch","target":"ctx_ours","to":"run:run_ours","owner":"orca_session_id:chief-x","stuck":1800,"started":%s}' "$(date +%s)" >"$CREW_HOME/watches/ctx_ours.json"
-as_chat() { ORCA_STRUCTURED_SESSION=1 ORCA_AGENT_SESSION_ID=$1 ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl"; }
-check "the crew's own watch on the dispatch lets the turn end, on any agent's mailbox" test -z "$(as_chat chief-x)"
-check "a crew watch another session armed does not cover this one" grep -q ctx_ours <<<"$(as_chat someone-else)"
-printf '{"name":"ctx_ours","kind":"dispatch","target":"ctx_ours","to":"run:run_ours","owner":"orca_session_id:chief-x","stuck":1800,"started":1}' >"$CREW_HOME/watches/ctx_ours.json"
-printf '{"pid":999999}' >"$CREW_HOME/watches/ctx_ours.loop"
-check "a watch whose loop has died covers nothing" grep -q ctx_ours <<<"$(as_chat chief-x)"
-rm -rf "$CREW_HOME/watches"
-check "a failed Orca inspection fails open" test -z "$(ORCA_CLI_COMMAND="$tmp/missing" stop s-lab "$tmp/lab.jsonl")"
-out=$(printf '{"session_id":"s-lab","transcript_path":"%s","background_tasks":[{"id":"shell1"}],"stop_hook_active":true}' "$tmp/lab.jsonl" | bash "$hooks/turn-end.sh")
-check "a blocked Stop cannot create a Stop loop" test -z "$out"
-out=$(printf '{"session_id":"s-lab","transcript_path":"%s","background_tasks":[{"id":"shell1"}],"session_crons":[{"id":"tick","prompt":"Inspect shell1 for progress"}]}' "$tmp/lab.jsonl" | bash "$hooks/turn-end.sh")
-check "an armed wake lets the turn end with work out" test -z "$out"
+check "a worker out never holds the turn: Orca wakes the coordinator, as its guide says" test -z "$out"
+out=$(printf '{"session_id":"s-lab","transcript_path":"%s","background_tasks":[{"id":"shell1","type":"shell"}]}' "$tmp/lab.jsonl" | bash "$hooks/turn-end.sh")
+check "a background task never holds the turn, and the badge still records it" bash -c "test -z '$out' && grep -q shell '$CREW_HOME/turns/s-lab.json'"
 
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit "$fails"

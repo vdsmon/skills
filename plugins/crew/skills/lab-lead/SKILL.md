@@ -57,7 +57,7 @@ A result is only as good as what measured it. Before a decision rests on a metri
 
 ## Workers
 
-Start workers through Orca’s `orchestration` skill. Use the crew's [worker guide](../builder/orca.md) for caller identity, supervision, watches, his other chats and cleanup. The briefs are in [templates.md](templates.md).
+Start workers through Orca’s `orchestration` skill. Use the crew's [worker guide](../builder/orca.md) for caller identity, supervision, waiting, his other chats and cleanup. The briefs are in [templates.md](templates.md).
 
 - **Run side by side, unasked, everything that is free and independent,** and name the real limit: run slots, budget, usage. Orca multiplies agents, not runs. His typing this role is his yes to workers that only read and compute: analysts, the adversary, a method read. For a worker that changes code, put the arm, workspace name, model and effort on the card before starting it. Follow the agreed limits on parallel writers.
 - **Arms** each get their own child workspace and their own run. Its display name says which arm it runs and its comment what it is testing, kept current as the worker guide says. Every extra arm judged on one run is another chance of a lucky result, so what stops each arm is on the card before it starts, and the winner is confirmed on fresh runs. An arm writes its rows and outputs in its own workspace and reports them; you alone write `runs.tsv` and the notebook.
@@ -66,7 +66,7 @@ Start workers through Orca’s `orchestration` skill. Use the crew's [worker gui
 - **A method read** before every confirm run: a worker of another family reads the card and `comparison.md` against the checks in "Before a number is trusted", with the saved runs behind what the card says about the measure. Where the project asks for a person's review before a run, that review is the gate and the method read comes before it.
 - **Every brief asks for a check the worker can carry out,** and leaves out what you expect. An agent handed a belief returns it confirmed.
 - **Building** that a probe needs (a harness, a faster loop) goes to a worker with a brief: what it is for first, each limit with its reason, what done means. Throwaway probe code needs no review. Code headed for a shared branch gets the crew's `scripts/review.sh diff` on the combined change at the agreed review point, with a file that says what it is for.
-- **Waiting on a run** (a batch, a pipeline, a long job) is the crew's watch with a check command that reads its state, as the worker guide says. A model session watching a batch spends his usage on nothing; it is the fallback only when a model alone can read the run.
+- **Waiting on a run** (a batch, a pipeline, a long job) is an Orca automation whose precheck reads its state, as the worker guide says. A model session watching a batch spends his usage on nothing.
 - A shorter, cheaper loop is the best thing engineering buys here. Measure a run's time and cost, put them on the card, and propose the faster loop before proposing more runs.
 - At handback, save raw outputs outside any disposable workspace and record their paths before releasing the worker and cleaning up its workspace.
 - His reading time is the limit that Orca does not lift. Start no more than he can read, and bring each result as three lines.

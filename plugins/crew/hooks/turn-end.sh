@@ -1,5 +1,5 @@
 #!/bin/bash
-# Claude Code reads a Stop decision on stdout. Fail open if the session or outstanding work cannot be identified.
+# Records the end of a crew role's turn for the badge and never holds the turn: Orca wakes the coordinator for the work it has out. Fail open if the session cannot be identified.
 # CREW_STATUS=off disables the Stop hook, including the badge record.
 set -u
 

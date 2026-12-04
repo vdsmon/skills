@@ -1,7 +1,7 @@
 {
   "name": "crew",
   "version": "1.3.0",
-  "description": "An Orca-first crew for engineering and research. The chief engineer and lab lead work through Orca, with review by another model family and watches that wake any agent. A grilling settles a design, a plan briefs builders, a question card opens an experiment, and two commands handle feedback.",
+  "description": "An Orca-first crew for engineering and research. The chief engineer and lab lead work through Orca, including independent review by another model family. A grilling settles a design, a plan briefs builders, a question card opens an experiment, and two commands handle feedback.",
   "author": {
     "name": "Victor De Simone",
     "email": "victorsmoliveira@gmail.com",

@@ -60,7 +60,7 @@ check "an interrupted turn is idle" "⚓ chief · 💤 idle" "$typed
 hook=$here/../hooks/turn-end.sh
 stop() { printf '%s\n' "$typed" "$ended" > "$tmp/t.jsonl"; printf '{"session_id":"t","transcript_path":"%s","background_tasks":%s,"session_crons":%s}' "$tmp/t.jsonl" "$1" "${2:-[]}" | bash "$hook"; }
 out=$(stop '[{"id":"a1","type":"subagent","agent_type":"crew:builder","description":"a long free text"},{"id":"b1","type":"shell","description":"x"},{"id":"b2","type":"shell"}]'; echo "exit=$?")
-if [[ "$out" == *'"decision": "block"'* && "$out" == *"a1, b1, b2"* && "$out" == *"exit=0" ]]; then echo "ok   Stop names the unwatched jobs"; else echo "FAIL Stop hook output: $out"; fails=$((fails + 1)); fi
+if [[ "$out" == "exit=0" ]]; then echo "ok   Stop never holds the turn with jobs out: Orca and Claude Code wake the chief"; else echo "FAIL Stop hook output: $out"; fails=$((fails + 1)); fi
 got=$(printf '{"transcript_path":"%s"}' "$tmp/t.jsonl" | bash "$badge" | plain)
 if [ "$got" = "⚓ chief · ⏳ builder, 2 shells" ]; then echo "ok   background tasks by kind, never their text"; else echo "FAIL tasks: got '$got'"; fails=$((fails + 1)); fi
 stop '[]' '[{"id":"c1","schedule":"5 12 18 11 *","recurring":false,"prompt":"p"}]'
