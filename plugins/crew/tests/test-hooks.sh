@@ -12,7 +12,7 @@ trap 'rm -rf "$tmp"' EXIT
 fails=0
 # The hooks print the opening report and write markers' and log's home: keep them off the machine's real ones.
 export HOME=$tmp/home CREW_PLANS=$tmp/plans CREW_HOME=$tmp/crew
-unset CREW_KEEP_CHIEF CREW_STATUS ORCA_CLI_COMMAND
+unset CREW_KEEP_CHIEF CREW_STATUS ORCA_CLI_COMMAND ORCA_STRUCTURED_SESSION ORCA_AGENT_SESSION_ID ORCA_TERMINAL_HANDLE
 log=$CREW_HOME/hooks.log
 
 check() { # name, condition...
@@ -203,6 +203,15 @@ printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800
 check "a watch in another session does not cover this dispatch" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-marked "$tmp/plain.jsonl")"
 printf '%s\n' '{"watches:s-lab":[{"name":"ctx_ours progress","stuckAfterMs":1800000,"keep":true}]}' >"$store/cc-quiet-watch_test.json"
 check "a persistent tracker is not a stuck watch" grep -q ctx_ours <<<"$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")"
+rm -f "$store/cc-quiet-watch_test.json"
+mkdir -p "$CREW_HOME/watches"
+printf '{"name":"ctx_ours","kind":"dispatch","target":"ctx_ours","to":"orca_session_id:chief-x","stuck":1800,"started":%s,"pid":%s}' "$(date +%s)" "$$" >"$CREW_HOME/watches/ctx_ours.json"
+as_chat() { ORCA_STRUCTURED_SESSION=1 ORCA_AGENT_SESSION_ID=$1 ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl"; }
+check "the crew's own watch on the dispatch lets the turn end, on any agent's mailbox" test -z "$(as_chat chief-x)"
+check "a crew watch that wakes another session does not cover this one" grep -q ctx_ours <<<"$(as_chat someone-else)"
+printf '{"name":"ctx_ours","kind":"dispatch","target":"ctx_ours","to":"orca_session_id:chief-x","stuck":1800,"started":1,"pid":999999}' >"$CREW_HOME/watches/ctx_ours.json"
+check "a watch whose loop has died covers nothing" grep -q ctx_ours <<<"$(as_chat chief-x)"
+rm -rf "$CREW_HOME/watches"
 check "a failed Orca inspection fails open" test -z "$(ORCA_CLI_COMMAND="$tmp/missing" stop s-lab "$tmp/lab.jsonl")"
 out=$(printf '{"session_id":"s-lab","transcript_path":"%s","background_tasks":[{"id":"shell1"}],"stop_hook_active":true}' "$tmp/lab.jsonl" | bash "$hooks/turn-end.sh")
 check "a blocked Stop cannot create a Stop loop" test -z "$out"

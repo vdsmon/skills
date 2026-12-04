@@ -47,6 +47,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import watch  # noqa: E402  the crew's watches, which the Stop hook and the badge read
+
 PHASES = ("grilling", "awaiting approval", "building", "done", "dropped")
 OPEN_PHASES = ("grilling", "awaiting approval", "building")
 STATES = ("not started", "under way", "done")
@@ -1253,13 +1256,20 @@ def session_state(transcript):
 
 
 def job_watches(session):
-    """Job watches this session has armed with cc-quiet-watch, from the mod's store.
-    Trackers are left out: they run until Victor stops them, so the session does not wait on them."""
+    """Watches that can wake this session: the crew's own (watch.py), addressed to this session's Orca mailbox,
+    and cc-quiet-watch's, from the mod's store. Trackers are left out: they run until Victor stops them, so the
+    session does not wait on them. Each is {"name", "stuck": seconds or None, "covers": text naming what it watches}."""
     jobs = []
+    mine = {watch.own_mailbox(), os.environ.get("ORCA_TERMINAL_HANDLE")} - {None, ""}
+    for w in watch.live_watches():
+        if w.get("to") in mine:
+            jobs.append({"name": w["name"], "stuck": w.get("stuck"), "covers": f"{w['name']} {w.get('target')}"})
     for store in sorted((Path.home() / ".claude" / "plugins" / "store").glob("cc-quiet-watch_*.json")):
         try:
             watches = json.loads(store.read_text(encoding="utf-8")).get(f"watches:{session}") or []
-            jobs.extend(w for w in watches if isinstance(w, dict) and w.get("name") and not w.get("keep"))
+            jobs.extend({"name": w["name"], "stuck": (w.get("stuckAfterMs") or 0) / 1000 or None,
+                         "covers": " ".join([w["name"], str(w.get("goal") or ""), json.dumps(w.get("probe"))])}
+                        for w in watches if isinstance(w, dict) and w.get("name") and not w.get("keep"))
         except (OSError, ValueError, AttributeError, TypeError, KeyError):
             continue
     return jobs
@@ -1310,14 +1320,13 @@ def turn_end(hook_input):
     if not outstanding:
         return
     wake_text = [str(c.get("prompt") or "") for c in scheduled]
-    for w in job_watches(session):
-        if w.get("stuckAfterMs"):
-            wake_text.extend([w["name"], str(w.get("goal") or ""), json.dumps(w.get("probe"))])
+    wake_text.extend(w["covers"] for w in job_watches(session) if w["stuck"])
     wake_targets = " ".join(wake_text)
     missing = [job for job in outstanding if not re.search(rf"(?<!\w){re.escape(job)}(?!\w)", wake_targets)]
     if missing:
         reason = ("Work still needs a progress wake: " + ", ".join(missing) +
-                  ". Name each ID in a watch with a 30-minute stuck limit or in a scheduled wake prompt. "
+                  ". Arm the crew's scripts/watch.py on each (start --dispatch <id>, or --check with --stuck 30m), "
+                  "or name it in a scheduled wake prompt. "
                   "If neither is available, keep this turn active until it settles.")
         print(json.dumps({"decision": "block", "reason": reason}))
 
@@ -1343,7 +1352,7 @@ def counted(labels):
 
 
 def waits(session, record):
-    """What a session whose turn is over waits on, from the Stop record and cc-quiet-watch's store."""
+    """What a session whose turn is over waits on, from the Stop record and its watches."""
     items = []
     if record:
         items += counted(short_agent(t.get("agent")) if t.get("type") == "subagent" else t.get("type") or "task"
