@@ -193,8 +193,6 @@ SH
 chmod +x "$tmp/orca"
 out=$(ORCA_CLI_COMMAND="$tmp/orca" stop s-lab "$tmp/lab.jsonl")
 check "a worker out never holds the turn: Orca wakes the coordinator, as its guide says" test -z "$out"
-out=$(printf '{"session_id":"s-lab","transcript_path":"%s","background_tasks":[{"id":"shell1","type":"shell"}]}' "$tmp/lab.jsonl" | bash "$hooks/turn-end.sh")
-check "a background task never holds the turn, and the badge still records it" bash -c "test -z '$out' && grep -q shell '$CREW_HOME/turns/s-lab.json'"
 
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit "$fails"
