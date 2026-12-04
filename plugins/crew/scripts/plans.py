@@ -1256,20 +1256,22 @@ def session_state(transcript):
 
 
 def job_watches(session):
-    """Watches that can wake this session: the crew's own (watch.py), addressed to this session's Orca mailbox,
-    and cc-quiet-watch's, from the mod's store. Trackers are left out: they run until Victor stops them, so the
-    session does not wait on them. Each is {"name", "stuck": seconds or None, "covers": text naming what it watches}."""
+    """Watches that can wake this session: the crew's own (watch.py) that this session armed, and cc-quiet-watch's,
+    from the mod's store. Trackers are left out: they run until Victor stops them, so the session does not wait on
+    them. Each is {"name", "stuck": seconds or None, "covers": text naming what it watches}."""
     jobs = []
-    mine = {watch.own_mailbox(), os.environ.get("ORCA_TERMINAL_HANDLE")} - {None, ""}
-    for w in watch.live_watches():
-        if w.get("to") in mine:
+    watches = watch.live_watches()
+    # The Stop hook and the badge are Claude Code's, which hides the terminal handle from them.
+    mine = watch.own_mailbox("claude") if watches else None
+    for w in watches:
+        if mine and w.get("owner") == mine:
             jobs.append({"name": w["name"], "stuck": w.get("stuck"), "covers": f"{w['name']} {w.get('target')}"})
     for store in sorted((Path.home() / ".claude" / "plugins" / "store").glob("cc-quiet-watch_*.json")):
         try:
-            watches = json.loads(store.read_text(encoding="utf-8")).get(f"watches:{session}") or []
+            quiet = json.loads(store.read_text(encoding="utf-8")).get(f"watches:{session}") or []
             jobs.extend({"name": w["name"], "stuck": (w.get("stuckAfterMs") or 0) / 1000 or None,
                          "covers": " ".join([w["name"], str(w.get("goal") or ""), json.dumps(w.get("probe"))])}
-                        for w in watches if isinstance(w, dict) and w.get("name") and not w.get("keep"))
+                        for w in quiet if isinstance(w, dict) and w.get("name") and not w.get("keep"))
         except (OSError, ValueError, AttributeError, TypeError, KeyError):
             continue
     return jobs
