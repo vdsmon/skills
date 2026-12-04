@@ -12,15 +12,14 @@ set -u
 
 [ $# -gt 0 ] || { echo "usage: update-local.sh <plugin>..." >&2; exit 2; }
 fails=0
-step() { echo "+ $*"; "$@" || { echo "update-local.sh: failed: $*" >&2; fails=$((fails + 1)); }; }
+step() { echo "+ $*"; "$@" && return 0; echo "update-local.sh: failed: $*" >&2; fails=$((fails + 1)); return 1; }
 have() { command -v "$1" >/dev/null 2>&1 || { echo "update-local.sh: no $1 on this machine; skipping it"; return 1; }; }
 
 portable=""
 for p in "$@"; do case "$p" in cc-*) ;; *) portable="$portable $p" ;; esac; done
 
-fresh_clone=no
 if have claude; then
-  step claude plugin marketplace update vdsmon-skills && fresh_clone=yes
+  step claude plugin marketplace update vdsmon-skills
   for p in "$@"; do step claude plugin update "$p@vdsmon-skills"; done
 fi
 
@@ -39,15 +38,9 @@ if [ -n "$portable" ] && have codex; then
   done
 fi
 
-# Antigravity installs from Claude Code's clone, so only once that clone was just refreshed.
 clone="$HOME/.claude/plugins/marketplaces/vdsmon-skills/plugins"
 if [ -n "$portable" ] && have agy; then
-  if [ "$fresh_clone" = yes ]; then
-    for p in $portable; do step agy plugin install "$clone/$p"; done
-  else
-    echo "update-local.sh: failed: Antigravity installs from Claude Code's marketplace clone, which was not refreshed" >&2
-    fails=$((fails + 1))
-  fi
+  for p in $portable; do step agy plugin install "$clone/$p"; done
 fi
 
 [ "$fails" -eq 0 ] && echo "update-local.sh: done. Claude Code needs /reload-plugins; Codex and Antigravity pick it up in new sessions."

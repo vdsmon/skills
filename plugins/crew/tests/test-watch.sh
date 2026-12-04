@@ -29,6 +29,7 @@ case "$1 $2" in
   "terminal close") echo '{"ok":true,"result":{}}' ;;
   "orchestration worker-show") cat "$FAKE/show.json" ;;
   "orchestration worker-read") cat "$FAKE/read.json" ;;
+  "orchestration run-current") [ -e "$FAKE/run.json" ] && cat "$FAKE/run.json" || exit 1 ;;
   *) exit 1 ;;
 esac
 SH
@@ -51,12 +52,18 @@ reset
 out=$(arm --name batch-9 --check 'exit 1')
 check "start opens a titled Orca terminal that runs the loop" 'grep -q "terminal create --title watch: batch-9 --command .*watch.py run .*batch-9.json" "$FAKE/calls"'
 check "start says where the watch runs and whom it wakes" 'grep -q "term_watch" <<<"$out" && grep -q "orca_session_id:chief-1" <<<"$out"'
-check "arming a live name again replaces it, closing the old terminal" 'arm --name batch-9 --check "exit 1" | grep -q replacing && grep -q "terminal close --terminal term_watch" "$FAKE/calls"'
+check "arming a live name again replaces it" 'arm --name batch-9 --check "exit 1" | grep -q replacing && [ "$(ls "$CREW_HOME/watches" | grep -c "^batch-9.json$")" -eq 1 ]'
 check "list shows the live watch" 'python3 "$watch" list | grep -q "^batch-9"'
 python3 "$watch" stop batch-9 >/dev/null
-check "stop forgets the watch and closes its terminal" '[ ! -e "$CREW_HOME/watches/batch-9.json" ] && grep -q "terminal close --terminal term_watch" "$FAKE/calls"'
+check "stop forgets the watch" '[ ! -e "$CREW_HOME/watches/batch-9.json" ]'
 check "a terminal session is woken through its handle" 'ORCA_TERMINAL_HANDLE=term_chief python3 "$watch" start --name t --check "exit 1" | grep -q "wakes term_chief"'
 check "with no mailbox and no --to, start refuses" '! env -u ORCA_TERMINAL_HANDLE -u ORCA_AGENT_SESSION_ID python3 "$watch" start --name u --check "exit 1" 2>/dev/null'
+reset
+echo '{"ok":true,"result":{"runId":"run_7"}}' >"$FAKE/run.json"
+check "a watch armed while coordinating a Run mails the Run, so a takeover needs no new watch" 'arm --name r --check "exit 1" | grep -q "wakes run:run_7"'
+reset
+mkdir -p "$CREW_HOME/turns"; echo keep >"$CREW_HOME/turns/x.json"
+check "a name that is a path is refused before any file is touched" '! python3 "$watch" stop ../turns/x 2>/dev/null && [ -e "$CREW_HOME/turns/x.json" ]'
 reset
 rm "$tmp/bin/orca.off" 2>/dev/null; mv "$tmp/bin/orca" "$tmp/bin/orca.off"
 check "without Orca, start fails and leaves no watch behind" '! arm --name v --check "exit 1" 2>/dev/null && [ ! -e "$CREW_HOME/watches/v.json" ]'
@@ -79,6 +86,10 @@ printf '0' >"$FAKE/n"
 arm --name noisy --check 'n=$(cat "$FAKE/n"); echo $((n + 1)) >"$FAKE/n"; echo "progress $n" >&2; exit 1' --stuck 2s --for 5s >/dev/null
 loop noisy
 check "progress shown only on stderr is still progress" 'grep -q "time ran out" "$FAKE/subjects" && ! grep -q "no progress" "$FAKE/subjects"'
+reset
+arm --name binary --check 'printf "\\377\\376done"; exit 0' >/dev/null
+loop binary
+check "output that is not UTF-8 still wakes" 'grep -q "ended: done" "$FAKE/bodies"'
 reset
 arm --name broken --check 'exit 7' >/dev/null
 loop broken
@@ -115,9 +126,9 @@ reset
 echo '{"state":"OPEN","url":"https://github.com/o/skills/pull/12"}' >"$FAKE/pr.json"
 echo '[{"name":"ci","bucket":"pending"},{"name":"lint","bucket":"pass"}]' >"$FAKE/checks.json"
 arm --pr 12 >/dev/null
-check "a pull request watch is named after its repository and number" '[ -e "$CREW_HOME/watches/pr-skills-12.json" ]'
+check "a pull request watch is named after its owner, repository and number" '[ -e "$CREW_HOME/watches/pr-o-skills-12.json" ]'
 echo '[{"name":"ci","bucket":"fail"},{"name":"lint","bucket":"pass"}]' >"$FAKE/checks.json"
-loop pr-skills-12
+loop pr-o-skills-12
 check "a check that starts failing wakes, naming it" 'grep -q "a check failed" "$FAKE/subjects" && grep -q "^ci$" "$FAKE/bodies"'
 reset
 echo '{"state":"OPEN","url":"u"}' >"$FAKE/pr.json"
@@ -125,6 +136,15 @@ echo '[{"name":"ci","bucket":"fail"}]' >"$FAKE/checks.json"
 arm --name pr-old --pr 12 --for 3s >/dev/null
 loop pr-old
 check "a check already failing when the watch starts is not news" 'grep -q "time ran out" "$FAKE/subjects"'
+reset
+echo '{"state":"OPEN","url":"u"}' >"$FAKE/pr.json"
+echo '[{"name":"ci","bucket":"fail"}]' >"$FAKE/checks.json"
+arm --name pr-rerun --pr 12 --for 20s >/dev/null
+ORCA_TERMINAL_HANDLE=term_watch timeout 25 python3 "$watch" run "$CREW_HOME/watches/pr-rerun.json" >/dev/null 2>&1 &
+sleep 2; echo '[{"name":"ci","bucket":"pending"}]' >"$FAKE/checks.json"
+sleep 2; echo '[{"name":"ci","bucket":"fail"}]' >"$FAKE/checks.json"
+wait
+check "a rerun that fails again wakes, though the check was red when the watch started" 'grep -q "a check failed" "$FAKE/subjects"'
 reset
 echo '{"state":"OPEN","url":"u"}' >"$FAKE/pr.json"
 echo '[]' >"$FAKE/checks.json"
@@ -160,14 +180,15 @@ import json, sys, time
 s = json.load(open(sys.argv[1])); s["started"] = time.time() - 600; json.dump(s, open(sys.argv[1], "w"))
 PY
 ORCA_TERMINAL_HANDLE=term_watch python3 "$watch" run "$CREW_HOME/watches/alive.json" >/dev/null 2>&1 &
+looppid=$!
 sleep 2
 check "a running loop is live by its own pid, long after start" 'python3 "$watch" list | grep -q "^alive"'
 python3 "$watch" stop alive >/dev/null; sleep 1
-check "stop ends the loop" '! python3 "$watch" list | grep -q "^alive"'
+check "stop ends the loop's process, and the loop closes its terminal" '! kill -0 "$looppid" 2>/dev/null && grep -q "terminal close --terminal term_watch" "$FAKE/calls"'
 reset
 arm --name reused --check 'exit 1' >/dev/null
 sleep 30 & other=$!
-printf '%s' "$other" >"$CREW_HOME/watches/reused.pid"
+printf '{"pid":%s}' "$other" >"$CREW_HOME/watches/reused.loop"
 python3 "$watch" stop reused >/dev/null
 check "a pid another process now holds is never signalled" 'kill -0 "$other"'
 kill "$other" 2>/dev/null

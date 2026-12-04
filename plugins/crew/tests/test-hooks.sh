@@ -210,7 +210,7 @@ as_chat() { ORCA_STRUCTURED_SESSION=1 ORCA_AGENT_SESSION_ID=$1 ORCA_CLI_COMMAND=
 check "the crew's own watch on the dispatch lets the turn end, on any agent's mailbox" test -z "$(as_chat chief-x)"
 check "a crew watch another session armed does not cover this one" grep -q ctx_ours <<<"$(as_chat someone-else)"
 printf '{"name":"ctx_ours","kind":"dispatch","target":"ctx_ours","to":"run:run_ours","owner":"orca_session_id:chief-x","stuck":1800,"started":1}' >"$CREW_HOME/watches/ctx_ours.json"
-printf '999999' >"$CREW_HOME/watches/ctx_ours.pid"
+printf '{"pid":999999}' >"$CREW_HOME/watches/ctx_ours.loop"
 check "a watch whose loop has died covers nothing" grep -q ctx_ours <<<"$(as_chat chief-x)"
 rm -rf "$CREW_HOME/watches"
 check "a failed Orca inspection fails open" test -z "$(ORCA_CLI_COMMAND="$tmp/missing" stop s-lab "$tmp/lab.jsonl")"
