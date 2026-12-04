@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Ask a fresh Orca worker from a model family that wrote none of what it reads
-# for a review of a clean copy.
+# for a review of a clean copy, without waiting for it.
 #
 #   review.sh plan [--wrote <agent>]... <plan-file> [<out-dir>]
 #   review.sh grilling [--wrote <agent>]... <plan-file> [<out-dir>]
 #   review.sh diff [--wrote <agent>]... <plan-file|purpose-file> <repo> <base> <head> [<out-dir>]
 #   review.sh follow-up <folder> <question-file>
+#   review.sh collect <folder>
 #
 # A read is judged against the plan file's "## Principle" section. A grilling whose
 # principle is not proposed yet is read against "## What this is for", and a diff
@@ -20,11 +21,15 @@
 #
 # plan, grilling and diff make a fresh folder under <out-dir>, by default reviews/
 # beside their first file; follow-up asks again in one, the family that read it first
-# if it can. The last line of stdout is the answer file's path on exit 0; the answer
-# ends with a line naming the family that read it and any that was out of usage. Exit
-# 3: no family is free, with why on stderr and the prepared folder as the last line.
-# Exit 4: any other failure, with the log tail on stderr. A plan, diff or grilling
-# answer carries the crew's reminder, which is not the reviewer's.
+# if it can. They start the reviewer and return at once, as Orca's orchestration guide
+# says: exit 0 with the folder as the last line. End your turn; Orca wakes you when the
+# reviewer reports. Then collect saves its report: exit 0 with the answer file as the
+# last line; the answer ends with a line naming the family that read it and any that
+# was out of usage. Exit 5: not yet, because the reviewer is still reading or ran out of
+# usage and the next family started; end your turn again. Exit 3: no family is free,
+# with why on stderr and the prepared folder as the last line. Exit 4: any other
+# failure, with the log tail on stderr. A plan, diff or grilling answer carries the
+# crew's reminder, which is not the reviewer's.
 set -u
 set -o pipefail
 
@@ -40,7 +45,7 @@ wrote=""
 fail() { echo "review.sh: $*" >&2; exit 4; }
 
 usage() {
-  sed -n '5,8p' "$0" | sed 's/^#  *//' >&2
+  sed -n '5,9p' "$0" | sed 's/^#  *//' >&2
   exit 4
 }
 
@@ -175,46 +180,87 @@ add_reminder() { # <folder>
   } >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
 }
 
-# Runs the first free family in <order> on <folder> and exits with the script's code.
-# With a sixth argument, a good answer gets the reminder.
-review() { # <folder> <answer-file> <log-base> <prompt> <order> [remind]
-  local folder=$1 answer=$2 log fam rc skipped="" why="" installed model
+# Starts the first free family in <order> on <folder>, records it in <folder>/pending, and
+# exits <started> (0 from a start, 5 from collect) with the folder; with none free, exits 3.
+# A sixth argument of 1 gives a good answer the reminder.
+start_review() { # <folder> <answer-file> <log-base> <prompt-file> <order> <remind> <started> [<skipped> [<why>]]
+  local folder=$1 answer=$2 logbase=$3 prompt=$4 order=$5 remind=$6 started=$7 skipped=${8:-} why=${9:-}
+  local installed fam rest log model ids
   installed=$(python3 "$here/review-worker.py" installed) || exit 4
-  for fam in $5; do
+  rest=" $order "
+  for fam in $order; do
+    rest=${rest#*" $fam "}; rest=" $rest"
     if has_word "$fam" "$wrote"; then why="$why$fam wrote some of it. "; continue; fi
     if ! grep -qxF "$fam" <<< "$installed"; then why="$why$fam is not installed. "; continue; fi
-    log="$3-$fam.log"
+    log="$logbase-$fam.log"
     rm -f "$answer"
     model=""
     case $fam in
       codex) model=$(review_model); [ -n "$model" ] || fail "no Astra model in Codex's model list; run codex once, or set REVIEW_MODEL" ;;
       claude) model=opus ;;
     esac
-    python3 "$here/review-worker.py" "$fam" "$folder" "$answer" "$log" "$model" <<< "$4" 2> "$log"; rc=$?
-    case $rc in
-      0)
-        [ -e "$folder/reader" ] || printf '%s\n' "$fam" > "$folder/reader"
-        [ -z "${6:-}" ] || add_reminder "$folder"
-        { printf '\nRead by %s, a family that wrote none of it (written by %s).' "$fam" "$wrote"
-          [ -z "$skipped" ] || printf ' %s was out of usage.' "$skipped"
-          printf '\n'; } >> "$answer" || fail "cannot write into $answer"
-        [ -z "$skipped" ] || echo "review.sh: $skipped was out of usage; $fam read it." >&2
-        printf '%s\n' "$answer"
-        exit 0 ;;
-      3)
-        echo "review.sh: $fam refused for usage. Log tail ($log):" >&2
-        tail -n 3 "$log" >&2
-        rm -f "$answer"
-        skipped="${skipped:+$skipped and }$fam"; why="$why$fam is out of usage. " ;;
-      *)
-        echo "review.sh: $fam failed (exit $rc), with no answer. Log tail ($log):" >&2
-        tail -n 30 "$log" >&2
-        exit 4 ;;
-    esac
+    if ! ids=$(python3 "$here/review-worker.py" start "$fam" "$folder" "$log" "$model" < "$prompt" 2> "$log"); then
+      echo "review.sh: $fam could not start. Log tail ($log):" >&2
+      tail -n 30 "$log" >&2
+      exit 4
+    fi
+    set -- $ids
+    printf 'fam=%s\ndispatch=%s\ntask=%s\nrun=%s\nanswer=%s\nlogbase=%s\nprompt=%s\nremind=%s\norder=%s\nskipped=%s\nwhy=%s\n' \
+      "$fam" "$1" "$2" "$3" "$answer" "$logbase" "$prompt" "$remind" "$(echo $rest)" "$skipped" "$why" > "$folder/pending" \
+      || fail "cannot write $folder/pending"
+    [ -z "$skipped" ] || echo "review.sh: $skipped was out of usage; $fam is reading it now." >&2
+    echo "review.sh: $fam is reading it (dispatch $1). End your turn: Orca wakes you when it reports. Then run: review.sh collect $folder" >&2
+    printf '%s\n' "$folder"
+    exit "$started"
   done
+  rm -f "$folder/pending"
   echo "review.sh: no family is free to read this: ${why% }" >&2
   printf '%s\n' "$folder"
   exit 3
+}
+
+# Saves the reviewer's report once Orca has woken the caller, or starts the next family
+# when the reviewer ran out of usage. One look; nothing here waits.
+cmd_collect() {
+  [ $# -eq 1 ] || usage
+  local folder k v fam dispatch task run answer logbase prompt remind order skipped why rc log w
+  folder=$(cd "$1" 2>/dev/null && pwd -P) || fail "no such folder: $1"
+  [ -s "$folder/pending" ] || fail "no review is under way in $folder"
+  while IFS='=' read -r k v; do
+    case $k in
+      fam) fam=$v ;; dispatch) dispatch=$v ;; task) task=$v ;; run) run=$v ;; answer) answer=$v ;;
+      logbase) logbase=$v ;; prompt) prompt=$v ;; remind) remind=$v ;; order) order=$v ;;
+      skipped) skipped=$v ;; why) why=$v ;;
+    esac
+  done < "$folder/pending"
+  for w in $(cat "$folder/wrote"); do add_writer "$w"; done
+  log="$logbase-$fam.log"
+  python3 "$here/review-worker.py" collect "$fam" "$answer" "$dispatch" "$task" "$run" 2>> "$log"; rc=$?
+  case $rc in
+    0)
+      [ -e "$folder/reader" ] || printf '%s\n' "$fam" > "$folder/reader"
+      [ "$remind" != 1 ] || add_reminder "$folder"
+      { printf '\nRead by %s, a family that wrote none of it (written by %s).' "$fam" "$wrote"
+        [ -z "$skipped" ] || printf ' %s was out of usage.' "$skipped"
+        printf '\n'; } >> "$answer" || fail "cannot write into $answer"
+      rm -f "$folder/pending"
+      printf '%s\n' "$answer"
+      exit 0 ;;
+    5)
+      echo "review.sh: $fam is still reading (dispatch $dispatch). End your turn: Orca wakes you when it reports." >&2
+      printf '%s\n' "$folder"
+      exit 5 ;;
+    3)
+      echo "review.sh: $fam refused for usage. Log tail ($log):" >&2
+      tail -n 3 "$log" >&2
+      rm -f "$answer"
+      start_review "$folder" "$answer" "$logbase" "$prompt" "$order" "$remind" 5 \
+        "${skipped:+$skipped and }$fam" "$why$fam is out of usage. " ;;
+    *)
+      echo "review.sh: $fam failed (exit $rc), with no answer. Log tail ($log):" >&2
+      tail -n 30 "$log" >&2
+      exit 4 ;;
+  esac
 }
 
 # A grilling's record and a plan are one file at two moments, read with different
@@ -230,7 +276,7 @@ cmd_plan_file() { # <plan|grilling> <name-in-folder> <plan-file> [<out-dir>]
   { printf '%s\n' "$principle" > "$folder/principle.md" && cp "$1" "$folder/$name" \
     && printf '%s\n' "$wrote" > "$folder/wrote"; } || fail "cannot copy into $folder"
   build_prompt "review-prompt-$kind.md" "$folder/principle.md" "$folder"
-  review "$folder" "$folder/answer.md" "$folder/review" "$(cat "$folder/prompt.md")" "$FAMILIES" remind
+  start_review "$folder" "$folder/answer.md" "$folder/review" "$folder/prompt.md" "$FAMILIES" 1 0
 }
 
 cmd_diff() {
@@ -264,7 +310,7 @@ cmd_diff() {
     || fail "cannot diff $base...$head in $repo"
   printf 'base %s %s\nfork %s\nhead %s %s\n' "$base" "$base_sha" "$fork_sha" "$head" "$head_sha" > "$folder/revs.txt"
   build_prompt review-prompt-diff.md "$folder/principle.md" "$folder"
-  review "$folder" "$folder/answer.md" "$folder/review" "$(cat "$folder/prompt.md")" "$FAMILIES" remind
+  start_review "$folder" "$folder/answer.md" "$folder/review" "$folder/prompt.md" "$FAMILIES" 1 0
 }
 
 # Follow-ups receive the recorded exchange in a fresh Orca worker.
@@ -284,10 +330,10 @@ cmd_follow_up() {
   while [ -s "$folder/answer-$n.md" ]; do n=$((n + 1)); done
   cp "$question" "$folder/question-$n.md" || fail "cannot copy into $folder"
   for ((i = 2; i < n; i++)); do earlier="$earlier, question-$i.md, answer-$i.md"; done
-  prompt="This is a follow-up to a review given in this folder. The original request is in prompt.md; the earlier turns, in order, are $earlier. Read them first, then answer the question below (also saved as question-$n.md). Stay a reviewer: read, do not change anything.
-
-$(cat "$question")"
-  review "$folder" "$folder/answer-$n.md" "$folder/review-$n" "$prompt" "$order"
+  [ ! -s "$folder/pending" ] || fail "a review is still under way in $folder: collect it first"
+  { printf 'This is a follow-up to a review given in this folder. The original request is in prompt.md; the earlier turns, in order, are %s. Read them first, then answer the question below (also saved as question-%s.md). Stay a reviewer: read, do not change anything.\n\n' "$earlier" "$n"
+    cat "$question"; } > "$folder/prompt-$n.md" || fail "cannot write $folder/prompt-$n.md"
+  start_review "$folder" "$folder/answer-$n.md" "$folder/review-$n" "$folder/prompt-$n.md" "$order" 0 0
 }
 
 # --wrote may come anywhere after the command; the rest keep their order.
@@ -297,7 +343,7 @@ cmd=${1:-}
 args=()
 while [ $# -gt 0 ]; do
   if [ "$1" = --wrote ]; then
-    [ "$cmd" != follow-up ] || fail "follow-up takes no --wrote: the folder records who wrote what it reads"
+    case $cmd in follow-up | collect) fail "$cmd takes no --wrote: the folder records who wrote what it reads" ;; esac
     [ $# -ge 2 ] || fail "--wrote takes an agent: one of $FAMILIES"
     add_writer "$2"; given=1; shift 2
   else
@@ -311,5 +357,6 @@ case $cmd in
   grilling) cmd_plan_file grilling record.md "$@" ;;
   diff) cmd_diff "$@" ;;
   follow-up) cmd_follow_up "$@" ;;
+  collect) cmd_collect "$@" ;;
   *) usage ;;
 esac

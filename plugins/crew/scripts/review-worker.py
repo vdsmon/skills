@@ -1,4 +1,8 @@
-"""Dispatch a snapshot review to Orca and collect the worker's own report."""
+"""Start a snapshot review as an Orca worker, and later collect the worker's own report.
+
+Nothing here waits: Orca wakes the coordinator when the reviewer reports, as its orchestration guide says,
+and only then does the coordinator collect. One look at the dispatch decides: an answer, a reviewer out of
+usage (stopped here, so the next family can start), a lost reviewer, or still reading."""
 
 import json
 import os
@@ -6,7 +10,6 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import time
 
 
 def cli():
@@ -74,64 +77,62 @@ def quota_escalation(dispatch, run):
     return False
 
 
-def wait_for_report(dispatch, run):
-    last_progress = time.monotonic()
-    previous = None
-    # Background collectors must leave coordinator mail for its recipient.
-    while True:
-        info = orca("orchestration", "worker-show", "--dispatch", dispatch, "--full")
-        worker = info["worker"]
-        if worker["state"] in {"succeeded", "failed"}:
-            return worker, info["dispatch"]["assigneeHandle"]
-        projection = info.get("projection") or {}
-        liveness = (projection.get("liveness") or {}).get("verdict")
-        waiting = (info.get("observation") or {}).get("agentWait")
-        if quota_escalation(dispatch, run):
-            # Orca can resume a quota-limited chat. Fence this attempt before switching families.
-            stopped = orca("orchestration", "worker-stop", "--dispatch", dispatch)
-            if stopped["state"] == "stopped":
-                raise WorkerQuotaReached(f"{dispatch} reached its usage limit and was stopped")
-            if stopped["alreadySettled"] and stopped["state"] in {"succeeded", "failed"}:
-                continue
-            raise ValueError(f"inspect {dispatch} before retrying: {stopped}")
-        if liveness in {"lost", "exited"} or worker["state"] in {"stopped", "abandoned"}:
-            raise ValueError(f"inspect {dispatch} before retrying: {liveness or worker['state']}")
-        observation = (
-            worker["state"], worker["stage"], (info.get("dispatch") or {}).get("progressUpdatedAt"),
-            (projection.get("evidence") or {}).get("lastObservedAt"),
-        )
-        if waiting or observation != previous:
-            last_progress = time.monotonic()
-            previous = observation
-        if time.monotonic() - last_progress > 30 * 60:
-            raise ValueError(f"no observed progress for 30 minutes; inspect {dispatch} before retrying")
-        time.sleep(5)
+# Exit codes review.sh reads: an answer (or a started reviewer), still reading. 3 is a reviewer out of usage.
+DONE, READING = 0, 5
 
 
-def review(family, folder, answer, log, model):
+def look(dispatch, run):
+    """One look at the dispatch: (worker, assignee) once it settled, or READING. A reviewer out of usage is
+    stopped and raises WorkerQuotaReached; a lost or stopped one raises, since only a person can tell whether
+    it still works."""
+    info = orca("orchestration", "worker-show", "--dispatch", dispatch, "--full")
+    worker = info["worker"]
+    if worker["state"] in {"succeeded", "failed"}:
+        return worker, info["dispatch"]["assigneeHandle"]
+    if quota_escalation(dispatch, run):
+        # Orca can resume a quota-limited chat. Fence this attempt before switching families.
+        stopped = orca("orchestration", "worker-stop", "--dispatch", dispatch)
+        if stopped["state"] == "stopped":
+            raise WorkerQuotaReached(f"{dispatch} reached its usage limit and was stopped")
+        if stopped["alreadySettled"] and stopped["state"] in {"succeeded", "failed"}:
+            return look(dispatch, run)
+        raise ValueError(f"inspect {dispatch} before retrying: {stopped}")
+    liveness = ((info.get("projection") or {}).get("liveness") or {}).get("verdict")
+    if liveness in {"lost", "exited"} or worker["state"] in {"stopped", "abandoned"}:
+        raise ValueError(f"inspect {dispatch} before retrying: {liveness or worker['state']}")
+    return READING
+
+
+def start(family, folder, log, model):
     spec = log.with_suffix(".md")
     receipt = log.with_suffix(".receipt")
     spec.write_text(
         f"Review the snapshot in {folder}. Resolve all relative paths below inside that folder. "
         "Read only the supplied artifacts. Leave the checkout and the snapshot untouched. "
         "Return the full review as the body of worker_done, including all blockers and notes. "
-        f"Name {answer} in the subject so the coordinator opens the saved answer before acting.\n\n"
+        f"Make its subject: Review done, run the crew's review.sh collect {folder}\n\n"
         + sys.stdin.read()
     )
-    identity = caller()
     options = []
     if model:
         effort = "xhigh" if family == "claude" else "high"
         options = ["--model", model, "--effort", effort]
-    start = orca(
+    started = orca(
         "orchestration", "worker-start", "--spec-file", str(spec),
         "--task-title", f"Crew {folder.name.split('-')[0]} review", "--worktree", "current",
-        "--agent", family, *options, *identity, receipt=receipt,
+        "--agent", family, *options, *caller(), receipt=receipt,
     )
-    dispatch, task, run = start["dispatchId"], start["taskId"], start["runId"]
-    print(f"Orca review {dispatch} on {run}. Receipt: {receipt}", file=sys.stderr, flush=True)
-    worker, assignee = wait_for_report(dispatch, run)
-    tasks = orca("orchestration", "task-list", "--run", run, "--full", *identity)["tasks"]
+    print(started["dispatchId"], started["taskId"], started["runId"])
+    print(f"Orca review {started['dispatchId']} on {started['runId']}. Receipt: {receipt}", file=sys.stderr)
+    return DONE
+
+
+def collect(family, answer, dispatch, task, run):
+    seen = look(dispatch, run)
+    if seen == READING:
+        return READING
+    worker, assignee = seen
+    tasks = orca("orchestration", "task-list", "--run", run, "--full", *caller())["tasks"]
     result = next((row["result"] for row in tasks if row["id"] == task), None)
     if not result and worker["state"] == "failed" and worker.get("lastError"):
         return failed_review(family, worker["lastError"])
@@ -151,12 +152,18 @@ def review(family, folder, answer, log, model):
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:] == ["installed"]:
+        command, *rest = sys.argv[1:]
+        if command == "installed":
             for agent in orca("agent", "installed")["agents"]:
                 print(agent["id"])
+        elif command == "start":
+            family, folder, log, model = rest
+            sys.exit(start(family, Path(folder), Path(log), model))
+        elif command == "collect":
+            family, answer, dispatch, task, run = rest
+            sys.exit(collect(family, Path(answer), dispatch, task, run))
         else:
-            family, folder, answer, log, model = sys.argv[1:]
-            sys.exit(review(family, Path(folder), Path(answer), Path(log), model))
+            raise ValueError(f"unknown command {command}")
     except WorkerQuotaReached as error:
         print(error, file=sys.stderr)
         sys.exit(3)

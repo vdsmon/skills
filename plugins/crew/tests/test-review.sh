@@ -38,6 +38,20 @@ run() {
   mkdir -p "$FAKE_ARGS"
   # Stdin carries text, so a codex call that inherits it would record it.
   bash "$review" "$@" < "$tmp/stdin-feed" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
+  last=$(tail -n 1 "$tmp/stdout")
+  # Orca wakes the caller when the reviewer reports; the fake one has reported already.
+  local n=0
+  while { [ "$rc" -eq 0 ] || [ "$rc" -eq 5 ]; } && [ -s "$last/pending" ] && [ "$n" -lt 6 ]; do
+    bash "$review" collect "$last" < "$tmp/stdin-feed" > "$tmp/stdout" 2>> "$tmp/stderr"; rc=$?
+    last=$(tail -n 1 "$tmp/stdout"); n=$((n + 1))
+  done
+  err=$(cat "$tmp/stderr"); call="$FAKE_ARGS/1"
+}
+# start <outcome> <args...>: only the start, as a coordinator does before it ends its turn.
+start() {
+  export FAKE_CODEX=$1 FAKE_ARGS="$tmp/args-$RANDOM$RANDOM"; shift
+  mkdir -p "$FAKE_ARGS"
+  bash "$review" "$@" < "$tmp/stdin-feed" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
   last=$(tail -n 1 "$tmp/stdout"); err=$(cat "$tmp/stderr"); call="$FAKE_ARGS/1"
 }
 # has_args <dir> <a> <b>: argument <a> is directly followed by <b>.
@@ -69,6 +83,17 @@ check "answer keeps the review and ends with the script's reminder" 'head -n 1 "
 check "a plan held by claude is read by codex, and the answer's last line says so" '[ "$(who 1)" = codex ] && [ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ]'
 check "the folder records who wrote it and who read it" '[ "$(cat "$folder/wrote")" = claude ] && [ "$(cat "$folder/reader")" = codex ]'
 check "a first read says nothing about a second" '! grep -q "^This is read" "$last"'
+
+echo "--- nothing waits: start returns, Orca wakes the coordinator, collect saves"
+start ok plan "$tmp/plan.md" "$tmp/out-start"
+check "a start returns at once with the folder, before any report, and says to collect" '[ "$rc" -eq 0 ] && [ -d "$last" ] && [ -s "$last/pending" ] && [ ! -e "$last/answer.md" ] && printf "%s" "$err" | grep -q "review.sh collect $last"'
+pending=$last
+check "a follow-up while a review is under way is refused" 'printf "Q\n" > "$tmp/q0.md" && ! bash "$review" follow-up "$pending" "$tmp/q0.md" 2>/dev/null'
+FAKE_CODEX=reading bash "$review" collect "$pending" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
+check "collect while the reviewer still reads exits 5, starts no one else and keeps the review open" '[ "$rc" -eq 5 ] && [ "$(who 2)" = none ] && [ -s "$pending/pending" ] && grep -q "still reading" "$tmp/stderr"'
+bash "$review" collect "$pending" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
+check "collect after the report saves the answer and closes the review" '[ "$rc" -eq 0 ] && [ "$(tail -n 1 "$tmp/stdout")" = "$pending/answer.md" ] && [ ! -e "$pending/pending" ]'
+check "collect with no review under way exits 4" '! bash "$review" collect "$pending" 2>/dev/null'
 
 echo "--- REVIEW_MODEL from the environment"
 REVIEW_MODEL=other-model run ok plan "$tmp/plan.md" "$tmp/out"
@@ -102,7 +127,7 @@ check "a follow-up with every free family out of usage exits 3" '[ "$rc" -eq 3 ]
 FAKE_ANTIGRAVITY=usage run usage follow-up "$folder" "$tmp/q.md"
 run ok follow-up "$folder" "$tmp/q.md"
 check "asking again after a refusal reuses number 3" '[ "$last" = "$folder/answer-3.md" ] && prompt_of "$call" | grep -q "answer-2.md"'
-check "a relative folder still gives absolute paths" '(cd "$tmp" && bash "$review" follow-up "${folder#"$tmp"/}" q.md < "$tmp/stdin-feed" | tail -n 1 | grep -qx "$folder/answer-4.md")'
+check "a relative folder still gives absolute paths" '(cd "$tmp" && bash "$review" follow-up "${folder#"$tmp"/}" q.md < "$tmp/stdin-feed" 2>/dev/null | tail -n 1 | grep -qx "$folder") && (cd "$tmp" && bash "$review" collect "${folder#"$tmp"/}" 2>/dev/null | tail -n 1 | grep -qx "$folder/answer-4.md")'
 
 echo "--- failures"
 FAKE_ANTIGRAVITY=usage run usage plan "$tmp/plan.md" "$tmp/out"
@@ -140,7 +165,7 @@ check "claude's printed answer becomes the answer file, with the reminder and it
 check "a review that quotes the usage words is still an answer" 'grep -q "hit your limit" "$last"'
 FAKE_CLAUDE=usage run ok plan "$tmp/plan-codex.md" "$tmp/out"
 check "a quota refusal starts an independent Antigravity worker on the same snapshot" '[ "$rc" -eq 0 ] && [ "$(who 2)" = antigravity ] && prompt_of "$FAKE_ARGS/2" | grep -qF "$(dirname "$last")"'
-check "the answer's last line says claude was out of usage" '[ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by codex). claude was out of usage." ] && printf "%s" "$err" | grep -q "claude was out of usage; antigravity read it"'
+check "the answer's last line says claude was out of usage" '[ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by codex). claude was out of usage." ] && printf "%s" "$err" | grep -q "claude was out of usage; antigravity is reading it now"'
 FAKE_CLAUDE=usage FAKE_ANTIGRAVITY=short run ok plan "$tmp/plan-codex.md" "$tmp/out"
 check "a short whole review from antigravity, as recorded live, is an answer" '[ "$rc" -eq 0 ] && [ "$(who 2)" = antigravity ] && head -n 1 "$last" | grep -qx "No blockers."'
 FAKE_CLAUDE=fail run ok plan "$tmp/plan-codex.md" "$tmp/out"
