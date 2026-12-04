@@ -45,7 +45,17 @@ chmod +x "$tmp/bin/orca" "$tmp/bin/gh"
 reset() { rm -rf "$FAKE" "$CREW_HOME"; mkdir -p "$FAKE"; }
 # arm <args...>: starts a watch as a chat session would; the fake opens no terminal, so the loop is run by hand.
 arm() { ORCA_STRUCTURED_SESSION=1 ORCA_AGENT_SESSION_ID=chief-1 python3 "$watch" start --every 1s "$@"; }
-loop() { ORCA_TERMINAL_HANDLE=term_watch timeout 20 python3 "$watch" run "$CREW_HOME/watches/$1.json" >/dev/null 2>&1; }
+# limit <seconds> <command...>: runs it, killed past that many seconds; macOS has no GNU timeout.
+limit() {
+  local secs=$1; shift
+  "$@" & local pid=$!
+  ( sleep "$secs"; kill "$pid" 2>/dev/null ) & local guard=$!
+  wait "$pid"; local rc=$?
+  kill "$guard" 2>/dev/null; wait "$guard" 2>/dev/null
+  return "$rc"
+}
+run_loop() { ORCA_TERMINAL_HANDLE=term_watch python3 "$watch" run "$CREW_HOME/watches/$1.json" >/dev/null 2>&1; }
+loop() { limit 20 run_loop "$1"; }
 
 echo "--- start"
 reset
@@ -140,7 +150,7 @@ reset
 echo '{"state":"OPEN","url":"u"}' >"$FAKE/pr.json"
 echo '[{"name":"ci","bucket":"fail"}]' >"$FAKE/checks.json"
 arm --name pr-rerun --pr 12 --for 20s >/dev/null
-ORCA_TERMINAL_HANDLE=term_watch timeout 25 python3 "$watch" run "$CREW_HOME/watches/pr-rerun.json" >/dev/null 2>&1 &
+limit 25 run_loop pr-rerun &
 sleep 2; echo '[{"name":"ci","bucket":"pending"}]' >"$FAKE/checks.json"
 sleep 2; echo '[{"name":"ci","bucket":"fail"}]' >"$FAKE/checks.json"
 wait
@@ -197,7 +207,7 @@ echo "--- delivery"
 reset
 touch "$FAKE/send-fails"
 arm --name nomail --check 'exit 0' >/dev/null
-ORCA_TERMINAL_HANDLE=term_watch timeout 30 python3 "$watch" run "$CREW_HOME/watches/nomail.json" >/dev/null 2>&1; rc=$?
+limit 30 run_loop nomail; rc=$?
 check "mail that cannot be sent exits 4 and leaves the terminal open" '[ "$rc" -eq 4 ] && ! grep -q "terminal close" "$FAKE/calls"'
 
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
