@@ -1,0 +1,332 @@
+#!/usr/bin/env bash
+# Offline snapshot and handback checks using a fake Orca host.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+fail=0
+check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+
+tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/review-test.XXXXXX")" && pwd -P)
+trap 'rm -rf "$tmp"' EXIT
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
+export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1
+unset REVIEW_MODEL CODEX_HOME
+mkdir -p "$tmp/.codex"
+printf '%s' '{"models":[{"slug":"gpt-6.2-sol","visibility":"list"},{"slug":"gpt-6.2-astra","visibility":"list"},{"slug":"gpt-6.10-astra","visibility":"hide"},{"slug":"gpt-6-astra","visibility":"list"}]}' > "$tmp/.codex/models_cache.json"
+
+mkdir -p "$tmp/bin" "$tmp/scripts" "$tmp/out"
+cp "$here/../bin/"{review.sh,review-worker.py} "$tmp/scripts/"
+review="$tmp/scripts/review.sh"
+printf 'Stand-in plan template: judge the plan.\n{{PRINCIPLE}}\nEnd of plan template.\n' > "$tmp/scripts/review-prompt-plan.md"
+printf 'Stand-in diff template: judge the diff.\n{{PRINCIPLE}}\nEnd of diff template.\n' > "$tmp/scripts/review-prompt-diff.md"
+printf 'Stand-in grilling template: judge the record.\n{{PRINCIPLE}}\nEnd of grilling template.\n' > "$tmp/scripts/review-prompt-grilling.md"
+# & and \ break naive sed or ${//} substitution.
+printf 'Principle: R&D first, paths like C:\\tmp\\n stay literal.\n' > "$tmp/principle.md"
+# plan_with <principle-file> <plan-file> [<Held by>]: a plan whose "## Principle" section is
+# that file, held by a Claude session unless the third argument names another holder.
+plan_with() { { printf '# Plan\n\nHeld by: %s\n\n## Principle\n\n' "${3-claude 1111-aaaa}"; cat "$1"; printf '\n## Work\n\nBuild the thing.\n'; } > "$2"; }
+plan_with "$tmp/principle.md" "$tmp/plan.md"
+printf 'stdin that must not reach codex\n' > "$tmp/stdin-feed"
+
+cp "$here/fixtures/review-orca.py" "$tmp/bin/orca"
+chmod +x "$tmp/bin/orca"
+export ORCA_CLI_COMMAND="$tmp/bin/orca" ORCA_AGENT_SESSION_ID=test-coordinator
+
+# run <codex outcome> <args...>: sets rc, last (stdout's last line), err, call (the first
+# call's args dir). FAKE_CLAUDE and FAKE_ANTIGRAVITY are set per call, ok by default.
+run() {
+  export FAKE_CODEX=$1 FAKE_ARGS="$tmp/args-$RANDOM$RANDOM"; shift
+  mkdir -p "$FAKE_ARGS"
+  # Stdin carries text, so a codex call that inherits it would record it.
+  bash "$review" "$@" < "$tmp/stdin-feed" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
+  last=$(tail -n 1 "$tmp/stdout")
+  # Orca wakes the caller when the reviewer reports; the fake one has reported already.
+  local n=0
+  while { [ "$rc" -eq 0 ] || [ "$rc" -eq 5 ]; } && [ -s "$last/pending" ] && [ "$n" -lt 6 ]; do
+    bash "$review" collect "$last" < "$tmp/stdin-feed" > "$tmp/stdout" 2>> "$tmp/stderr"; rc=$?
+    last=$(tail -n 1 "$tmp/stdout"); n=$((n + 1))
+  done
+  err=$(cat "$tmp/stderr"); call="$FAKE_ARGS/1"
+}
+# start <outcome> <args...>: only the start, as a coordinator does before it ends its turn.
+start() {
+  export FAKE_CODEX=$1 FAKE_ARGS="$tmp/args-$RANDOM$RANDOM"; shift
+  mkdir -p "$FAKE_ARGS"
+  bash "$review" "$@" < "$tmp/stdin-feed" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
+  last=$(tail -n 1 "$tmp/stdout"); err=$(cat "$tmp/stderr"); call="$FAKE_ARGS/1"
+}
+# has_args <dir> <a> <b>: argument <a> is directly followed by <b>.
+has_args() {
+  local f prev=
+  for f in "$1"/[0-9]*; do [ "$prev" = "$2" ] && [ "$(cat "$f")" = "$3" ] && return 0; prev=$(cat "$f"); done
+  return 1
+}
+prompt_of() { cat "$1/spec"; }
+# who <n>: the family the n-th call of the last run went to, or "none".
+who() { cat "$FAKE_ARGS/$1/who" 2>/dev/null || echo none; }
+# body <answer>: the answer without its last line, the one naming the reader.
+body() { sed '$d' "$1"; }
+
+# This folder was started by the pre-move review.sh at 377b9c4, with the same fake Orca.
+# Only the absolute snapshot path in its files was replaced with @FOLDER@.
+legacy="$tmp/plan-before-move"
+mkdir -p "$legacy" "$tmp/old-call/1"
+for file in "$here"/fixtures/review-before-move/*; do
+  sed "s|@FOLDER@|$legacy|g" "$file" > "$legacy/${file##*/}"
+done
+echo codex > "$tmp/old-call/1/who"
+FAKE_ARGS="$tmp/old-call" "$here/../bin/crew" review collect "$legacy" > "$tmp/collected"
+check "crew collects a review started before the move" '[ "$(cat "$tmp/collected")" = "$legacy/answer.md" ] && grep -qx "The review." "$legacy/answer.md" && [ ! -e "$legacy/pending" ]'
+
+echo "--- plan review: prompt, model, snapshot, answer"
+run ok plan "$tmp/plan.md" "$tmp/out"
+folder=$(dirname "$last")
+check "plan exits 0" '[ "$rc" -eq 0 ]'
+check "last line is a non-empty answer.md" '[ "$(basename "$last")" = answer.md ] && [ -s "$last" ]'
+check "folder holds the plan and the principle read from it" 'cmp -s "$folder/principle.md" "$tmp/principle.md" && cmp -s "$folder/plan.md" "$tmp/plan.md"'
+check "prompt carries the principle verbatim" 'prompt_of "$call" | grep -qF "R&D first, paths like C:\\tmp\\n stay literal."'
+check "prompt carries the template text" 'prompt_of "$call" | grep -q "^Stand-in plan template: judge the plan.$" && prompt_of "$call" | grep -q "^End of plan template.$"'
+check "token is gone from the prompt" '! prompt_of "$call" | grep -qF "{{PRINCIPLE}}"'
+check "model is the newest listed Astra" 'has_args "$call" --model gpt-6.2-astra'
+check "the reviewer gets the absolute snapshot, a reading brief and a handback channel" 'grep -qF "$folder" "$call/spec" && grep -q "Leave the checkout and the snapshot untouched" "$call/spec" && grep -q "body of worker_done" "$call/spec"'
+check "reasoning effort high" 'has_args "$call" --effort high'
+check "the dispatch receipt survives collection" 'grep -q dispatchId "$folder/review-codex.receipt"'
+check "answer keeps the review and ends with the script's reminder" 'head -n 1 "$last" | grep -qx "The review." && grep -q "^From the review script, not the reviewer\. Before you fix anything above" "$last"'
+check "a plan held by claude is read by codex, and the answer's last line says so" '[ "$(who 1)" = codex ] && [ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ]'
+check "the folder records who wrote it and who read it" '[ "$(cat "$folder/wrote")" = claude ] && [ "$(cat "$folder/reader")" = codex ]'
+check "a first read says nothing about a second" '! grep -q "^This is read" "$last"'
+
+echo "--- nothing waits: start returns, Orca wakes the coordinator, collect saves"
+start ok plan "$tmp/plan.md" "$tmp/out-start"
+check "a start returns at once with the folder, before any report, and says to collect" '[ "$rc" -eq 0 ] && [ -d "$last" ] && [ -s "$last/pending" ] && [ ! -e "$last/answer.md" ] && printf "%s" "$err" | grep -q "crew review collect $last"'
+pending=$last
+
+FAKE_CODEX=reading bash "$review" collect "$pending" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
+check "collect while the reviewer still reads exits 5, starts no one else and keeps the review open" '[ "$rc" -eq 5 ] && [ "$(who 2)" = none ] && [ -s "$pending/pending" ] && grep -q "still reading" "$tmp/stderr"'
+bash "$review" collect "$pending" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
+check "collect after the report saves the answer and closes the review" '[ "$rc" -eq 0 ] && [ "$(tail -n 1 "$tmp/stdout")" = "$pending/answer.md" ] && [ ! -e "$pending/pending" ]'
+check "collect with no review under way exits 4" '! bash "$review" collect "$pending" 2>/dev/null'
+printf 'Question A\n' > "$tmp/qa.md"; printf 'Question B\n' > "$tmp/qb.md"
+start ok follow-up "$pending" "$tmp/qa.md"
+check "a second follow-up while the first is under way is refused, and leaves the first question alone" '! bash "$review" follow-up "$pending" "$tmp/qb.md" 2>/dev/null && grep -q "Question A" "$pending/question-2.md"'
+FAKE_CODEX=fail bash "$review" collect "$pending" > /dev/null 2> "$tmp/stderr"; rc=$?
+check "a failed collect keeps the review open and says how to give it up" '[ "$rc" -eq 4 ] && [ -s "$pending/pending" ] && grep -q "remove $pending/pending" "$tmp/stderr"'
+bash "$review" collect "$pending" > /dev/null 2>&1
+
+echo "--- REVIEW_MODEL from the environment"
+REVIEW_MODEL=other-model run ok plan "$tmp/plan.md" "$tmp/out"
+check "REVIEW_MODEL overrides the model" 'has_args "$call" --model other-model'
+check "the same principle again is read 2, with the stop" 'grep -q "^This is read 2 of this change\. A blocker on a spot you already fixed is a stop" "$last"'
+cp "$tmp/.codex/models_cache.json" "$tmp/cache.bak"
+printf '%s' '{"models":[{"slug":"gpt-6.2-astra","visibility":"list"},{"slug":"gpt-6.10-astra","visibility":"list"}]}' > "$tmp/.codex/models_cache.json"
+run ok plan "$tmp/plan.md" "$tmp/out"
+check "versions compare as numbers" 'has_args "$call" --model gpt-6.10-astra'
+rm "$tmp/.codex/models_cache.json"
+run ok plan "$tmp/plan.md" "$tmp/out"
+check "no model list fails with exit 4 and says so" '[ "$rc" -eq 4 ] && grep -q "no Astra model" "$tmp/stderr"'
+mv "$tmp/cache.bak" "$tmp/.codex/models_cache.json"
+
+echo "--- follow-up: same folder, model and reading brief again"
+printf 'Why is step 2 risky?\n' > "$tmp/q.md"
+run ok follow-up "$folder" "$tmp/q.md"
+check "follow-up exits 0 with answer-2.md" '[ "$rc" -eq 0 ] && [ "$last" = "$folder/answer-2.md" ] && [ -s "$last" ]'
+check "follow-up has the model" 'has_args "$call" --model gpt-6.2-astra'
+check "a follow-up answer carries no reminder" '! grep -q "From the review script" "$last"'
+check "a follow-up still names its reader" '[ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ]'
+check "follow-up starts a fresh worker on the same snapshot" 'has_args "$call" --worktree current && grep -qF "$folder" "$call/spec" && grep -q "untouched" "$call/spec"'
+check "follow-up prompt has the question and names the earlier answer" 'prompt_of "$call" | grep -q "Why is step 2 risky?" && prompt_of "$call" | grep -q "answer.md"'
+run usage follow-up "$folder" "$tmp/q.md"
+check "a follow-up refused by its reader goes to the next free family, never the writer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = codex ] && [ "$(who 2)" = antigravity ] && [ "$(who 3)" = none ] && [ "$last" = "$folder/answer-3.md" ]'
+check "the quota-limited reviewer was fenced before the fallback" '[ -f "$call/fenced" ]'
+check "and says why in the answer's last line" '[ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by claude). codex was out of usage." ]'
+rm "$folder/answer-3.md"
+FAKE_ANTIGRAVITY=usage run usage follow-up "$folder" "$tmp/q.md"
+check "a follow-up with every free family out of usage exits 3" '[ "$rc" -eq 3 ] && printf "%s" "$err" | grep -q "no family is free" && [ ! -e "$folder/answer-3.md" ]'
+FAKE_ANTIGRAVITY=usage run usage follow-up "$folder" "$tmp/q.md"
+run ok follow-up "$folder" "$tmp/q.md"
+check "asking again after a refusal reuses number 3" '[ "$last" = "$folder/answer-3.md" ] && prompt_of "$call" | grep -q "answer-2.md"'
+check "a relative folder still gives absolute paths" '(cd "$tmp" && bash "$review" follow-up "${folder#"$tmp"/}" q.md < "$tmp/stdin-feed" 2>/dev/null | tail -n 1 | grep -qx "$folder") && (cd "$tmp" && bash "$review" collect "${folder#"$tmp"/}" 2>/dev/null | tail -n 1 | grep -qx "$folder/answer-4.md")'
+
+echo "--- failures"
+FAKE_ANTIGRAVITY=usage run usage plan "$tmp/plan.md" "$tmp/out"
+check "every free family out of usage exits 3, and the writer is never asked" '[ "$rc" -eq 3 ] && [ "$(who 1)" = codex ] && [ "$(who 2)" = antigravity ] && [ "$(who 3)" = none ]'
+check "usage refusals are reported, with why no family is free" 'printf "%s" "$err" | grep -q "usage limit" && printf "%s" "$err" | grep -qF "no family is free to read this: codex is out of usage. claude wrote some of it. antigravity is out of usage."'
+check "a refusal's last line is the folder the script prepared" '[ -d "$last" ] && cmp -s "$last/principle.md" "$tmp/principle.md" && cmp -s "$last/plan.md" "$tmp/plan.md" && [ ! -e "$last/answer.md" ]'
+run fail plan "$tmp/plan.md" "$tmp/out"
+check "other Codex failure exits 4 with the log tail, and asks no other family" '[ "$rc" -eq 4 ] && printf "%s" "$err" | grep -q "500 Internal Server Error" && [ "$(who 2)" = none ]'
+run empty plan "$tmp/plan.md" "$tmp/out"
+check "empty answer exits 4, not 0" '[ "$rc" -eq 4 ]'
+run uncertain-stop plan "$tmp/plan.md" "$tmp/out"
+check "an unconfirmed stop cannot start the next reviewer" '[ "$rc" -eq 4 ] && grep -q stop_unknown "$tmp/stderr" && [ "$(who 2)" = none ]'
+run launch-quota plan "$tmp/plan.md" "$tmp/out"
+check "a settled quota failure with no worker report still falls back" '[ "$rc" -eq 0 ] && [ "$(who 2)" = antigravity ]'
+run lost plan "$tmp/plan.md" "$tmp/out"
+check "losing contact names the dispatch and starts no replacement" '[ "$rc" -eq 4 ] && grep -q "inspect 1 before retrying" "$tmp/stderr" && [ "$(who 2)" = none ]'
+run wrong-sender plan "$tmp/plan.md" "$tmp/out"
+check "another worker cannot supply this review" '[ "$rc" -eq 4 ] && grep -q "did not come from the reviewer" "$tmp/stderr"'
+# A quota message quoted in the snapshot cannot classify a failed dispatch.
+printf 'ERROR: You have hit your usage limit, said the old log.\n' > "$tmp/principle-usage.md"
+plan_with "$tmp/principle-usage.md" "$tmp/plan-usage.md"
+run crash plan "$tmp/plan-usage.md" "$tmp/out"
+check "usage words echoed from the prompt still exit 4" '[ "$rc" -eq 4 ] && [ "$(who 2)" = none ]'
+# Refused, failed and empty reads above left no answer, and this principle is new here.
+run ok plan "$tmp/plan-usage.md" "$tmp/out"
+check "another principle in the same output folder starts at read 1" '[ "$rc" -eq 0 ] && grep -q "^From the review script" "$last" && ! grep -q "^This is read" "$last"'
+
+echo "--- the reader is a family that wrote none of it"
+plan_with "$tmp/principle.md" "$tmp/plan-codex.md" "codex 0199-bbbb"
+run ok plan "$tmp/plan-codex.md" "$tmp/out"
+cfolder=$(dirname "$last")
+check "a plan held by codex is read by claude, never by codex" '[ "$rc" -eq 0 ] && [ "$(who 1)" = claude ] && [ "$(who 2)" = none ]'
+check "Claude receives its Opus model, effort and snapshot" 'has_args "$call" --model opus && has_args "$call" --effort xhigh && grep -qF "$cfolder" "$call/spec"'
+check "claude's printed answer becomes the answer file, with the reminder and its reader" 'head -n 1 "$last" | grep -qx "The review." && grep -q "^From the review script" "$last" && [ "$(tail -n 1 "$last")" = "Read by claude, a family that wrote none of it (written by codex)." ]'
+check "a review that quotes the usage words is still an answer" 'grep -q "hit your limit" "$last"'
+FAKE_CLAUDE=usage run ok plan "$tmp/plan-codex.md" "$tmp/out"
+check "a quota refusal starts an independent Antigravity worker on the same snapshot" '[ "$rc" -eq 0 ] && [ "$(who 2)" = antigravity ] && prompt_of "$FAKE_ARGS/2" | grep -qF "$(dirname "$last")"'
+check "the answer's last line says claude was out of usage" '[ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by codex). claude was out of usage." ] && printf "%s" "$err" | grep -q "claude was out of usage; antigravity is reading it now"'
+FAKE_CLAUDE=usage FAKE_ANTIGRAVITY=short run ok plan "$tmp/plan-codex.md" "$tmp/out"
+check "a short whole review from antigravity, as recorded live, is an answer" '[ "$rc" -eq 0 ] && [ "$(who 2)" = antigravity ] && head -n 1 "$last" | grep -qx "No blockers."'
+FAKE_CLAUDE=fail run ok plan "$tmp/plan-codex.md" "$tmp/out"
+check "another claude failure exits 4 with its log tail" '[ "$rc" -eq 4 ] && printf "%s" "$err" | grep -q "500 Internal Server Error" && [ "$(who 2)" = none ]'
+FAKE_CLAUDE=usage FAKE_ANTIGRAVITY=usage run ok plan "$tmp/plan-codex.md" "$tmp/out"
+check "claude and antigravity out of usage on a codex plan exits 3" '[ "$rc" -eq 3 ] && [ "$(who 3)" = none ]'
+run usage plan "$tmp/plan.md" "$tmp/out"
+check "codex out of usage on a claude plan: antigravity reads it" '[ "$rc" -eq 0 ] && [ "$(who 2)" = antigravity ] && [ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by claude). codex was out of usage." ]'
+plan_with "$tmp/principle.md" "$tmp/plan-bare-id.md" "0123abcd-1111"
+run ok plan "$tmp/plan-bare-id.md" "$tmp/out"
+check "a Held by without its agent exits 4 before any reader" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && grep -q "<agent> <id>" "$tmp/stderr"'
+run ok plan --wrote codex "$tmp/plan.md" "$tmp/out"
+check "--wrote adds a writer the file does not show" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && [ "$(cat "$(dirname "$last")/wrote")" = "codex claude" ]'
+plan_with "$tmp/principle.md" "$tmp/plan-unheld.md" ""
+sed -i.bak '/^Held by:/d' "$tmp/plan-unheld.md"
+run ok plan "$tmp/plan-unheld.md" "$tmp/out"
+check "a plan with no holder exits 4 before any reader, asking for --wrote" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && printf "%s" "$err" | grep -q "pass --wrote"'
+run ok plan "$tmp/plan-unheld.md" "$tmp/out" --wrote antigravity
+check "and --wrote, anywhere on the line, names its writer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = codex ] && [ "$(cat "$(dirname "$last")/wrote")" = antigravity ]'
+run ok plan --wrote gemini "$tmp/plan.md" "$tmp/out"
+check "--wrote takes only an agent the crew knows" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ]'
+FAKE_INSTALLED=codex run ok plan "$tmp/plan-codex.md" "$tmp/out"
+check "a family whose CLI is not installed is passed over, and with none left it exits 3" '[ "$rc" -eq 3 ] && [ "$(who 1)" = none ] && grep -qF "codex wrote some of it. claude is not installed. antigravity is not installed." "$tmp/stderr"'
+sed 's/{{PRINCIPLE}}/nothing/' "$tmp/scripts/review-prompt-plan.md" > "$tmp/notoken.md" && cp "$tmp/scripts/review-prompt-plan.md" "$tmp/keep.md" && cp "$tmp/notoken.md" "$tmp/scripts/review-prompt-plan.md"
+run ok plan "$tmp/plan.md" "$tmp/out"
+check "template without the token exits 4 and never calls codex" '[ "$rc" -eq 4 ] && [ ! -e "$call" ]'
+cp "$tmp/keep.md" "$tmp/scripts/review-prompt-plan.md"
+
+echo "--- the plan file alone: default folder, a plan with no principle"
+run ok plan "$tmp/plan.md"
+check "with no out-dir the answer lands in reviews/ beside the plan" '[ "$rc" -eq 0 ] && [ "$(dirname "$(dirname "$last")")" = "$tmp/reviews" ]'
+printf '# Plan\n\n## Work\n\nBuild the thing.\n' > "$tmp/plan-bare.md"
+run ok plan "$tmp/plan-bare.md" "$tmp/out"
+check "a plan with no principle section exits 4 before codex" '[ "$rc" -eq 4 ] && [ ! -e "$call" ] && printf "%s" "$err" | grep -qF "## Principle"'
+
+echo "--- grilling: the record alone, its own reminder"
+# The record as record.py starts it, so the two scripts agree on a principle not proposed yet.
+record=$(CREW_PLANS="$tmp/plans" python3 "$here/../.agents/skills/grilling/scripts/record.py" start kettle "Tea for the office, R&D first." --session claude 2222-cccc | tail -n 1)
+printf 'Tea for the office, R&D first.\n' > "$tmp/purpose.md"
+grilling_reminder="From the review script, not the reviewer. Weigh each objection before it reaches Victor: one that a fact settles gets one line naming the fact; the rest go to him as questions, in the reviewer's own words."
+run ok grilling "$record" "$tmp/out"
+gfolder=$(dirname "$last")
+check "grilling exits 0 with answer.md last" '[ "$rc" -eq 0 ] && [ "$(basename "$last")" = answer.md ] && [ -s "$last" ]'
+check "a fresh grilling-* folder" 'case $(basename "$gfolder") in grilling-*) true ;; *) false ;; esac'
+check "a record fresh from record.py is read against what the subject is for" 'cmp -s "$gfolder/principle.md" "$tmp/purpose.md" && cmp -s "$gfolder/record.md" "$record"'
+check "prompt is the grilling template with that sentence verbatim" 'prompt_of "$call" | grep -q "^Stand-in grilling template: judge the record.$" && prompt_of "$call" | grep -qxF "Tea for the office, R&D first." && ! prompt_of "$call" | grep -qF "{{PRINCIPLE}}"'
+check "grilling is read-only in its folder with the model" 'grep -qF "$gfolder" "$call/spec" && grep -q "untouched" "$call/spec" && has_args "$call" --model gpt-6.2-astra'
+check "answer keeps the review and ends with the grilling reminder, word for word, then its reader" 'head -n 1 "$last" | grep -qx "The review." && [ "$(body "$last" | sed "/^$/d" | tail -n 1)" = "$grilling_reminder" ] && [ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ]'
+check "no plan or diff reminder in a grilling answer" '! grep -q "Before you fix anything above" "$last"'
+sed 's/^Not proposed yet\.$/The kettle boils water and nothing else./' "$record" > "$tmp/record-closed.md"
+printf 'The kettle boils water and nothing else.\n' > "$tmp/kettle-principle.md"
+run ok grilling "$tmp/record-closed.md" "$tmp/out"
+check "once the record proposes a principle, the read is against it" '[ "$rc" -eq 0 ] && cmp -s "$(dirname "$last")/principle.md" "$tmp/kettle-principle.md"'
+run ok grilling "$record" "$tmp/out"
+check "a second grilling read counts no reads" '[ "$rc" -eq 0 ] && ! grep -q "^This is read" "$last"'
+run ok follow-up "$gfolder" "$tmp/q.md"
+check "follow-up works in a grilling folder" '[ "$rc" -eq 0 ] && [ "$last" = "$gfolder/answer-2.md" ] && grep -q "untouched" "$call/spec" && ! grep -q "From the review script" "$last"'
+FAKE_ANTIGRAVITY=usage run usage grilling "$record" "$tmp/out"
+check "a grilling read with every free family out of usage exits 3" '[ "$rc" -eq 3 ]'
+run ok grilling
+check "grilling with no argument exits 4, prints the grilling usage line, never calls codex" '[ "$rc" -eq 4 ] && [ ! -e "$call" ] && printf "%s" "$err" | grep -qxF "crew review grilling [--wrote <agent>]... <plan-file> [<out-dir>]"'
+run ok grilling "$tmp/no-record.md" "$tmp/out"
+check "a missing record exits 4 before codex" '[ "$rc" -eq 4 ] && [ ! -e "$call" ]'
+
+echo "--- diff snapshot: tree of <head>, never the working tree"
+repo="$tmp/repo"
+git init -q -b main "$repo"
+printf 'keep\n' > "$repo/keep.txt"; printf 'doomed\n' > "$repo/gone.txt"
+git -C "$repo" add . && git -C "$repo" commit -q -m base
+base=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" rm -q gone.txt && printf 'keep v2\n' > "$repo/keep.txt" && git -C "$repo" commit -q -am head -m "Agent: claude"
+head=$(git -C "$repo" rev-parse HEAD)
+# Dirty the checkout and move HEAD away from <head>.
+printf 'later\n' > "$repo/later.txt" && git -C "$repo" add later.txt && git -C "$repo" commit -q -m later
+printf 'dirty edit\n' > "$repo/keep.txt"; printf 'untracked\n' > "$repo/untracked.txt"; printf 'resurrected\n' > "$repo/gone.txt"
+printf '*.txt -diff\n' > "$repo/.gitattributes"
+run ok diff "$tmp/principle.md" "$repo" "$base" "$head" "$tmp/out"
+dfolder=$(dirname "$last")
+check "diff exits 0" '[ "$rc" -eq 0 ]'
+check "with no plan, the purpose file is the principle, whole" 'cmp -s "$dfolder/principle.md" "$tmp/principle.md"'
+check "tree holds <head>'s version of a changed file" '[ "$(cat "$dfolder/tree/keep.txt")" = "keep v2" ]'
+check "deleted file is absent from the tree" '[ ! -e "$dfolder/tree/gone.txt" ]'
+check "nothing from after <head> or the working tree" '[ ! -e "$dfolder/tree/later.txt" ] && [ ! -e "$dfolder/tree/untracked.txt" ] && [ ! -e "$dfolder/tree/.gitattributes" ]'
+check "diff records the deletion as text despite the checkout's .gitattributes" 'grep -q "^deleted file mode" "$dfolder/diff.patch" && grep -q "^-doomed$" "$dfolder/diff.patch"'
+check "diff prompt uses the diff template and principle" 'prompt_of "$call" | grep -q "^Stand-in diff template" && prompt_of "$call" | grep -qF "R&D first"'
+check "diff runs read-only in the snapshot folder" 'grep -qF "$dfolder" "$call/spec" && grep -q "untouched" "$call/spec"'
+check "a diff's writers come from its commits' Agent: trailers" '[ "$(cat "$dfolder/wrote")" = claude ] && [ "$(who 1)" = codex ]'
+plan_with "$tmp/kettle-principle.md" "$tmp/plans/kettle/plan-built.md"
+run ok diff "$tmp/plans/kettle/plan-built.md" "$repo" "$base" "$head"
+check "a diff given the plan file is read against its principle, into reviews/ beside it" '[ "$rc" -eq 0 ] && cmp -s "$(dirname "$last")/principle.md" "$tmp/kettle-principle.md" && [ "$(dirname "$(dirname "$last")")" = "$tmp/plans/kettle/reviews" ]'
+run ok diff "$tmp/principle.md" "$repo" "$base" no-such-rev "$tmp/out"
+check "unknown revision exits 4" '[ "$rc" -eq 4 ] && [ ! -e "$call" ]'
+# <base> has moved on since the branch was cut: its newer work is not this change's deletion.
+git clone -q "$repo" "$tmp/repo2"
+git -C "$tmp/repo2" checkout -q -b moved "$base"
+printf 'landed later\n' > "$tmp/repo2/movedon.txt" && git -C "$tmp/repo2" add movedon.txt && git -C "$tmp/repo2" commit -q -m "base moved on" -m "Agent: codex"
+run ok diff "$tmp/principle.md" "$tmp/repo2" moved "$head" "$tmp/out"
+mfolder=$(dirname "$last")
+check "work that landed on <base> since is not shown as deleted" '[ "$rc" -eq 0 ] && ! grep -q "movedon.txt" "$mfolder/diff.patch" && grep -q "^-doomed$" "$mfolder/diff.patch"'
+check "nor counted among the writers" '[ "$(cat "$mfolder/wrote")" = claude ]'
+
+echo "--- a local <base> that is behind its upstream"
+git clone -q "$repo" "$tmp/repo3"
+printf 'landed on the remote\n' > "$repo/landed.txt" && git -C "$repo" add landed.txt && git -C "$repo" commit -q -m "landed on the remote"
+git -C "$tmp/repo3" fetch -q origin
+git -C "$tmp/repo3" checkout -q -b change origin/main
+printf 'the change\n' > "$tmp/repo3/change.txt" && git -C "$tmp/repo3" add change.txt && git -C "$tmp/repo3" commit -q -m change -m "Agent: codex"
+run ok diff "$tmp/principle.md" "$tmp/repo3" main change "$tmp/out"
+check "a stale base is refused before codex runs, naming the upstream" '[ "$rc" -eq 4 ] && [ ! -e "$call" ] && printf "%s" "$err" | grep -q "pass origin/main as the base"'
+run ok diff "$tmp/principle.md" "$tmp/repo3" origin/main change "$tmp/out"
+ufolder=$(dirname "$last")
+check "the upstream as base shows only the change" '[ "$rc" -eq 0 ] && grep -q "change.txt" "$ufolder/diff.patch" && ! grep -q "landed.txt" "$ufolder/diff.patch"'
+git -C "$tmp/repo3" checkout -q -b old main
+printf 'old work\n' > "$tmp/repo3/old.txt" && git -C "$tmp/repo3" add old.txt && git -C "$tmp/repo3" commit -q -m old -m "Agent: codex"
+run ok diff "$tmp/principle.md" "$tmp/repo3" main old "$tmp/out"
+check "a stale base is fine for a branch cut from it" '[ "$rc" -eq 0 ] && grep -q "old.txt" "$(dirname "$last")/diff.patch"'
+
+echo "--- diff writers from the Agent: trailers"
+w="$tmp/writers"
+git init -q -b main "$w"
+printf 'a\n' > "$w/a.txt" && git -C "$w" add a.txt && git -C "$w" commit -q -m root
+wbase=$(git -C "$w" rev-parse HEAD)
+git -C "$w" checkout -q -b work
+printf 'b\n' > "$w/b.txt" && git -C "$w" add b.txt && git -C "$w" commit -q -m "built" -m "Agent: codex"
+printf 'c\n' > "$w/c.txt" && git -C "$w" add c.txt && git -C "$w" commit -q -m "fixed by the chief" -m "Agent: claude"
+run ok diff "$tmp/principle.md" "$w" "$wbase" work "$tmp/out"
+check "a builder's and a chief's commits leave antigravity" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && [ "$(who 2)" = none ] && [ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by claude codex)." ]'
+git -C "$w" checkout -q -b side "$wbase"
+printf 's\n' > "$w/s.txt" && git -C "$w" add s.txt && git -C "$w" commit -q -m side -m "Agent: codex"
+git -C "$w" checkout -q work && git -C "$w" merge -q --no-edit side
+run ok diff "$tmp/principle.md" "$w" "$wbase" work "$tmp/out"
+check "a merge commit with no trailer is not a writer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ]'
+printf 'd\n' > "$w/d.txt" && git -C "$w" add d.txt && git -C "$w" commit -q -m "no trailer"
+nosha=$(git -C "$w" rev-parse --short HEAD)
+run ok diff "$tmp/principle.md" "$w" "$wbase" work "$tmp/out"
+check "a commit with no trailer exits 4, naming it, before any reader" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && printf "%s" "$err" | grep -q "$nosha" && printf "%s" "$err" | grep -q -- "--wrote"'
+run ok diff --wrote claude "$tmp/principle.md" "$w" "$wbase" work "$tmp/out"
+check "--wrote names who wrote the commits with no trailer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ]'
+git -C "$w" commit -q --allow-empty -m "odd" -m "Agent: gemini"
+run ok diff --wrote claude "$tmp/principle.md" "$w" "$wbase" work "$tmp/out"
+check "a trailer naming no known agent exits 4" '[ "$rc" -eq 4 ] && printf "%s" "$err" | grep -q gemini'
+run ok follow-up "$dfolder" "$tmp/q.md" --wrote codex
+check "follow-up takes no --wrote" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ]'
+
+if [ "$fail" -ne 0 ]; then echo "test-review: FAILED"; exit 1; fi
+echo "test-review: all passed"
+exit 0

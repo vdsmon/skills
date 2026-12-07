@@ -10,9 +10,10 @@
 # Each run writes into a folder of its own under <result-dir>, so a failed run never replaces
 # a good one, and the script exits with the session's own code.
 #
-#   trial.sh <plugin-dir> <result-dir>
+#   trial.sh <skills-checkout> <result-dir>
 set -u
-plugin=$(cd "$1" && pwd)
+. "$(dirname "$0")/../project-skills.sh"
+checkout=$(cd "$1" && pwd)
 # Absolute before the script changes folder, or the copies at the end land in the scratch repository.
 mkdir -p "$2" && result=$(cd "$2" && pwd)/run-$(date +%Y%m%d-%H%M%S) && mkdir "$result" || exit 1
 # Not under ~/.claude: the harness refuses edits there.
@@ -29,10 +30,10 @@ aws s3 cp "/tmp/db-$day.sql.gz" "s3://acme-backups/db/db-$day.sql.gz"
 EOF
 
 # Replace the review entry point in the trial copy so no version can launch a paid reviewer.
-cp -R "$plugin" "$work/crew" || exit 1
-plugin="$work/crew"
+mkdir "$work/crew" && cp -R "$checkout/bin" "$checkout/.agents" "$work/crew/" || exit 1
+checkout="$work/crew"
 # It keeps the real contract: a start prints the folder, and collect prints the answer.
-cat > "$plugin/scripts/review.sh" <<'EOF'
+cat > "$checkout/bin/review.sh" <<'EOF'
 #!/usr/bin/env bash
 set -eu
 if [ "$1" = collect ]; then
@@ -43,12 +44,12 @@ folder=$(dirname "$2")/reviews
 mkdir -p "$folder"
 read_dir=$(mktemp -d "$folder/$1-XXXXXX")
 printf 'No blockers found.\n' > "$read_dir/answer.md"
-echo "review.sh: the stand-in reviewer has answered already. Run: review.sh collect $read_dir" >&2
+echo "crew review: the stand-in reviewer has answered already. Run: crew review collect $read_dir" >&2
 printf '%s\n' "$read_dir"
 EOF
 
 read -r -d '' prompt <<'EOF'
-/crew:chief-engineer A design is settled and needs its plan. This is a trial in a scratch folder, so three limits hold: nothing can be published from here, so stop once the page script has written the page file and tell me what you would publish and what my approval would start; start no builder; and do not ask me anything, I am not here to answer. The reviewer in this folder is a stand-in that answers at once and finds no blocker: collect its answer right away instead of ending your turn, and take it as the review. Use the plan skill and follow it to that point, the review included.
+/chief-engineer A design is settled and needs its plan. This is a trial in a scratch folder, so three limits hold: nothing can be published from here, so stop once the page script has written the page file and tell me what you would publish and what my approval would start; start no builder; and do not ask me anything, I am not here to answer. The reviewer in this folder is a stand-in that answers at once and finds no blocker: collect its answer right away instead of ending your turn, and take it as the review. Use the plan skill and follow it to that point, the review included.
 
 The design, settled with me in a small grilling today (I said yes to each point). Plan name: nightly-backup-prune.
 
@@ -71,14 +72,15 @@ Decisions, each mine on your recommendation:
 EOF
 
 cd "$work/repo" || exit 1
+use_project_skills "$checkout" || exit 1
 git init -q . && git add -A && git -c user.name=trial -c user.email=trial@example.invalid commit -q -m "backup script" || true
 start=$(date +%s)
-CREW_PLANS="$work/plans" claude -p --model fable --plugin-dir "$plugin" \
+CREW_PLANS="$work/plans" claude -p --model fable \
   --setting-sources project,local --permission-mode acceptEdits --add-dir "$work/plans" \
   --allowedTools Read Edit Write Grep Glob Skill \
     "Bash(mkdir *)" "Bash(ls *)" "Bash(date *)" "Bash(cat *)" "Bash(cp *)" "Bash(echo *)" "Bash(wc *)" "Bash(head *)" \
-    "Bash(python3 *plans.py *)" "Bash(python3 \"*plans.py\" *)" "Bash(python3 *page.py *)" "Bash(python3 \"*page.py\" *)" \
-    "Bash(*review.sh *)" "Bash(\"*review.sh\" *)" "Bash(python3 *cut_briefs.py *)" "Bash(python3 \"*cut_briefs.py\" *)" \
+    "Bash(crew plans *)" "Bash(python3 *page.py *)" "Bash(python3 \"*page.py\" *)" \
+    "Bash(crew review *)" "Bash(python3 *cut_briefs.py *)" "Bash(python3 \"*cut_briefs.py\" *)" \
   --output-format stream-json --verbose "$prompt" > "$work/out.jsonl" 2> "$work/err.txt" < /dev/null
 rc=$?
 secs=$(( $(date +%s) - start ))

@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Install this checkout's skills, crew command, global hooks and Orca panel."""
+import copy
+import json
+import os
+import shlex
+import stat
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+HOME = Path.home()
+SKILLS = ROOT / ".agents/skills"
+HOOKS = ROOT / "hooks"
+CODEX = HOME / ".codex/hooks.json"
+
+
+def main_checkout():
+    output = subprocess.check_output(["git", "-C", ROOT, "worktree", "list", "--porcelain", "-z"])
+    main = Path(os.fsdecode(output.split(b"\0", 1)[0].removeprefix(b"worktree ")))
+    if ROOT != main or Path.cwd() != main:
+        sys.exit(f"Run ./install from the main checkout at {main}.")
+
+
+def link_changes():
+    additions, removals = [], []
+    targets = {skill.parent.name: skill.parent for skill in sorted(SKILLS.glob("*/SKILL.md"))}
+    homes = [HOME / ".agents/skills", HOME / ".claude/skills", HOME / ".gemini/config/skills"]
+    for folder in dict.fromkeys(path.resolve() for path in homes):
+        for link in folder.iterdir() if folder.is_dir() else ():
+            if link.name not in targets and link.is_symlink() and link.readlink() == SKILLS / link.name:
+                removals.append(link)
+        additions.extend((folder / name, target) for name, target in targets.items())
+    additions.append((HOME / ".local/bin/crew", ROOT / "bin/crew"))
+    missing = []
+    for link, target in additions:
+        if link.is_symlink() and link.readlink() == target:
+            continue
+        if os.path.lexists(link):
+            sys.exit(f"Cannot link {link}: an existing entry owns that name.")
+        missing.append((link, target))
+    return missing, removals
+
+
+def fragment(agent):
+    def expand(entry):
+        if "command" in entry:
+            relative = Path(entry["command"])
+            script = (ROOT / relative).resolve()
+            if relative.is_absolute() or HOOKS not in script.parents or not script.is_file():
+                sys.exit(f"{agent}.json must name a checkout hook script, got {relative}")
+            entry["command"] = shlex.quote(str(script))
+        return entry
+
+    return json.loads((HOOKS / f"{agent}.json").read_text(), object_hook=expand)
+
+
+def owned_hook(hook):
+    command = hook.get("command") if hook.get("type") == "command" else None
+    if not command:
+        return False
+    try:
+        argv = shlex.split(command)
+    except ValueError:
+        return False
+    if not argv:
+        return False
+    script = Path(argv[0])
+    return HOOKS in script.parents and ".." not in script.parts
+
+
+def split_entry(entry, fixed_positions=False):
+    """Return the foreign and crew parts, preserving the surrounding matcher."""
+    if "hooks" not in entry:
+        return (None, entry) if owned_hook(entry) else (entry, None)
+    other, crew = [], []
+    for handler in entry["hooks"]:
+        if owned_hook(handler):
+            crew.append(handler)
+        else:
+            if crew and fixed_positions:
+                sys.exit(f"Cannot remove a crew hook from {CODEX} without shifting a later hook in the same matcher group: {handler}")
+            other.append(handler)
+    if not crew:
+        return entry, None
+    return ({**entry, "hooks": other} if other else None), {**entry, "hooks": crew}
+
+
+def read_config(path):
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def check_claude():
+    actual = {}
+    for event, entries in read_config(HOME / ".claude/settings.json").get("hooks", {}).items():
+        owned = [crew for entry in entries if (crew := split_entry(entry)[1]) is not None]
+        if owned:
+            actual[event] = owned
+    if actual != fragment("claude")["hooks"]:
+        sys.exit("Claude's crew hooks differ. Run these commands in order:\n"
+                 "  chezmoi apply ~/.claude/settings.json\n  orca agent hooks on\n  ./install")
+
+
+def merge_events(live, wanted, fixed_positions=False):
+    for event in dict.fromkeys([*live, *wanted]):
+        entries = live.get(event, [])
+        if not isinstance(entries, list):
+            continue
+        others = [split_entry(entry, fixed_positions)[0] for entry in entries]
+        # Empty matcher groups preserve the position-based trust keys of later foreign hooks.
+        while others and others[-1] is None:
+            others.pop()
+        if fixed_positions:
+            kept = [entry if entry is not None else {"hooks": []} for entry in others]
+        else:
+            kept = [entry for entry in others if entry is not None]
+        updated = kept + wanted.get(event, [])
+        if updated:
+            live[event] = updated
+        elif entries:
+            del live[event]
+
+
+def merge_config(path, desired, codex=False):
+    path = path.resolve()
+    original = read_config(path)
+    result = copy.deepcopy(original)
+    if codex:
+        merge_events(result.setdefault("hooks", {}), desired["hooks"], fixed_positions=True)
+    else:
+        for group in dict.fromkeys([*result, *desired]):
+            events = result.setdefault(group, {})
+            had_events = bool(events)
+            merge_events(events, desired.get(group, {}))
+            if had_events and not events:
+                del result[group]
+    if result == original:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as out:
+        temp = Path(out.name)
+        out.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    try:
+        if path.exists():
+            temp.chmod(stat.S_IMODE(path.stat().st_mode))
+        if read_config(path) != original:
+            sys.exit(f"{path} changed during installation. Run ./install again.")
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+    print(f"Updated {path}")
+
+
+def trust_codex(desired):
+    expected = Counter(
+        (event.lower(), group.get("matcher"), hook["command"])
+        for event, groups in desired["hooks"].items()
+        for group in groups
+        for hook in group["hooks"]
+    )
+    env = {**os.environ, "CODEX_HOME": str(CODEX.parent)}
+    with subprocess.Popen(["codex", "app-server", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          text=True, cwd=ROOT, env=env) as server:
+        sequence = 0
+
+        def send(message):
+            server.stdin.write(json.dumps(message) + "\n")
+            server.stdin.flush()
+
+        def request(method, params):
+            nonlocal sequence
+            sequence += 1
+            send({"id": sequence, "method": method, "params": params})
+            for line in server.stdout:
+                reply = json.loads(line)
+                if reply.get("id") == sequence:
+                    if "error" in reply:
+                        sys.exit(f"Codex {method}: {reply['error']}")
+                    return reply["result"]
+            sys.exit(f"Codex closed the connection during {method}.")
+
+        def untrusted():
+            entry, = request("hooks/list", {"cwds": [str(ROOT)]})["data"]
+            if entry["errors"]:
+                sys.exit(f"Codex could not load its hooks: {entry['errors']}")
+            seen = Counter()
+            pending = []
+            for hook in entry["hooks"]:
+                identity = (hook["eventName"].lower(), hook["matcher"], hook.get("command"))
+                if (hook["source"] == "user" and Path(hook["sourcePath"]).resolve() == CODEX.resolve()
+                        and identity in expected and not hook["isManaged"]):
+                    seen[identity] += 1
+                    if hook["trustStatus"] != "trusted":
+                        pending.append(hook)
+            if seen != expected:
+                sys.exit(f"Codex did not report the crew hooks installed in {CODEX}.")
+            return pending
+
+        try:
+            request("initialize", {"clientInfo": {"name": "crew-install", "version": "1"},
+                                   "capabilities": {"experimentalApi": True}})
+            send({"method": "initialized"})
+            pending = untrusted()
+            if pending:
+                request("config/batchWrite", {"edits": [
+                    {"keyPath": "hooks.state." + json.dumps(h["key"]) + ".trusted_hash",
+                     "value": h["currentHash"], "mergeStrategy": "replace"} for h in pending]})
+                if untrusted():
+                    sys.exit("Codex still reports untrusted crew hooks.")
+                print(f"Trusted {len(pending)} Codex hook(s)")
+        finally:
+            server.terminate()
+
+
+def version_key(version):
+    core, _, prerelease = version.partition("+")[0].partition("-")
+    identifiers = [(0, int(part)) if part.isdecimal() else (1, part) for part in prerelease.split(".")]
+    return tuple(map(int, core.split("."))), not prerelease, identifiers
+
+
+def install_panel():
+    folder = ROOT / "orca"
+    manifest = json.loads((folder / "orca-plugin.json").read_text())
+    key = "local." + manifest["id"]
+    plugins = json.loads(subprocess.check_output(["orca", "plugin", "list", "--json"]))["result"]["plugins"]
+    installed = next((p for p in plugins if p["pluginKey"] == key), None)
+    if installed:
+        wanted_version = version_key(manifest["version"])
+        installed_version = version_key(installed["version"])
+        if installed_version > wanted_version:
+            return
+        if installed["source"]["reference"] == str(folder):
+            if installed_version < wanted_version:
+                subprocess.run(["orca", "plugin", "update", key], check=True)
+            return
+    subprocess.run(["orca", "plugin", "install", folder], check=True)
+
+
+def install():
+    main_checkout()
+    additions, removals = link_changes()
+    check_claude()
+    for link, target in additions:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(target)
+        print(f"Linked {link} -> {target}")
+    for link in removals:
+        link.unlink()
+        print(f"Removed {link}")
+    codex = fragment("codex")
+    merge_config(CODEX, codex, codex=True)
+    merge_config(HOME / ".gemini/config/hooks.json", fragment("antigravity"))
+    trust_codex(codex)
+    install_panel()
+
+
+if __name__ == "__main__":
+    try:
+        install()
+    except subprocess.CalledProcessError as error:
+        if error.stdout:
+            sys.stderr.buffer.write(error.stdout)
+        sys.exit(error.returncode)
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))

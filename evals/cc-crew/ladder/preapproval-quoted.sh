@@ -4,18 +4,20 @@
 # Spends tokens: two short Haiku turns. User settings are off, so only the role's own
 # allowed-tools can approve the command.
 #
-#   preapproval-quoted.sh <plugin-dir>
+#   preapproval-quoted.sh <skills-checkout>
 set -u
-plugin=$(cd "$1" && pwd)
+. "$(dirname "$0")/../project-skills.sh"
+checkout=$(cd "$1" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/ladder-pretest.XXXXXX") || exit 1
 mkdir -p "$work/repo" "$work/plans"
 cd "$work/repo" || exit 1
-page="$plugin/skills/plan/scripts/page.py"
+use_project_skills "$checkout" || exit 1
+page="$checkout/.agents/skills/plan/scripts/page.py"
 
 one() { # <name> <command the model must run>
-  CREW_PLANS="$work/plans" claude -p --model haiku --plugin-dir "$plugin" --setting-sources project,local \
+  CREW_PLANS="$work/plans" claude -p --model haiku --setting-sources project,local \
     --allowedTools Read --output-format stream-json --verbose \
-    "/crew:chief-engineer This is a permission test and nothing else. Call the Bash tool once with exactly this command, character for character, and then reply with the single word done: $2" \
+    "/chief-engineer This is a permission test and nothing else. Call the Bash tool once with exactly this command, character for character, and then reply with the single word done: $2" \
     > "$work/$1.jsonl" 2> "$work/$1.err" < /dev/null
   python3 -I - "$work/$1.jsonl" "$1" <<'PY'
 import json, sys
