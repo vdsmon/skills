@@ -1,0 +1,364 @@
+#!/usr/bin/env bash
+# Ask a fresh Orca worker from a model family that wrote none of what it reads
+# for a review of a clean copy, without waiting for it.
+#
+#   crew review plan [--wrote <agent>]... <plan-file> [<out-dir>]
+#   crew review grilling [--wrote <agent>]... <plan-file> [<out-dir>]
+#   crew review diff [--wrote <agent>]... <plan-file|purpose-file> <repo> <base> <head> [<out-dir>]
+#   crew review follow-up <folder> <question-file>
+#   crew review collect <folder>
+#
+# A read is judged against the plan file's "## Principle" section. A grilling whose
+# principle is not proposed yet is read against "## What this is for", and a diff
+# with no plan takes a file that holds one sentence on what the change is for.
+#
+# Who wrote what it reads: for a plan or a grilling, the agent in the plan file's
+# "Held by" line ("<agent> <id>"); for a diff, the "Agent:" trailer
+# of every commit in it, merges aside. --wrote adds a writer the file or the commits
+# do not show, and lets a diff hold commits with no trailer. The reviewer is the first
+# of codex, claude and antigravity that wrote none of it, is installed and is not out
+# of usage; codex reads as the newest Astra or $REVIEW_MODEL.
+#
+# plan, grilling and diff make a fresh folder under <out-dir>, by default reviews/
+# beside their first file; follow-up asks again in one, the family that read it first
+# if it can. They start the reviewer and return at once, as Orca's orchestration guide
+# says: exit 0 with the folder as the last line. End your turn; Orca wakes you when the
+# reviewer reports. Then collect saves its report: exit 0 with the answer file as the
+# last line; the answer ends with a line naming the family that read it and any that
+# was out of usage. Exit 5: not yet, because the reviewer is still reading or ran out of
+# usage and the next family started; end your turn again. Exit 3: no family is free,
+# with why on stderr and the prepared folder as the last line. Exit 4: any other
+# failure, with the log tail on stderr. A plan, diff or grilling answer carries the
+# crew's reminder, which is not the reviewer's.
+set -u
+set -o pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+# The order a reviewer is picked in.
+FAMILIES="codex claude antigravity"
+# The line in a prompt template that the principle replaces.
+PRINCIPLE_TOKEN='{{PRINCIPLE}}'
+# What record.py writes under "## Principle" until the grilling proposes one.
+NO_PRINCIPLE='Not proposed yet.'
+wrote=""
+
+fail() { echo "crew review: $*" >&2; exit 4; }
+
+usage() {
+  sed -n '5,9p' "$0" | sed 's/^#  *//' >&2
+  exit 4
+}
+
+has_word() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
+
+add_writer() { # <agent>
+  has_word "$1" "$FAMILIES" || fail "'$1' is not an agent: one of $FAMILIES"
+  has_word "$1" "$wrote" || wrote="${wrote:+$wrote }$1"
+}
+
+# Codex has no alias that follows the newest Astra, so read it from the model list
+# Codex keeps; REVIEW_MODEL pins one.
+review_model() {
+  [ -z "${REVIEW_MODEL:-}" ] || { printf '%s\n' "$REVIEW_MODEL"; return; }
+  python3 - "${CODEX_HOME:-$HOME/.codex}/models_cache.json" <<'PY'
+import json, re, sys
+try:
+    models = json.load(open(sys.argv[1]))["models"]
+except (OSError, ValueError, KeyError, TypeError):
+    sys.exit()
+found = []
+for m in models:
+    v = re.fullmatch(r"gpt-(\d+(?:\.\d+)*)-astra", m.get("slug", ""))
+    if v and m.get("visibility") == "list":
+        found.append((tuple(map(int, v.group(1).split("."))), m["slug"]))
+if found:
+    print(max(found)[1])
+PY
+}
+
+readable() { [ -f "$1" ] && [ -r "$1" ] || fail "cannot read $2: $1"; }
+
+new_folder() { # <out-dir> <kind>
+  mkdir -p "$1" || fail "cannot create $1"
+  local d
+  d=$(mktemp -d "$1/$2-$(date +%Y%m%d-%H%M%S).XXXXXX") || fail "cannot create a folder under $1"
+  cd "$d" && pwd -P
+}
+
+# Prints the body of a plan file's "## <title>" section, without its blank edges.
+section() { # <file> <title>
+  awk -v want="## $2" '
+    /^[[:space:]]*(```|~~~)/ { fenced = !fenced }
+    !fenced && /^## / { h = $0; sub(/[[:space:]]+$/, "", h); on = (h == want); next }
+    on { buf[++n] = $0; if ($0 ~ /[^[:space:]]/) { if (!first) first = n; last = n } }
+    END { for (i = first; first && i <= last; i++) print buf[i] }
+  ' "$1"
+}
+
+# Prints what a read is judged against: the principle of a plan file, or, for a
+# diff with no plan, the whole of a file that has no "## Principle" heading.
+principle_of() { # <plan|grilling|diff> <file>
+  local kind=$1 file=$2 text
+  if ! grep -q '^## Principle[[:space:]]*$' "$file"; then
+    [ "$kind" = diff ] || fail "$file has no \"## Principle\" section"
+    cat "$file" || fail "cannot read $file"
+    return
+  fi
+  text=$(section "$file" Principle)
+  if [ "$kind" = grilling ] && { [ -z "$text" ] || [ "$text" = "$NO_PRINCIPLE" ]; }; then
+    text=$(section "$file" 'What this is for')
+    [ -n "$text" ] || fail "$file proposes no principle and says nothing under \"## What this is for\""
+  fi
+  { [ -n "$text" ] && [ "$text" != "$NO_PRINCIPLE" ]; } || fail "$file proposes no principle yet"
+  printf '%s\n' "$text"
+}
+
+# Adds the family of the plan file's holder, from its first lines (above the first "## ").
+holder_of() { # <plan-file>
+  local v
+  v=$(awk '/^## /{ exit } /^Held by:/{ sub(/^Held by:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit }' "$1")
+  if [ -z "$v" ]; then
+    [ -n "$wrote" ] || fail "$1 names no holder, so who wrote it is unknown: pass --wrote <agent>"
+    return
+  fi
+  case $v in
+    *" "*) add_writer "${v%% *}" ;;
+    *) fail "$1 has \"Held by: $v\", not \"<agent> <id>\": pass --wrote <agent>, or hold the plan again with crew plans" ;;
+  esac
+}
+
+# Adds the family in each commit's Agent: trailer, from <fork> to <head>.
+commit_writers() { # <repo> <fork> <head>
+  local sha agents a bare="" out
+  out=$(git -C "$1" log --no-merges --format='%h%x09%(trailers:key=Agent,valueonly,separator=%x20)' "$2..$3") \
+    || fail "cannot read the commits $2..$3 in $1"
+  while IFS=$'\t' read -r sha agents; do
+    [ -n "$sha" ] || continue
+    [ -n "$agents" ] || { bare="${bare:+$bare }$sha"; continue; }
+    for a in $agents; do add_writer "$a"; done
+  done <<< "$out"
+  # A commit with no trailer has no known writer; only the caller can name one.
+  [ -z "$bare" ] || [ -n "$given" ] \
+    || fail "commits with no \"Agent:\" trailer: $bare. Pass --wrote <agent> for whoever wrote them"
+}
+
+# Splits on the token instead of sed or ${//}: the principle may hold & / or \.
+build_prompt() { # <template-name> <principle-file> <folder>
+  local tpl_file="$here/$1" tpl principle
+  readable "$tpl_file" "prompt template"
+  tpl=$(cat "$tpl_file") || fail "cannot read $tpl_file"
+  principle=$(cat "$2") || fail "cannot read $2"
+  case $tpl in
+    *"$PRINCIPLE_TOKEN"*) ;;
+    *) fail "$tpl_file has no $PRINCIPLE_TOKEN line; refusing to send a prompt without the principle" ;;
+  esac
+  printf '%s%s%s\n' "${tpl%%"$PRINCIPLE_TOKEN"*}" "$principle" "${tpl#*"$PRINCIPLE_TOKEN"}" > "$3/prompt.md" \
+    || fail "cannot write $3/prompt.md"
+}
+
+# Closes an answer with the weighing the chief engineer owes each objection. It
+# goes here because this file is where a fix gets decided: the same rule, always in
+# view in the role text, was skipped at exactly this moment.
+add_reminder() { # <folder>
+  local folder=$1 kind d n=0
+  kind=$(basename "$folder"); kind=${kind%%-*}
+  # A grilling's objections go to the user as questions, not to a fix, and a grilling
+  # has no rounds of fixes to count.
+  if [ "$kind" = grilling ]; then
+    printf '\n---\n\nFrom the review script, not the reviewer. Weigh each objection before it reaches Victor: one that a fact settles gets one line naming the fact; the rest go to him as questions, in the reviewer'"'"'s own words.\n' \
+      >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
+    return
+  fi
+  # Reads of one change share an output folder and a principle; another change
+  # reviewed into the same output folder has its own principle.
+  for d in "$(dirname "$folder")/$kind"-*; do
+    [ -s "$d/answer.md" ] && cmp -s "$d/principle.md" "$folder/principle.md" && n=$((n + 1))
+  done
+  {
+    printf '\n---\n\nFrom the review script, not the reviewer. Before you fix anything above, write one line per blocker: was the failure ever seen or only constructed, where else does the same mechanism live, would the design built from scratch keep the fix. Then fix it, decline it in one line, or take it to Victor.\n'
+    [ "$n" -lt 2 ] || printf '\nThis is read %s of this change. A blocker on a spot you already fixed is a stop: change the design or drop the fix.\n' "$n"
+  } >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
+}
+
+# Starts the first free family in <order> on <folder>, records it in <folder>/pending, and
+# exits <started> (0 from a start, 5 from collect) with the folder; with none free, exits 3.
+# A sixth argument of 1 gives a good answer the reminder.
+start_review() { # <folder> <answer-file> <log-base> <prompt-file> <order> <remind> <started> [<skipped> [<why>]]
+  local folder=$1 answer=$2 logbase=$3 prompt=$4 order=$5 remind=$6 started=$7 skipped=${8:-} why=${9:-}
+  local installed fam rest log model ids
+  installed=$(python3 "$here/review-worker.py" installed) || exit 4
+  rest=" $order "
+  for fam in $order; do
+    rest=${rest#*" $fam "}; rest=" $rest"
+    if has_word "$fam" "$wrote"; then why="$why$fam wrote some of it. "; continue; fi
+    if ! grep -qxF "$fam" <<< "$installed"; then why="$why$fam is not installed. "; continue; fi
+    log="$logbase-$fam.log"
+    rm -f "$answer"
+    model=""
+    case $fam in
+      codex) model=$(review_model); [ -n "$model" ] || fail "no Astra model in Codex's model list; run codex once, or set REVIEW_MODEL" ;;
+      claude) model=opus ;;
+    esac
+    if ! ids=$(python3 "$here/review-worker.py" start "$fam" "$folder" "$log" "$model" < "$prompt" 2> "$log"); then
+      echo "crew review: $fam could not start. Log tail ($log):" >&2
+      tail -n 30 "$log" >&2
+      exit 4
+    fi
+    set -- $ids
+    printf 'fam=%s\ndispatch=%s\ntask=%s\nrun=%s\nanswer=%s\nlogbase=%s\nprompt=%s\nremind=%s\norder=%s\nskipped=%s\nwhy=%s\n' \
+      "$fam" "$1" "$2" "$3" "$answer" "$logbase" "$prompt" "$remind" "$(echo $rest)" "$skipped" "$why" > "$folder/pending" \
+      || fail "cannot write $folder/pending"
+    [ -z "$skipped" ] || echo "crew review: $skipped was out of usage; $fam is reading it now." >&2
+    echo "crew review: $fam is reading it (dispatch $1). End your turn: Orca wakes you when it reports. Then run: crew review collect $folder" >&2
+    printf '%s\n' "$folder"
+    exit "$started"
+  done
+  rm -f "$folder/pending"
+  echo "crew review: no family is free to read this: ${why% }" >&2
+  printf '%s\n' "$folder"
+  exit 3
+}
+
+# Saves the reviewer's report once Orca has woken the caller, or starts the next family
+# when the reviewer ran out of usage. One look; nothing here waits.
+cmd_collect() {
+  [ $# -eq 1 ] || usage
+  local folder k v fam dispatch task run answer logbase prompt remind order skipped why rc log w
+  folder=$(cd "$1" 2>/dev/null && pwd -P) || fail "no such folder: $1"
+  [ -s "$folder/pending" ] || fail "no review is under way in $folder"
+  while IFS='=' read -r k v; do
+    case $k in
+      fam) fam=$v ;; dispatch) dispatch=$v ;; task) task=$v ;; run) run=$v ;; answer) answer=$v ;;
+      logbase) logbase=$v ;; prompt) prompt=$v ;; remind) remind=$v ;; order) order=$v ;;
+      skipped) skipped=$v ;; why) why=$v ;;
+    esac
+  done < "$folder/pending"
+  for w in $(cat "$folder/wrote"); do add_writer "$w"; done
+  log="$logbase-$fam.log"
+  python3 "$here/review-worker.py" collect "$fam" "$answer" "$dispatch" "$task" "$run" 2>> "$log"; rc=$?
+  case $rc in
+    0)
+      [ -e "$folder/reader" ] || printf '%s\n' "$fam" > "$folder/reader"
+      [ "$remind" != 1 ] || add_reminder "$folder"
+      { printf '\nRead by %s, a family that wrote none of it (written by %s).' "$fam" "$wrote"
+        [ -z "$skipped" ] || printf ' %s was out of usage.' "$skipped"
+        printf '\n'; } >> "$answer" || fail "cannot write into $answer"
+      rm -f "$folder/pending"
+      printf '%s\n' "$answer"
+      exit 0 ;;
+    5)
+      echo "crew review: $fam is still reading (dispatch $dispatch). End your turn: Orca wakes you when it reports." >&2
+      printf '%s\n' "$folder"
+      exit 5 ;;
+    3)
+      echo "crew review: $fam refused for usage. Log tail ($log):" >&2
+      tail -n 3 "$log" >&2
+      rm -f "$answer"
+      start_review "$folder" "$answer" "$logbase" "$prompt" "$order" "$remind" 5 \
+        "${skipped:+$skipped and }$fam" "$why$fam is out of usage. " ;;
+    *)
+      # The report may still be in Orca when reading it failed, so the review stays open.
+      echo "crew review: $fam failed (exit $rc), with no answer. Log tail ($log):" >&2
+      tail -n 30 "$log" >&2
+      echo "crew review: collect again once it can be read, or remove $folder/pending to give this review up." >&2
+      exit 4 ;;
+  esac
+}
+
+# A grilling's record and a plan are one file at two moments, read with different
+# prompts under the name each prompt uses.
+cmd_plan_file() { # <plan|grilling> <name-in-folder> <plan-file> [<out-dir>]
+  local kind=$1 name=$2 principle folder
+  shift 2
+  { [ $# -ge 1 ] && [ $# -le 2 ]; } || usage
+  readable "$1" "plan file"
+  principle=$(principle_of "$kind" "$1") || exit 4
+  holder_of "$1"
+  folder=$(new_folder "${2:-$(dirname "$1")/reviews}" "$kind") || exit 4
+  { printf '%s\n' "$principle" > "$folder/principle.md" && cp "$1" "$folder/$name" \
+    && printf '%s\n' "$wrote" > "$folder/wrote"; } || fail "cannot copy into $folder"
+  build_prompt "review-prompt-$kind.md" "$folder/principle.md" "$folder"
+  start_review "$folder" "$folder/answer.md" "$folder/review" "$folder/prompt.md" "$FAMILIES" 1 0
+}
+
+cmd_diff() {
+  { [ $# -ge 4 ] && [ $# -le 5 ]; } || usage
+  local repo=$2 base=$3 head=$4 out=${5:-$(dirname "$1")/reviews} principle base_sha head_sha fork_sha upstream up_fork folder
+  readable "$1" "plan or purpose file"
+  principle=$(principle_of diff "$1") || exit 4
+  base_sha=$(git -C "$repo" rev-parse --verify --quiet "$base^{commit}") || fail "not a commit in $repo: $base"
+  head_sha=$(git -C "$repo" rev-parse --verify --quiet "$head^{commit}") || fail "not a commit in $repo: $head"
+  # Diff from where the branch left <base>, not from <base> as it is now: work
+  # that landed on <base> since would otherwise read as deleted by the change.
+  fork_sha=$(git -C "$repo" merge-base "$base_sha" "$head_sha") || fail "no common ancestor of $base and $head in $repo"
+  # A local <base> that is behind its upstream puts that fork too early for a branch
+  # cut from the upstream: the diff would carry work that has already landed there.
+  if upstream=$(git -C "$repo" rev-parse --abbrev-ref --verify --quiet "$base@{upstream}" 2>/dev/null) && [ -n "$upstream" ]; then
+    up_fork=$(git -C "$repo" merge-base "$upstream" "$head_sha" 2>/dev/null) || up_fork=$fork_sha
+    if [ "$up_fork" != "$fork_sha" ] && git -C "$repo" merge-base --is-ancestor "$fork_sha" "$up_fork"; then
+      fail "$base is behind $upstream, and $head left $upstream later than it left $base: pass $upstream as the base"
+    fi
+  fi
+  commit_writers "$repo" "$fork_sha" "$head_sha"
+  folder=$(new_folder "$out" diff) || exit 4
+  { printf '%s\n' "$principle" > "$folder/principle.md" && printf '%s\n' "$wrote" > "$folder/wrote"; } \
+    || fail "cannot write into $folder"
+  # Objects only, never the working tree: archive the commit, diff two commits, and
+  # take .gitattributes from <head>, not from whatever the checkout holds.
+  mkdir "$folder/tree" || fail "cannot create $folder/tree"
+  git -C "$repo" archive --format=tar "$head_sha" | tar -x -C "$folder/tree" \
+    || fail "cannot archive $head ($head_sha) from $repo"
+  git -C "$repo" --attr-source="$head_sha" diff --no-ext-diff --no-textconv --no-color "$fork_sha" "$head_sha" > "$folder/diff.patch" \
+    || fail "cannot diff $base...$head in $repo"
+  printf 'base %s %s\nfork %s\nhead %s %s\n' "$base" "$base_sha" "$fork_sha" "$head" "$head_sha" > "$folder/revs.txt"
+  build_prompt review-prompt-diff.md "$folder/principle.md" "$folder"
+  start_review "$folder" "$folder/answer.md" "$folder/review" "$folder/prompt.md" "$FAMILIES" 1 0
+}
+
+# Follow-ups receive the recorded exchange in a fresh Orca worker.
+cmd_follow_up() {
+  [ $# -eq 2 ] || usage
+  local folder question=$2 n=2 i earlier=answer.md prompt first order fam w
+  folder=$(cd "$1" 2>/dev/null && pwd -P) || fail "no such folder: $1"
+  { [ -f "$folder/prompt.md" ] && [ -s "$folder/answer.md" ]; } || fail "not a review folder with an answer: $folder"
+  [ ! -s "$folder/pending" ] || fail "a review is still under way in $folder: collect it first"
+  [ -s "$folder/wrote" ] || fail "$folder does not record who wrote what it reads"
+  for w in $(cat "$folder/wrote"); do add_writer "$w"; done
+  readable "$question" "question file"
+  # The family that read it first answers again when it can.
+  first=$(cat "$folder/reader" 2>/dev/null)
+  order=$first
+  for fam in $FAMILIES; do [ "$fam" = "$first" ] || order="$order $fam"; done
+  # A failed follow-up leaves no answer, so asking again reuses its number.
+  while [ -s "$folder/answer-$n.md" ]; do n=$((n + 1)); done
+  cp "$question" "$folder/question-$n.md" || fail "cannot copy into $folder"
+  for ((i = 2; i < n; i++)); do earlier="$earlier, question-$i.md, answer-$i.md"; done
+  { printf 'This is a follow-up to a review given in this folder. The original request is in prompt.md; the earlier turns, in order, are %s. Read them first, then answer the question below (also saved as question-%s.md). Stay a reviewer: read, do not change anything.\n\n' "$earlier" "$n"
+    cat "$question"; } > "$folder/prompt-$n.md" || fail "cannot write $folder/prompt-$n.md"
+  start_review "$folder" "$folder/answer-$n.md" "$folder/review-$n" "$folder/prompt-$n.md" "$order" 0 0
+}
+
+# --wrote may come anywhere after the command; the rest keep their order.
+given=""
+cmd=${1:-}
+[ $# -eq 0 ] || shift
+args=()
+while [ $# -gt 0 ]; do
+  if [ "$1" = --wrote ]; then
+    case $cmd in follow-up | collect) fail "$cmd takes no --wrote: the folder records who wrote what it reads" ;; esac
+    [ $# -ge 2 ] || fail "--wrote takes an agent: one of $FAMILIES"
+    add_writer "$2"; given=1; shift 2
+  else
+    args+=("$1"); shift
+  fi
+done
+set -- ${args[@]+"${args[@]}"}
+
+case $cmd in
+  plan) cmd_plan_file plan plan.md "$@" ;;
+  grilling) cmd_plan_file grilling record.md "$@" ;;
+  diff) cmd_diff "$@" ;;
+  follow-up) cmd_follow_up "$@" ;;
+  collect) cmd_collect "$@" ;;
+  *) usage ;;
+esac

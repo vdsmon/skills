@@ -1,0 +1,11 @@
+{
+  "crew-chief-reminder": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "hooks/remind-chief.sh",
+        "timeout": 10
+      }
+    ]
+  }
+}

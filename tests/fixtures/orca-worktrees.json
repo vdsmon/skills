@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "result": {
+    "worktrees": [
+      {
+        "path": "@MANAGED@",
+        "hostId": "local"
+      }
+    ],
+    "hostScope": {
+      "hostIds": [
+        "local"
+      ],
+      "omittedHostIds": []
+    },
+    "totalCount": 1,
+    "truncated": false
+  }
+}

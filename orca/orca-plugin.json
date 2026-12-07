@@ -1,0 +1,25 @@
+{
+  "manifestVersion": 2,
+  "id": "crew-plans",
+  "name": "Crew plans",
+  "version": "0.3.0",
+  "description": "The crew's plans under way, read from their plan files: phase, what each waits on, who holds it, work items done, and its page.",
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "crew-plans",
+        "title": "Crew plans",
+        "icon": "layers",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ]
+  },
+  "capabilities": []
+}

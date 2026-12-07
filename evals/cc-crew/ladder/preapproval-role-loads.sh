@@ -4,15 +4,17 @@
 # covers that command the role does not load at all (docs/experiments.md #58, #66).
 # Spends tokens: one short Haiku turn, user settings off.
 #
-#   preapproval-role-loads.sh <plugin-dir>
+#   preapproval-role-loads.sh <skills-checkout>
 set -u
-plugin=$(cd "$1" && pwd)
+. "$(dirname "$0")/../project-skills.sh"
+checkout=$(cd "$1" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/ladder-role.XXXXXX") || exit 1
 mkdir -p "$work/repo" "$work/plans"
 cd "$work/repo" || exit 1
-CREW_PLANS="$work/plans" claude -p --model haiku --plugin-dir "$plugin" --setting-sources project,local \
+use_project_skills "$checkout" || exit 1
+CREW_PLANS="$work/plans" claude -p --model haiku --setting-sources project,local \
   --allowedTools Read --output-format text \
-  "/crew:chief-engineer Reply with the opening report exactly as you were given it, and nothing else." \
+  "/chief-engineer Reply with the opening report exactly as you were given it, and nothing else." \
   > "$work/out.txt" 2> "$work/err.txt" < /dev/null
 if grep -q -i -e "requires approval" -e "permission check failed" "$work/out.txt" "$work/err.txt"; then
   echo "role did NOT load: the plans script's command was not pre-approved"

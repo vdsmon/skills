@@ -1,0 +1,11 @@
+fam=codex
+dispatch=1
+task=1
+run=r1
+answer=@FOLDER@/answer.md
+logbase=@FOLDER@/review
+prompt=@FOLDER@/prompt.md
+remind=1
+order=claude antigravity
+skipped=
+why=
