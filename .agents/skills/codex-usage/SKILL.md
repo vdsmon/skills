@@ -1,17 +1,18 @@
 ---
 name: codex-usage
-description: Checks and watches the user's Codex usage on the ChatGPT subscription (percent left in the 5 h and weekly windows, when they reset, reset credits), warns before it runs out, and can spend one guarded reset credit at 1% left. Use whenever the user asks how much Codex is left, about Codex quota, limits, rate limits or reset credits, wants to be warned when Codex runs low, wants an automatic reset, or before launching Codex-heavy work (codex exec runs, Sol, Luna or Astra consults, overnight loops), even if they do not say "usage". Not for Claude Code or Anthropic API usage.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/codex_usage.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/codex_reset.py --dry-run *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/watch.py *)
+description: Checks and watches the user's Codex usage on the ChatGPT subscription (percent left per window, resets, reset credits), warns before it runs out and can spend one guarded reset. Use when asked about Codex quota, limits or resets, or before Codex-heavy work.
+when_to_use: The user asks how much Codex is left, about Codex quota, limits, rate limits or reset credits, wants to be warned when Codex runs low, wants an automatic reset, or is about to launch Codex-heavy work (codex exec runs, Sol, Luna or Astra consults, overnight loops), even without saying "usage". Not for Claude Code or Anthropic API usage.
+allowed-tools: Bash(python3 *codex-usage/scripts/codex_usage.py*) Bash(python3 *codex-usage/scripts/codex_reset.py*--dry-run*) Bash(python3 *codex-usage/scripts/watch.py*)
 ---
 
 # Codex usage
 
-The scripts talk to the local `codex` CLI through `codex app-server`. Reading usage costs no usage and needs no API key; it uses the ChatGPT login the CLI already has. Nothing they print contains a token, an account id or a credit id.
+The scripts sit in `scripts/` beside this file; below, `<skill-base-dir>` is this skill's base directory. They talk to the local `codex` CLI through `codex app-server`. Reading usage costs no usage and needs no API key; it uses the ChatGPT login the CLI already has. Nothing they print contains a token, an account id or a credit id.
 
 ## Check now
 
 ```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/codex_usage.py --text
+python3 "<skill-base-dir>/scripts/codex_usage.py" --text
 ```
 
 It prints one sentence per window: percent left and when the window resets, plus the reset credits. Without `--text`, it prints JSON. Answer with the lowest window first: that is the one that will stop work. Exit code 1 means the read failed. The usual cause is that `codex` is not logged in or not installed; say so, and do not guess a number.
@@ -30,7 +31,7 @@ It prints one sentence per window: percent left and when the window resets, plus
 To relay those lines in the chat, run it under the Monitor tool with the longest timeout (30 minutes), and arm it again each time it expires. Its state lives in a file, so a new run repeats nothing it already said. When a LOW, LIMIT REACHED or AUTO RESET line arrives and the user may be away, send a PushNotification.
 
 ```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/watch.py --alert 3
+python3 "<skill-base-dir>/scripts/watch.py" --alert 3
 ```
 
 | Option | Default | Meaning |
