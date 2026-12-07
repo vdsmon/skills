@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Offline checks for close's scripts. stop-self.sh: no-op outside a background session, and
+# in one, `claude stop <id>` runs only after the turn leaves the working state.
+# tidy-worktree.sh: against a fake orca that answers with a real `orca worktree list --json`
+# reply (fixtures/close), a merged worktree Orca manages is left to Orca, a merged one it
+# does not manage is removed with its branch, and a failed or cut-short lookup removes nothing.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+scripts="$here/../.agents/skills/close/scripts"
+fixture="$here/fixtures/close/orca-worktree-list.json"
+fail=0
+check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+wait_for() { for _ in $(seq 1 50); do [ -s "$1" ] && return 0; perl -e 'select(undef,undef,undef,0.1)'; done; return 1; }
+
+tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/close-test.XXXXXX")" && pwd -P)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin"
+printf '#!/usr/bin/env bash\necho "$@" >> "%s/calls"\n' "$tmp" > "$tmp/bin/claude"
+chmod +x "$tmp/bin/claude"
+export PATH="$tmp/bin:$PATH"
+
+# stop-self.sh
+out=$(env -u CLAUDE_JOB_DIR bash "$scripts/stop-self.sh"); rc=$?
+check "no job dir: exit 0" '[ $rc -eq 0 ]'
+check "no job dir: says nothing to stop" '[[ "$out" == *"nothing to stop"* ]]'
+
+job="$tmp/jobs/ab12cd34"; mkdir -p "$job"
+echo '{ "state": "working" }' > "$job/state.json"
+out=$(CLAUDE_JOB_DIR="$job" bash "$scripts/stop-self.sh"); rc=$?
+check "job dir: exit 0" '[ $rc -eq 0 ]'
+check "job dir: says armed" '[[ "$out" == *"stop armed"* ]]'
+sleep 2
+check "no stop while the turn is working" '[ ! -e "$tmp/calls" ]'
+echo '{ "state": "done" }' > "$job/state.json"
+wait_for "$tmp/calls"
+check "stops its own id once the turn ends" '[ "$(cat "$tmp/calls" 2>/dev/null)" = "stop ab12cd34" ]'
+
+rm -f "$tmp/calls"; echo '{ "state": "working" }' > "$job/state.json"
+CLAUDE_JOB_DIR="$job" CLOSE_STOP_WAIT_SECONDS=1 bash "$scripts/stop-self.sh" >/dev/null
+sleep 3
+check "turn never ends: nothing stopped" '[ ! -e "$tmp/calls" ]'
+
+# tidy-worktree.sh
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
+export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1
+main="$tmp/main"
+git init -q -b main "$main"
+git -C "$main" commit -q --allow-empty -m one
+for b in managed free open lookup-fails cut-short; do
+  git -C "$main" worktree add -q -b "feat/$b" "$tmp/wt/$b"
+  git -C "$tmp/wt/$b" commit -q --allow-empty -m "$b"
+  [ "$b" = open ] || git -C "$main" merge -q --ff-only "feat/$b"
+done
+
+# The fixture's managed entry names its parent workspace by path; that path is set to the
+# unmanaged worktree, so a match on anything but the entry's own path would keep it.
+cat > "$tmp/bin/orca" <<EOF
+#!/usr/bin/env bash
+[ "\${FAKE_ORCA:-}" = down ] && { echo "runtime_unavailable" >&2; exit 1; }
+truncated=false; [ "\${FAKE_ORCA:-}" = cut ] && truncated=true
+sed -e "s#@MAIN@#$main#g" -e "s#@MANAGED@#$tmp/wt/managed#g" -e "s#@PARENT@#$tmp/wt/free#g" \\
+  -e "s#\"truncated\": false#\"truncated\": \$truncated#" "$fixture"
+EOF
+chmod +x "$tmp/bin/orca"
+export ORCA_CLI_COMMAND="$tmp/bin/orca"
+check "fixture lists the managed worktree" 'orca worktree list --json | grep -q "\"path\": \"$tmp/wt/managed\""'
+
+out=$(bash "$scripts/tidy-worktree.sh" "$tmp/wt/managed" main); rc=$?
+check "managed: exit 0" '[ $rc -eq 0 ]'
+check "managed: left to Orca's cleanup" '[[ "$out" == *"Orca'"'"'s workspace cleanup"* ]]'
+check "managed: worktree and branch kept" '[ -d "$tmp/wt/managed" ] && git -C "$main" rev-parse -q --verify feat/managed >/dev/null'
+
+out=$(bash "$scripts/tidy-worktree.sh" "$tmp/wt/free" main)
+check "unmanaged merged: says removed" '[[ "$out" == removed* ]]'
+check "unmanaged merged: worktree gone" '[ ! -d "$tmp/wt/free" ]'
+check "unmanaged merged: branch gone" '! git -C "$main" rev-parse -q --verify feat/free >/dev/null'
+
+out=$(bash "$scripts/tidy-worktree.sh" "$tmp/wt/open" main)
+check "unmerged: left, says not merged" '[[ "$out" == *"not merged into main"* ]] && [ -d "$tmp/wt/open" ]'
+
+out=$(FAKE_ORCA=down bash "$scripts/tidy-worktree.sh" "$tmp/wt/lookup-fails" main); rc=$?
+check "lookup fails: exit 0" '[ $rc -eq 0 ]'
+check "lookup fails: says why" '[[ "$out" == *"cannot ask Orca"* ]]'
+check "lookup fails: worktree and branch kept" '[ -d "$tmp/wt/lookup-fails" ] && git -C "$main" rev-parse -q --verify feat/lookup-fails >/dev/null'
+
+out=$(FAKE_ORCA=cut bash "$scripts/tidy-worktree.sh" "$tmp/wt/cut-short" main)
+check "cut-short list: says why, worktree kept" '[[ "$out" == *"cut short"* ]] && [ -d "$tmp/wt/cut-short" ]'
+
+out=$(bash "$scripts/tidy-worktree.sh" "$main" main)
+check "main checkout: never removed" '[[ "$out" == *"not a linked worktree"* ]] && [ -d "$main/.git" ]'
+exit $fail
