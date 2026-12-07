@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "hooks/keep-chief.sh"
+            "command": "hooks/keep-chief.sh",
+            "additionalContextLimit": 0
           }
         ]
       }

@@ -177,7 +177,7 @@ for agent, events in [
         script = "remind-chief" if agent == "antigravity" else "keep-chief"
         assert command["command"] == f"hooks/{script}.sh"
         assert os.access(hooks.parent / command["command"], os.X_OK)
-        if agent == "codex" and event != "PostCompact":
+        if event in {"SessionStart", "UserPromptSubmit"}:
             assert command["additionalContextLimit"] == 0
 PYTEST
 
