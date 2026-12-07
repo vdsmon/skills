@@ -7,27 +7,30 @@ allowed-tools:
   - Bash(git log *)
   - Bash(git diff *)
   - Bash(git rev-parse *)
-  - Bash(git merge-base *)
   - Bash(git stash push *)
   - Bash(git add *)
   - Bash(git commit *)
-  - Bash(bash *scripts/stop-self.sh)
+  - Bash(bash *handoff/scripts/baseline.sh*)
+  - Bash(bash *close/scripts/tidy-worktree.sh*)
+  - Bash(bash *close/scripts/stop-self.sh*)
 ---
 
 # Close
 
 No next session will pick this work up. Save what only this conversation knows where it lives for good, tie up what the session left running, report, and end the session.
 
+Below, `<skill-base-dir>` is this skill's base directory, the folder holding this file.
+
 ## 1. Audit and save
 
-Read steps 1 and 2 of the handoff skill, `${CLAUDE_SKILL_DIR}/../handoff/SKILL.md`, and follow them. Its baseline script is `${CLAUDE_PLUGIN_ROOT}/scripts/baseline.sh`. Its rules on commits, ask-first items, and its rationalizations all apply here.
+Read steps 1 and 2 of the handoff skill, `<skill-base-dir>/../handoff/SKILL.md`, and follow them. Its baseline script is `<skill-base-dir>/../handoff/scripts/baseline.sh`. Its rules on commits, ask-first items, and its rationalizations all apply here.
 
 ## 2. Record and tie up
 
 No handoff note and no pointer to one. Put each finding where it lives for good: the project's own notes, docs or issue tracker when it has one, else memory; update the existing `project` memory entry to today's state. A held-back item with no yes still gets a durable home there.
 
 Then tie up without asking:
-- remove a worktree and its local branch once `git merge-base --is-ancestor <branch> <base>` confirms it is merged;
+- for each linked worktree this session worked in, once its work is saved, run `bash "<skill-base-dir>/scripts/tidy-worktree.sh" <worktree> <base>`. It leaves a worktree Orca manages to Orca's workspace cleanup, removes any other with its local branch once `git merge-base --is-ancestor <branch> <base>` confirms the merge, and leaves the worktree, saying why, when it cannot ask Orca. Report its line;
 - cancel the watches, crons and wake-ups this session armed, after saving what they were for;
 - read finished background output and save what it says. Stopping a job still running is ask-first; save what it wrote so far.
 
@@ -36,7 +39,7 @@ Then tie up without asking:
 Arm the stop, unless **Needs your yes** holds a question or a job still running was held back (the stop would end it):
 
 ```bash
-bash ${CLAUDE_SKILL_DIR}/scripts/stop-self.sh
+bash "<skill-base-dir>/scripts/stop-self.sh"
 ```
 
 It stops a Claude Code background session once this turn ends, so the report below is saved first; elsewhere it does nothing. Then print the format below as your last message, and do nothing after it.
@@ -52,7 +55,7 @@ No audit recap and no step narration. Leave out a section with nothing in it.
 - [action taken, with evidence: commit hash and subject, file path]
 
 **Tied up**
-- [what was cleaned up, and why each was stale]
+- [what was cleaned up, and why each was stale; a worktree left to Orca's cleanup, or left and why]
 
 **Still open**
 - [item: where it is now recorded]
@@ -68,5 +71,6 @@ No audit recap and no step narration. Leave out a section with nothing in it.
 | Thought | Answer |
 |---|---|
 | "No next session, so nothing to save" | Memory and the project's notes outlive this session. Run the audit anyway. |
+| "The branch is merged, I'll remove the worktree myself" | Orca owns its workspaces and removes them with its own cleanup. Use the script, which asks Orca first. |
 | "I'll run `claude stop` myself, it's one command" | Inside the turn it kills the session before the report is saved. Use the script. |
 | "The question can wait, I'll stop anyway" | A stopped session drops out of sight with the question in it. Hold the stop until the answer. |
