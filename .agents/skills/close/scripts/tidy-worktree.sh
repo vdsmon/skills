@@ -11,10 +11,10 @@ if [ -z "$wt" ] || [ -z "$base" ]; then
   echo "usage: tidy-worktree.sh <worktree> <base>" >&2
   exit 0
 fi
-cd / || exit 0
 if ! path=$(cd "$wt" 2>/dev/null && pwd -P); then
   echo "left $wt: no such directory"; exit 0
 fi
+cd / || exit 0
 gitdir=$(git -C "$path" rev-parse --absolute-git-dir 2>/dev/null)
 common=$(cd "$path" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)
 if [ -z "$gitdir" ] || [ -z "$common" ] || [ "$(cd "$gitdir" && pwd -P)" = "$common" ]; then

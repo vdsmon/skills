@@ -70,12 +70,12 @@ check "managed: exit 0" '[ $rc -eq 0 ]'
 check "managed: left to Orca's cleanup" '[[ "$out" == *"Orca'"'"'s workspace cleanup"* ]]'
 check "managed: worktree and branch kept" '[ -d "$tmp/wt/managed" ] && git -C "$main" rev-parse -q --verify feat/managed >/dev/null'
 
-out=$(bash "$scripts/tidy-worktree.sh" "$tmp/wt/free" main)
+out=$(cd "$tmp/wt/free" && bash "$scripts/tidy-worktree.sh" . main)
 check "unmanaged merged: says removed" '[[ "$out" == removed* ]]'
 check "unmanaged merged: worktree gone" '[ ! -d "$tmp/wt/free" ]'
 check "unmanaged merged: branch gone" '! git -C "$main" rev-parse -q --verify feat/free >/dev/null'
 
-out=$(bash "$scripts/tidy-worktree.sh" "$tmp/wt/open" main)
+out=$(cd "$tmp/main" && bash "$scripts/tidy-worktree.sh" ../wt/open main)
 check "unmerged: left, says not merged" '[[ "$out" == *"not merged into main"* ]] && [ -d "$tmp/wt/open" ]'
 
 out=$(FAKE_ORCA=down bash "$scripts/tidy-worktree.sh" "$tmp/wt/lookup-fails" main); rc=$?
