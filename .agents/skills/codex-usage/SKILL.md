@@ -28,7 +28,9 @@ It prints one sentence per window: percent left and when the window resets, plus
 - an automatic reset;
 - the stop file.
 
-To relay those lines in the chat, run it under the Monitor tool with the longest timeout (30 minutes), and arm it again each time it expires. Its state lives in a file, so a new run repeats nothing it already said. When a LOW, LIMIT REACHED or AUTO RESET line arrives and the user may be away, send a PushNotification.
+In Claude Code, run the watch command under Monitor with its longest timeout (30 minutes) and rearm it when it expires. When a LOW, LIMIT REACHED or AUTO RESET line arrives and the user may be away, send a PushNotification.
+
+On other agents, use the orchestration skill to dispatch a small Orca worker in the current workspace. Give it the resolved path to `watch.py` and the requested options. Have it run the watch and return the LOW, LIMIT REACHED or AUTO RESET lines from the next alert with `worker_done`. End your turn after dispatch. When Orca wakes you, relay the alert and rearm the watch if the user asked for continued monitoring.
 
 ```bash
 python3 "<skill-base-dir>/scripts/watch.py" --alert 3
