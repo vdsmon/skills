@@ -1,8 +1,8 @@
 ---
 name: better-compact
 disable-model-invocation: true
-description: A better /compact. Audits in-flight session state, saves what compaction would lose (local commits, state files, notes), then compacts with a focus message and resumes with a follow-up, in one shot.
-argument-hint: "[--message-only | --propose | --unattended]"
+description: A better /compact. Audits in-flight session state and saves what compaction would lose (local commits, state files, notes); on Claude Code it then hands over a focus message for /compact and a follow-up that resumes the work.
+argument-hint: "[--message-only | --propose]"
 allowed-tools:
   - Bash(git status *)
   - Bash(git log *)
@@ -10,24 +10,28 @@ allowed-tools:
   - Bash(git add *)
   - Bash(git commit *)
   - Bash(git stash push *)
+  - Bash(bash *handoff/scripts/baseline.sh*)
 ---
 
 # Better-Compact
 
-Compaction drops the conversation history and keeps only a summary. Anything not saved outside the chat (a half-written plan, an unsaved snippet, a background task name) is gone. This skill audits the session, saves what would be lost, then compacts with a message that steers the summary and a follow-up that resumes the work.
+Compaction drops the conversation history and keeps only a summary. Anything not saved outside the chat (a half-written plan, an unsaved snippet, a background task name) is gone. This skill audits the session and saves what would be lost. On Claude Code it then hands over a message that steers the summary and a follow-up that resumes the work, for the user to send with `/compact`. Codex and Antigravity compact on their own when their context is full, and take no `/compact` from Orca Chat, so there it stops after the saves.
+
+On Codex and Antigravity no message steers the summary: where this text says the compact message, read the report. What must survive is saved to disk in step 2; what finds no home there is named in the report, the last thing their summary reads.
+
+Below, `<skill-base-dir>` is this skill's base directory, the folder holding this file.
 
 ## When to use
 
-Use it when the user wants to compact, or asks whether they should. This skill acts (commits, writes files, compacts), so it runs only when the user asks, or when cc-wrap-up runs it unattended. To save state and stop without compacting, the user runs `/handoff` instead.
+Use it when the user wants to compact, or asks whether they should, or wants what compaction would lose saved before it comes. This skill acts (commits, writes files), so it runs only when the user asks. To save state and stop without compacting, the user runs the handoff skill instead.
 
 ## Modes
 
 Raw input: `$ARGUMENTS`
 
-- `$ARGUMENTS` contains `--message-only` (or `-m`, `message only`, `just the message`, `skip audit`) -> **message-only mode**: skip steps 1-2, jump straight to step 3. Still run the baseline script (or the two git commands it wraps) so the message can cite branch + recent commits accurately, but no audit summary, no saves.
-- `$ARGUMENTS` contains `--propose` (or `-p`, `propose only`, `don't act`, `just list`) -> **propose mode**: step 2 lists the save-actions under **Action needed** instead of doing them, then the message, handed over without `now`. Do nothing until the user answers; on a go-ahead, run the approved saves, re-run the baseline, hand over again.
-- `$ARGUMENTS` contains `--unattended` -> **unattended mode**: nobody is at the keyboard. cc-wrap-up stopped a running turn because auto-compaction is near, and it runs with or without this audit. Full mode, with these changes: run `git status --short` and `git log -5 --oneline` in place of the script, which may wait on an approval; never ask (list what **Ask first** holds back under **Held back**, with no question, and name each item in the compact message); hand over with `now: true` and no `openQuestion`, even where you would advise against compacting; the follow-up names the step the stopped task was on and says to carry the task through to its end, because nobody will send a second prompt.
-- Otherwise -> **full mode**: all three steps in order, saves carried out.
+- `$ARGUMENTS` contains `--message-only` (or `-m`, `message only`, `just the message`, `skip audit`) -> **message-only mode** (Claude Code only; elsewhere there is no message, so run full mode): skip steps 1-2, jump straight to step 3. Still run the baseline script (or the two git commands it wraps) so the message can cite branch + recent commits accurately, but no audit summary, no saves.
+- `$ARGUMENTS` contains `--propose` (or `-p`, `propose only`, `don't act`, `just list`) -> **propose mode**: step 2 lists the save-actions under **Action needed** instead of doing them, then the message. Do nothing until the user answers; on a go-ahead, run the approved saves, re-run the baseline, hand over again.
+- Otherwise -> **full mode**: all three steps in order (steps 1 and 2 on Codex and Antigravity), saves carried out.
 
 Also honour natural language overrides mid-conversation: "skip audit, just give me the message" -> message-only without re-running; "don't do anything, just list it" before the saves ran -> propose.
 
@@ -40,10 +44,10 @@ Do them in order. In full mode never skip step 1: its point is to catch what wou
 First, gather the mechanical baseline in one call:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/baseline.sh"
+bash "<skill-base-dir>/../handoff/scripts/baseline.sh"
 ```
 
-It prints the branch and upstream, `git status --short` with counts, the last five commits, the stash count, and the gitignored plan or state files modified after the last commit: the files a compact message must point at and that `git status` never shows (a `.sweep/plan.md`, a `.flow/` record, a scratch note). Deterministic work belongs in the script, not in your memory of what to check. `allowed-tools` pre-approves only the `git` prefixes above, so the script asks for one Bash approval; if it is refused, fall back to `git status --short` and `git log -5 --oneline`.
+It prints the branch and upstream, `git status --short` with counts, the last five commits, the stash count, and the gitignored plan or state files modified after the last commit: the files a compact message must point at and that `git status` never shows (a `.sweep/plan.md`, a `.flow/` record, a scratch note). Deterministic work belongs in the script, not in your memory of what to check. If the script is refused, fall back to `git status --short` and `git log -5 --oneline`.
 
 Audit silently, and **do not** dump a summary recap. The recap is noise; the user knows their own session. Audit feeds step 2 (the saves) and step 3 (the compact message). Check:
 
@@ -59,7 +63,7 @@ Audit silently, and **do not** dump a summary recap. The recap is noise; the use
 
 **Running work, schedules, task list**
 
-Compaction keeps the session: what runs keeps running and firing into the compacted session, and the task list stays as it is. List them (`TaskList`, `CronList`, the background tasks) and sort each item:
+Compaction keeps the session: what runs keeps running and firing into the compacted session, and the task list stays as it is. List them (your agent's task list, schedules and background tasks, such as Claude Code's `TaskList` and `CronList`) and sort each item:
 - Background shell tasks, monitors, watches: still needed, finished with unread output, or stale?
 - Crons, wake-ups, loops: still needed, or stale?
 - Task list: items done but still open, items no longer wanted, real open work.
@@ -101,13 +105,15 @@ Commits:
 - paid, long-running or background jobs;
 - stopping something still doing work (a build, a test run, a long or paid job).
 
-Unattended mode: hold these back and do not ask. Otherwise ask once: one question batching every held-back item, recommended choice first for each. Do everything else in the meantime; the saves never wait on the answer. On a yes, act, re-run the baseline, hand over again (step 3).
+Ask once: one question batching every held-back item, recommended choice first for each. Do everything else in the meantime; the saves never wait on the answer. On a yes, act, re-run the baseline, hand over again (step 3).
 
 After the saves, re-run the baseline script so the compact message cites the state after them: new commit hashes, updated paths.
 
 **Nothing needs saving -> emit nothing here. Go straight to the compact message.** No "state is clean" line, no recap (that's noise).
 
-### 3. Compact: message, follow-up, hand-over
+### 3. Compact (Claude Code only): message, follow-up, hand-over
+
+On Codex and Antigravity, stop after step 2: print the report (see Format) and end the turn.
 
 The summarizer that `/compact` runs reads the whole conversation; the message only steers it. The follow-up is sent verbatim as the first prompt after compaction. Split them with no overlap:
 
@@ -116,13 +122,13 @@ The summarizer that `/compact` runs reads the whole conversation; the message on
 
 Hand over:
 
-- Call `mcp__cc-wrap-up__ready` (load it first; it is deferred) with `kind: compact`, the message without the `/compact ` prefix as `message`, the follow-up as `followUp`, `openQuestion: true` when **Needs your yes** holds a question, and `now: true` unless a question is held back, propose mode waits for a go-ahead, or you advise against compacting (see Notes). Unattended mode: always `now: true`, never `openQuestion`. With `now`, the mod compacts as soon as your turn ends, then sends the follow-up: print what the tool result asks and end the turn. Without `now`, it offers the user a band; print the blocks.
-- When the tool is missing or refuses: print the two blocks below. Tell the user to send the compact block, then paste the follow-up at once so it queues and fires when compaction finishes.
-- After a yes to a held-back item: act, re-run the baseline, hand over again (with `now: true` once nothing waits).
+- Print the two blocks below and ask the user to send the compact block, then the follow-up at once, so it queues behind the compaction and fires when it finishes. You cannot compact yourself: `/compact` works only when the user sends it.
+- When a question is held back, propose mode waits for a go-ahead, or you advise against compacting (see Notes), say so above the blocks: the user sends them once that is settled.
+- After a yes to a held-back item: act, re-run the baseline, hand over again.
 
 ## Format
 
-No audit recap, no step narration. Saves or tidying done -> lead with **Saved before compacting**, one line per action with its evidence (commit hash and subject, file path, what the note holds, what was stopped and why it was stale). Something held back -> **Needs your yes** with the single batched question. Neither when nothing needed saving (the common case). Then the blocks, unless the mod compacts now and asks for its one line instead.
+No audit recap, no step narration. Saves or tidying done -> lead with **Saved before compacting**, one line per action with its evidence (commit hash and subject, file path, what the note holds, what was stopped and why it was stale). Something held back -> **Needs your yes** with the single batched question. Neither when nothing needed saving (the common case). Then, on Claude Code, the blocks; on Codex and Antigravity, **Keep** for what step 2 found no home for on disk, then one line: "<agent> compacts on its own when its context is full."
 
 ```
 **Saved before compacting**
@@ -142,6 +148,15 @@ No audit recap, no step narration. Saves or tidying done -> lead with **Saved be
 ```
 ```
 
+On Codex and Antigravity, the blocks give way to:
+
+```
+**Keep**
+- [what the summary must keep that found no home on disk: a decision and its why, a held-back item, a running task's id]
+
+<agent> compacts on its own when its context is full.
+```
+
 Propose mode: **Action needed** (one line per save-action, with rationale) in place of **Saved before compacting**, then the blocks. Message-only mode: no Saved or Needs-your-yes.
 
 ## Example
@@ -154,4 +169,4 @@ Saved `4e1a9c2` wip(limiter): jittered backoff, regression test pending; summari
 ## Notes
 
 - Compact message is *yours*, so don't parrot user in-session. They compact because they trust you preserve what matters.
-- State genuinely chaotic (many unfinished threads, half-implementations): say so, recommend *against* compacting until sorted, even in message-only mode, and hand over without `now` (unattended mode: say so in the compact message and hand over with `now`; auto-compaction would run anyway). Save what's clearly real work anyway. Losing one session context cheap; losing track of in-flight work not.
+- State genuinely chaotic (many unfinished threads, half-implementations): say so, recommend *against* compacting until sorted, even in message-only mode (on Codex and Antigravity, say what to sort before their own compaction comes). Save what's clearly real work anyway. Losing one session context cheap; losing track of in-flight work not.
