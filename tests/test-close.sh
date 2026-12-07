@@ -2,12 +2,11 @@
 # Offline checks for close's scripts. stop-self.sh: no-op outside a background session, and
 # in one, `claude stop <id>` runs only after the turn leaves the working state.
 # tidy-worktree.sh: against a fake orca that answers with a real `orca worktree list --json`
-# reply (fixtures/close), a merged worktree Orca manages is left to Orca, a merged one it
+# reply, a merged worktree Orca manages is left to Orca, a merged one it
 # does not manage is removed with its branch, and a failed or cut-short lookup removes nothing.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 scripts="$here/../.agents/skills/close/scripts"
-fixture="$here/fixtures/close/orca-worktree-list.json"
 fail=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 wait_for() { for _ in $(seq 1 50); do [ -s "$1" ] && return 0; perl -e 'select(undef,undef,undef,0.1)'; done; return 1; }
@@ -46,7 +45,7 @@ export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1
 main="$tmp/main"
 git init -q -b main "$main"
 git -C "$main" commit -q --allow-empty -m one
-for b in managed free open lookup-fails cut-short; do
+for b in managed free open lookup-fails cut-short host incomplete remote; do
   git -C "$main" worktree add -q -b "feat/$b" "$tmp/wt/$b"
   git -C "$tmp/wt/$b" commit -q --allow-empty -m "$b"
   [ "$b" = open ] || git -C "$main" merge -q --ff-only "feat/$b"
@@ -54,16 +53,8 @@ done
 
 # The fixture's managed entry names its parent workspace by path; that path is set to the
 # unmanaged worktree, so a match on anything but the entry's own path would keep it.
-cat > "$tmp/bin/orca" <<EOF
-#!/usr/bin/env bash
-[ "\${FAKE_ORCA:-}" = down ] && { echo "runtime_unavailable" >&2; exit 1; }
-truncated=false; [ "\${FAKE_ORCA:-}" = cut ] && truncated=true
-sed -e "s#@MAIN@#$main#g" -e "s#@MANAGED@#$tmp/wt/managed#g" -e "s#@PARENT@#$tmp/wt/free#g" \\
-  -e "s#\"truncated\": false#\"truncated\": \$truncated#" "$fixture"
-EOF
-chmod +x "$tmp/bin/orca"
-export ORCA_CLI_COMMAND="$tmp/bin/orca"
-check "fixture lists the managed worktree" 'orca worktree list --json | grep -q "\"path\": \"$tmp/wt/managed\""'
+export ORCA_CLI_COMMAND="$here/fixtures/orca-worktree-list.py"
+export ORCA_TEST_MANAGED="$tmp/wt/managed" ORCA_TEST_PARENT="$tmp/wt/free" ORCA_TEST_MAIN="$main"
 
 out=$(bash "$scripts/tidy-worktree.sh" "$tmp/wt/managed" main); rc=$?
 check "managed: exit 0" '[ $rc -eq 0 ]'
@@ -85,6 +76,15 @@ check "lookup fails: worktree and branch kept" '[ -d "$tmp/wt/lookup-fails" ] &&
 
 out=$(FAKE_ORCA=cut bash "$scripts/tidy-worktree.sh" "$tmp/wt/cut-short" main)
 check "cut-short list: says why, worktree kept" '[[ "$out" == *"cut short"* ]] && [ -d "$tmp/wt/cut-short" ]'
+
+echo nested >> "$main/.git/info/exclude"
+mkdir "$tmp/wt/host/nested"
+out=$(ORCA_TEST_MANAGED="$tmp/wt/host/nested" bash "$scripts/tidy-worktree.sh" "$tmp/wt/host" main)
+check "merged worktree containing an ignored Orca workspace survives" '[[ "$out" == *"workspace cleanup"* ]] && [ -d "$tmp/wt/host/nested" ]'
+out=$(FAKE_ORCA=incomplete bash "$scripts/tidy-worktree.sh" "$tmp/wt/incomplete" main)
+check "inventory without the local host keeps the worktree" '[[ "$out" == *"cannot ask Orca"* ]] && [ -d "$tmp/wt/incomplete" ]'
+out=$(FAKE_ORCA=remote ORCA_TEST_MANAGED="$tmp/wt/remote" bash "$scripts/tidy-worktree.sh" "$tmp/wt/remote" main)
+check "same path on another host allows removal" '[[ "$out" == removed* ]] && [ ! -d "$tmp/wt/remote" ]'
 
 out=$(bash "$scripts/tidy-worktree.sh" "$main" main)
 check "main checkout: never removed" '[[ "$out" == *"not a linked worktree"* ]] && [ -d "$main/.git" ]'

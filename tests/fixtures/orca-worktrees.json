@@ -1,10 +1,128 @@
 {
+  "id": "ecfc5f72-5d58-47aa-81bd-3fb42898d721",
   "ok": true,
   "result": {
     "worktrees": [
       {
+        "id": "527134af-28fd-43dd-b4cd-ebbc4b8805a3::@MAIN@",
+        "identity": {
+          "key": "wt2:local:ff4c9f4b-9176-4add-9890-920deb2db2f3",
+          "executionHostId": "local",
+          "instanceId": "ff4c9f4b-9176-4add-9890-920deb2db2f3"
+        },
+        "instanceId": "ff4c9f4b-9176-4add-9890-920deb2db2f3",
+        "repoId": "527134af-28fd-43dd-b4cd-ebbc4b8805a3",
+        "projectId": "github:vdsmon/skills",
+        "hostId": "local",
+        "projectHostSetupId": "527134af-28fd-43dd-b4cd-ebbc4b8805a3",
+        "path": "@MAIN@",
+        "head": "377b9c4cab4309649bc719737f5f39997120fb91",
+        "branch": "refs/heads/main",
+        "isBare": false,
+        "isMainWorktree": true,
+        "displayName": "main",
+        "displayNameMode": "automatic",
+        "comment": "",
+        "linkedIssue": null,
+        "linkedPR": null,
+        "linkedLinearIssue": null,
+        "linkedLinearIssueWorkspaceId": null,
+        "linkedLinearIssueOrganizationUrlKey": null,
+        "linkedGitLabMR": null,
+        "linkedGitLabIssue": null,
+        "linkedBitbucketPR": null,
+        "linkedAzureDevOpsPR": null,
+        "linkedGiteaPR": null,
+        "linkedWorkItem": null,
+        "linkedTaskSourceContext": null,
+        "isArchived": false,
+        "isUnread": false,
+        "isPinned": false,
+        "sortOrder": 1796065261865,
+        "manualOrder": 1796243266637,
+        "lastActivityAt": 1796125978410,
+        "workspaceStatus": "in-progress",
+        "parentWorktreeId": null,
+        "childWorktreeIds": [],
+        "lineage": null,
+        "git": {
+          "path": "@MAIN@",
+          "head": "377b9c4cab4309649bc719737f5f39997120fb91",
+          "branch": "refs/heads/main",
+          "isBare": false,
+          "isMainWorktree": true
+        },
+        "linkedItems": []
+      },
+      {
+        "id": "527134af-28fd-43dd-b4cd-ebbc4b8805a3::@MANAGED@",
+        "identity": {
+          "key": "wt2:local:425db40d-458b-4089-9a9c-7e80ddb58e57",
+          "executionHostId": "local",
+          "instanceId": "425db40d-458b-4089-9a9c-7e80ddb58e57"
+        },
+        "instanceId": "425db40d-458b-4089-9a9c-7e80ddb58e57",
+        "repoId": "527134af-28fd-43dd-b4cd-ebbc4b8805a3",
+        "projectId": "github:vdsmon/skills",
+        "hostId": "local",
+        "projectHostSetupId": "527134af-28fd-43dd-b4cd-ebbc4b8805a3",
+        "creatorProvenance": {
+          "kind": "host"
+        },
         "path": "@MANAGED@",
-        "hostId": "local"
+        "head": "377b9c4cab4309649bc719737f5f39997120fb91",
+        "branch": "refs/heads/vdsmon/orca-first-wrap-up",
+        "isBare": false,
+        "isMainWorktree": false,
+        "displayName": "Orca-first: portable wrap-up skills",
+        "displayNameMode": "fixed",
+        "comment": "Work item 2 of orca-first-setup: handoff, close, better-compact, codex-usage",
+        "linkedIssue": null,
+        "linkedPR": null,
+        "linkedLinearIssue": null,
+        "linkedLinearIssueWorkspaceId": null,
+        "linkedLinearIssueOrganizationUrlKey": null,
+        "linkedGitLabMR": null,
+        "linkedGitLabIssue": null,
+        "linkedBitbucketPR": null,
+        "linkedAzureDevOpsPR": null,
+        "linkedGiteaPR": null,
+        "linkedWorkItem": null,
+        "linkedTaskSourceContext": null,
+        "isArchived": false,
+        "isUnread": false,
+        "isPinned": false,
+        "sortOrder": 1796665808413,
+        "lastActivityAt": 1796665808413,
+        "createdAt": 1796665808413,
+        "createdWithAgent": "claude",
+        "baseRef": "refs/remotes/origin/main",
+        "workspaceStatus": "in-progress",
+        "parentWorktreeId": "527134af-28fd-43dd-b4cd-ebbc4b8805a3::@PARENT@",
+        "childWorktreeIds": [],
+        "lineage": {
+          "worktreeId": "527134af-28fd-43dd-b4cd-ebbc4b8805a3::@MANAGED@",
+          "worktreeInstanceId": "425db40d-458b-4089-9a9c-7e80ddb58e57",
+          "parentWorktreeId": "527134af-28fd-43dd-b4cd-ebbc4b8805a3::@PARENT@",
+          "parentWorktreeInstanceId": "0ba6ef0d-a584-4417-8f5e-0ddcd0b91191",
+          "origin": "orchestration",
+          "capture": {
+            "source": "orchestration-context",
+            "confidence": "explicit"
+          },
+          "orchestrationRunId": "run_9b01c9e57247",
+          "taskId": "task_34460e9d7a60",
+          "createdByTerminalHandle": "orca_session_id:e7e6ccab-5979-4f68-a355-bd7df9407c74",
+          "createdAt": 1796665808413
+        },
+        "git": {
+          "path": "@MANAGED@",
+          "head": "377b9c4cab4309649bc719737f5f39997120fb91",
+          "branch": "refs/heads/vdsmon/orca-first-wrap-up",
+          "isBare": false,
+          "isMainWorktree": false
+        },
+        "linkedItems": []
       }
     ],
     "hostScope": {
@@ -13,7 +131,10 @@
       ],
       "omittedHostIds": []
     },
-    "totalCount": 1,
+    "totalCount": 2,
     "truncated": false
+  },
+  "_meta": {
+    "runtimeId": "41e5fc85-e99a-4f70-991a-af82713eff82"
   }
 }

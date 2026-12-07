@@ -151,26 +151,8 @@ MAIN_WT=$(main_worktree)
 # can still be cleaned when Orca is unavailable.
 declare -A ORCA_PROTECTED=()
 inventory_known=false
-if managed_paths=$("${ORCA_CLI_COMMAND:-orca}" worktree list --environment local --limit 10000 --json | python3 -c '
-import json, sys
-from pathlib import Path
-reply = json.load(sys.stdin)
-result = reply["result"]
-if (reply["ok"] is not True or result["truncated"] is not False
-        or "local" not in result["hostScope"]["hostIds"]
-        or not isinstance(result["worktrees"], list)):
-    sys.exit("incomplete Orca worktree inventory")
-for worktree in result["worktrees"]:
-    if worktree["hostId"] != "local":
-        continue
-    path = Path(worktree["path"])
-    if not path.is_absolute():
-        sys.exit("missing absolute Orca worktree path")
-    # Removing a checkout also removes anything nested in an ignored directory.
-    path = path.resolve()
-    for protected in (path, *path.parents):
-        print(protected)
-'); then
+scripts=$(dirname "${BASH_SOURCE[0]}")
+if managed_paths=$(python3 -I "$scripts/orca-worktrees.py"); then
   inventory_known=true
   while IFS= read -r path; do
     [[ -z "$path" ]] || ORCA_PROTECTED["$path"]=1

@@ -14,6 +14,7 @@ fi
 if ! path=$(cd "$wt" 2>/dev/null && pwd -P); then
   echo "left $wt: no such directory"; exit 0
 fi
+scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 cd / || exit 0
 gitdir=$(git -C "$path" rev-parse --absolute-git-dir 2>/dev/null)
 common=$(cd "$path" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)
@@ -31,32 +32,13 @@ if ! git -C "$path" merge-base --is-ancestor "$branch" "$base" 2>/dev/null; then
   echo "left $path: $branch is not merged into $base"; exit 0
 fi
 
-orca_cmd="${ORCA_CLI_COMMAND:-orca}"
-if ! command -v "$orca_cmd" >/dev/null 2>&1; then
-  echo "left $path: cannot ask Orca whether it manages this worktree ($orca_cmd not found)"; exit 0
-fi
-if ! list=$("$orca_cmd" worktree list --limit 10000 --json 2>/dev/null); then
-  echo "left $path: cannot ask Orca whether it manages this worktree (orca worktree list failed)"; exit 0
-fi
-managed=$(printf '%s' "$list" | python3 -I -c '
-import json, os, sys
-try:
-    reply = json.load(sys.stdin)
-except ValueError:
-    sys.exit("its reply is not JSON")
-result = reply.get("result") if isinstance(reply, dict) else None
-if not isinstance(result, dict) or not reply.get("ok") or not isinstance(result.get("worktrees"), list):
-    sys.exit("its reply holds no worktree list")
-if result.get("truncated"):
-    sys.exit("its list was cut short")
-target = sys.argv[1]
-paths = {w.get("path") for w in result["worktrees"] if isinstance(w, dict) and w.get("path")}
-print("yes" if target in paths or target in {os.path.realpath(p) for p in paths} else "no")
-' "$path" 2>&1)
+managed=$(python3 -I "$scripts/../../git-cleanup/scripts/orca-worktrees.py" "$path" 2>&1) || {
+  echo "left $path: cannot ask Orca whether it manages this worktree ($managed)"; exit 0
+}
 case "$managed" in
-  yes) echo "left $path to Orca's workspace cleanup: Orca manages it"; exit 0 ;;
+  yes) echo "left $path to Orca's workspace cleanup: it contains an Orca workspace"; exit 0 ;;
   no) ;;
-  *) echo "left $path: cannot ask Orca whether it manages this worktree (${managed:-no answer})"; exit 0 ;;
+  *) echo "left $path: unexpected Orca inventory response ($managed)"; exit 0 ;;
 esac
 
 main=$(git -C "$path" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')

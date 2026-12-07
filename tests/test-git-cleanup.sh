@@ -69,10 +69,8 @@ git worktree add -q --detach .wt/det-own "$pre_squash" && (cd .wt/det-own && com
 git worktree add -q --detach .wt/det-gone "$pre_squash" && rm -rf .wt/det-gone
 
 mkdir -p "$tmp/bin"
-# Captured from orca worktree list --json, reduced to the local workspace under test.
-sed "s|@MANAGED@|$main/.wt/host/.wt/managed|g" "$here/fixtures/orca-worktrees.json" > "$tmp/worktrees.json"
-printf '#!/bin/sh\ncat "%s"\n' "$tmp/worktrees.json" > "$tmp/bin/orca" && chmod +x "$tmp/bin/orca"
-export ORCA_CLI_COMMAND="$tmp/bin/orca"
+export ORCA_CLI_COMMAND="$here/fixtures/orca-worktree-list.py"
+export ORCA_TEST_MANAGED="$main/.wt/host/.wt/managed" ORCA_TEST_PARENT="$main/.wt/done" ORCA_TEST_MAIN="$main"
 printf '#!/bin/sh\ncat "%s"\n' "$tmp/prs.tsv" > "$tmp/bin/gh" && chmod +x "$tmp/bin/gh"
 printf '%s\t%s\t%s\t%s\n' \
   feat/sq "$sq_tip" 11 "$sq_merge" \
