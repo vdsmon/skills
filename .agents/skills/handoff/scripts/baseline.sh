@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# baseline.sh [dir]: the mechanical half of the better-compact and handoff audit, in one call.
+# baseline.sh [dir]: the mechanical half of the handoff, close and better-compact audit, in one call.
 #
 # What git knows (branch and upstream, status with counts, the last five commits,
 # the stash), plus the one thing `git status` never shows and a compact message
