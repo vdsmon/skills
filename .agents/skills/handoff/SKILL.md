@@ -28,7 +28,7 @@ Below, `<skill-base-dir>` is this skill's base directory, the folder holding thi
 Raw input: `$ARGUMENTS`
 
 - Names an agent (`claude`, `codex`, `antigravity`, or the same words in prose): step 4 hands the work to it. `none` (or "no agent", "I'll resume it myself"): step 4 launches nothing. No agent named: step 4 asks.
-- Contains `--note-only` (or "just the note", "skip the audit"): skip steps 1 and 2. Write the handoff and the memory entry from what you already know, then hand over.
+- Contains `--note-only` (or "just the note", "skip the audit"): skip steps 1 and 2. Follow step 3 with what you already know, then hand over.
 - Otherwise: all four steps, in order.
 
 Honour overrides mid-conversation ("skip the audit, just write the note").
@@ -65,7 +65,7 @@ Audit silently; do not dump a recap. The audit feeds step 2. Check:
 List what still runs or is scheduled (your agent's task list, schedules and background tasks, such as Claude Code's `TaskList` and `CronList`) and sort each item: still needed, or stale. Stale means a checkable fact says its purpose is done: the CI it polls finished, the PR it watches merged, the server it ran was for a check that passed, the reminder's time is past. "Probably not needed" is not stale. A resume brings unexpired crons back, so a stale one would fire into it.
 
 **Conversation-only knowledge**
-- Decisions and why (the approach chosen, the approach rejected and what failed), preferences the user stated, debug findings, numbers, deadlines. With compaction these ride in the summary. Here they go into the handoff and into memory, or they are gone.
+- Decisions and why (the approach chosen, the approach rejected and what failed), preferences the user stated, debug findings, numbers, deadlines. With compaction these ride in the summary. Here they go into the handoff (step 3).
 
 ### 2. Save: do what needs saving, then report
 
@@ -99,9 +99,9 @@ Every held-back item goes into the handoff under **Pending** as awaiting a yes, 
 
 This skill saves state; it does not advance the work. A pending fix, a next step, a question from another session: record where it stands, do not do it now. Work done in the last minute lands unreviewed and the handoff then misreports where things are. Likewise, do not judge pending items closed on a hunch (a benchmark "dead", a chip "moot"): record what you observed and leave the call to the next session. Only a checkable fact closes one (the stale test in step 1).
 
-### 3. Write the handoff and the memory entry
+### 3. Write the handoff and save any working preferences
 
-Pick the state dir: the repository's own state directory when it has one (`.flow/`, `.sweep/`, a notes directory the project uses); else, inside a repository, `$(git rev-parse --absolute-git-dir)/handoff`, which survives a reboot and is never committed; outside one, next to the memory files. Never the session scratch or temp directory: the next session cannot see it, and a reboot deletes it.
+Pick the state dir: the repository's own state directory when it has one (`.flow/`, `.sweep/`, a notes directory the project uses); else, inside a repository, `$(git rev-parse --absolute-git-dir)/handoff`, which survives a reboot and is never committed; outside one, use a durable task directory outside agent memory. Never the session scratch or temp directory: the next session cannot see it, and a reboot deletes it.
 
 ```bash
 bash "<skill-base-dir>/scripts/handoff.sh" <state-dir>
@@ -116,7 +116,7 @@ It writes `<state-dir>/HANDOFF.md` with the git baseline embedded and the sectio
 - **Next step:** the first action of the next session, with the file or command to touch first; when Pending holds items awaiting a yes, asking the user about them comes first.
 - **Resume prompt:** the first message of the next session. It names this file.
 
-Then the memory entry, in the memory directory named in your system prompt: one file per fact with its frontmatter, plus one pointer line in `MEMORY.md`, which the next session loads automatically. Write a `project` entry: the state of the work as of today's date, where `HANDOFF.md` is (absolute path), the next step, the gotchas. A preference the user stated is a separate `user` or `feedback` entry, because it outlives this piece of work. Keep the project entry short: the handoff holds the detail; memory holds the pointer plus what must survive even if the handoff is never opened. When the system prompt names no memory directory, the handoff is the memory: say so, and print its path.
+If your system prompt names a memory directory, use its format to save only preferences or standing instructions the user gave about how you should work. Keep project state in `HANDOFF.md`. Record Revelo facts (people, owners, projects, IDs, run status) in `revelo-kb` when available. If it is unavailable, `HANDOFF.md` keeps those facts for the next session.
 
 ### 4. Hand over
 
@@ -145,7 +145,7 @@ No audit recap and no step narration. Leave out **Saved before exit** when nothi
 **Needs your yes** (also under Pending in the handoff)
 [one question: who takes over, and every held-back item, recommended choice first]
 
-Handoff: `<state-dir>/HANDOFF.md`. Memory: `<file>`.
+Handoff: `<state-dir>/HANDOFF.md`. [If a preference was saved: Memory: `<file>`.]
 
 **Handed to** <agent> in this workspace (`<handle>`), resume prompt delivered.
 
@@ -168,11 +168,11 @@ The session can be closed.
 | "The cron will recreate itself" | A fresh session gets back only the crons with their own re-arm hook; a resume of this same conversation restores the unexpired rest, and the user may never resume. List every cron still wanted. |
 | "The background job is still running, I'll leave it" | Its output dies with the session. Capture what it wrote and say it was unfinished. |
 | "This is scratch, but committing it is safer" | Scratch in history is noise the next session must undo. Name it in the handoff instead. |
-| "The handoff is enough, memory is redundant" | Nothing opens the handoff unless memory or a prompt points at it. |
+| "The handoff is enough, memory is redundant" | A working preference can apply long after this handoff. Save it in memory when available. |
 | "No agent was named, I'll pick one" | The reason to hand off is often that one agent is out of usage, and only the user knows which. Ask. |
 | "I will finish the pending fix while I am here" | This skill records state; it does not advance the work. A last-minute change lands unreviewed, and the handoff then says the wrong thing about where the work stands. |
 | "The throwaway directory is gitignored, so I will delete it" | Deleting is destructive and nobody asked. Name it in the handoff as safe to delete. |
-| "One memory file per loose end keeps things tidy" | Memory holds one pointer and what must survive on its own; the handoff holds the detail. Several files per session bloat the index the next session loads. |
+| "One memory file per loose end keeps things tidy" | List loose ends under Pending. The resume prompt points to the handoff. |
 | "The benchmark is dead, the chip is moot, I will close them" | Only a checkable fact closes an item: the run finished, the PR merged. Judgments about pending items belong to the next session. Record what you saw (the log stopped at size 2 of 3; the README has no badge) and leave the items open. |
 | "I will answer the other session's question myself" | Record it as unanswered with the current status. The person answers. |
 | "The next step is really something else, I will re-scope it" | Write the next step as agreed. Put the observation under decisions and facts; the next session decides. |
