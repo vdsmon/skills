@@ -23,7 +23,7 @@ Below, `<skill-base-dir>` is this skill's base directory, the folder holding thi
 
 ## 1. Audit and save
 
-Read steps 1 and 2 of the handoff skill, `<skill-base-dir>/../handoff/SKILL.md`, and follow them. Its baseline script is `<skill-base-dir>/../handoff/scripts/baseline.sh`. Its rules on commits, ask-first items, and its rationalizations all apply here.
+Read `<skill-base-dir>/../handoff/references/audit.md`. Follow **Assess** with `bash "<skill-base-dir>/../handoff/scripts/baseline.sh"` as the baseline command, then **Save and tidy**. Use step 2 for the findings and **Needs your yes** for held-back actions.
 
 ## 2. Record and tie up
 
