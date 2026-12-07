@@ -185,7 +185,7 @@ prior_codex = {"otherSetting": 7, "hooks": {
     "SessionStart": [orca, other], "UserPromptSubmit": [other], "Stop": [orca]}}
 write(codex, prior_codex)
 codex.chmod(0o640)
-orca_agy = {"PreInvocation": [command("/orca/agy")], "Stop": [command("/orca/stop")]}
+orca_agy = {"enabled": True, "PreInvocation": [command("/orca/agy")], "Stop": [command("/orca/stop")]}
 mixed = {"matcher": "*", "hooks": [command(stale), command("/foreign")]}
 write(agy, {"orca-status": orca_agy, "shared": {"PreToolUse": [mixed]}, "obsolete": {"Stop": [command(stale)]}})
 foreign_link = skill_homes[-1] / "foreign"

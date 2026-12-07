@@ -107,6 +107,8 @@ def check_claude():
 def merge_events(live, wanted, fixed_positions=False):
     for event in dict.fromkeys([*live, *wanted]):
         entries = live.get(event, [])
+        if not isinstance(entries, list):
+            continue
         others = [split_entry(entry, fixed_positions)[0] for entry in entries]
         # Empty matcher groups preserve the position-based trust keys of later foreign hooks.
         while others and others[-1] is None:
