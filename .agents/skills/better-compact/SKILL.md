@@ -71,7 +71,7 @@ Compaction keeps the session: what runs keeps running and firing into the compac
 Stale means a checkable fact says its purpose is done: the CI it polls finished, the PR it watches merged, the server it ran was for a check that passed, the reminder's time is past. "Probably not needed" is not stale; leave that item and name it in the compact message.
 
 **Conversation-only knowledge**
-- Verbal decisions not in any file: chosen approach, user preference, debug breakthrough. Always goes in compact message (step 3). Also a save (step 2) when the project keeps a plan / note / diary it belongs in, or it outlives the task (memory).
+- Verbal decisions not in any file: chosen approach, user preference, debug breakthrough. Always goes in compact message (step 3). Use step 2 to decide where to save it.
 
 ### 2. Save: do what needs saving
 
@@ -82,7 +82,8 @@ Save-actions are persistence only:
 - **Sync a stale state / plan file** so next session resumes from it.
 - **Write a note or diary entry** for chat-only decisions, in the file the project already keeps for them. Don't invent a new doc.
 - **Capture background output:** read a finished task, summarize it into the note or the compact message before the buffer is useless.
-- **Save a memory**, in the memory directory your system prompt names, when it names one, for what outlives this task (a stated preference, a standing rule).
+- **Save a memory** only for preferences or standing instructions the user gave about how you should work, if your system prompt names a memory directory.
+- **Record Revelo facts** (people, owners, projects, IDs, run status) in `revelo-kb` when available. If it is unavailable, keep them in the existing project note or, if there is none, in the compact message or report.
 
 Tidy what step 1 found stale, without asking, after saving what each item was for:
 - **Stop** a stale monitor, watch, cron, wake-up or loop, and a background process this session started whose job is done.
