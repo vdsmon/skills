@@ -10,7 +10,11 @@ fail=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 
 # The real node, resolved before HOME moves: a version manager's shim finds its installs from HOME.
-node=$(node -p process.execPath 2>/dev/null || true)
+node=${PANEL_NODE:-$(node -p process.execPath)}
+if ! "$node" --experimental-strip-types --no-warnings -e 'const x: number = 1' >/dev/null 2>&1; then
+  echo "The panel drift suite requires Node with TypeScript support (22.6 or later)." >&2
+  exit 1
+fi
 
 tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/panel-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
@@ -106,9 +110,6 @@ Phase: building.
 Held by: claude 567612ea
 EOF
 
-can_strip=0
-[ -n "$node" ] && "$node" --experimental-strip-types --no-warnings -e 'const x: number = 1' >/dev/null 2>&1 && can_strip=1
-
 # compare: the panel's reader against plans.py, on the plans as they stand.
 compare() {
   python3 "$plans" report --all --json > "$tmp/py.json" 2> "$tmp/py.err" || { cat "$tmp/py.err"; return 1; }
@@ -130,14 +131,10 @@ sys.exit(0 if ok else 1)
 PY
 }
 
-if [ "$can_strip" -eq 1 ]; then
-  echo "--- the panel reads the plans as plans.py does"
-  check "every field and every unreadable file agrees" 'compare'
-  check "the plans compared include the edge cases" '[ "$(python3 -c "import json; print(len(json.load(open(\"$tmp/py.json\"))[\"plans\"]))")" -eq 7 ]'
-  check "the page beside a plan file is found, and only there" 'python3 -c "import json,sys; sys.exit([p[\"name\"] for p in json.load(open(sys.argv[1]))[\"plans\"] if p[\"local_page\"]] != [\"kettle\"])" "$tmp/ts.json"'
-  CREW_PLANS="$tmp/none" check "with no plans home yet, nothing on either side" 'compare'
-else
-  echo "skip the panel's reader: this node cannot run TypeScript (it needs node 22.6 or later)"
-fi
+echo "--- the panel reads the plans as plans.py does"
+check "every field and every unreadable file agrees" 'compare'
+check "the plans compared include the edge cases" '[ "$(python3 -c "import json; print(len(json.load(open(\"$tmp/py.json\"))[\"plans\"]))")" -eq 7 ]'
+check "the page beside a plan file is found, and only there" 'python3 -c "import json,sys; sys.exit([p[\"name\"] for p in json.load(open(sys.argv[1]))[\"plans\"] if p[\"local_page\"]] != [\"kettle\"])" "$tmp/ts.json"'
+CREW_PLANS="$tmp/none" check "with no plans home yet, nothing on either side" 'compare'
 
 exit $fail

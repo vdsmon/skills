@@ -8,6 +8,9 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 
+PANEL_NODE=$(node -p process.execPath) || { echo "Cannot resolve Node for the panel drift suite" >&2; exit 1; }
+export PANEL_NODE
+
 test_home=$(mktemp -d)
 trap 'rm -rf "$test_home"' EXIT
 export HOME="$test_home" GIT_CONFIG_NOSYSTEM=1
