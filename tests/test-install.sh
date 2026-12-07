@@ -251,6 +251,9 @@ manifest = repo / "orca/orca-plugin.json"
 installed = read(plugin)
 write(plugin, {**installed, "version": "0.0.1", "source": {"kind": "local-path", "reference": str(tmp / "elsewhere")}})
 assert "plugin install" in install() and read(plugin) == installed
+write(plugin, {**installed, "source": {"kind": "local-path", "reference": str(child / "orca")}})
+assert "plugin install" in install() and read(plugin) == installed
+assert install() == ""
 write(manifest, {**read(manifest), "version": "1.10.0-rc.10"})
 write(plugin, {**installed, "version": "1.10.0-rc.2"})
 assert "plugin update" in install() and read(plugin)["version"] == "1.10.0-rc.10"

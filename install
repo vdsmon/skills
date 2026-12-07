@@ -228,10 +228,13 @@ def install_panel():
     plugins = json.loads(subprocess.check_output(["orca", "plugin", "list", "--json"]))["result"]["plugins"]
     installed = next((p for p in plugins if p["pluginKey"] == key), None)
     if installed:
-        if version_key(manifest["version"]) <= version_key(installed["version"]):
+        wanted_version = version_key(manifest["version"])
+        installed_version = version_key(installed["version"])
+        if installed_version > wanted_version:
             return
         if installed["source"]["reference"] == str(folder):
-            subprocess.run(["orca", "plugin", "update", key], check=True)
+            if installed_version < wanted_version:
+                subprocess.run(["orca", "plugin", "update", key], check=True)
             return
     subprocess.run(["orca", "plugin", "install", folder], check=True)
 
