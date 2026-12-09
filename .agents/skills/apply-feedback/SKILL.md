@@ -37,7 +37,7 @@ Change nothing before his ruling on that group.
 
 ## 4. Apply the rulings
 
-- **Change:** write it once per cause, in the place where a text written from scratch would say it, not as a patch added at the end. Show him the new wording, and ship it on his yes. An entry that shows a real failure is a ready test case: add it to the crew's wording test under `evals/cc-crew/`.
+- **Change:** write it once per cause, in the place where a text written from scratch would say it, not as a patch added at the end. Show him the new wording, and ship it on his yes. An entry that shows a real failure is a ready test case: add it as a row to `evals/crew-cases.md` in this repository.
 - **Move:** write it in its new home only on his yes to the exact text.
 
 Ship the changes the way the repository's guide says.

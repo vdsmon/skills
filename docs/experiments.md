@@ -1,13 +1,7 @@
-# Empirical Test Lab
+# Measurements
 
-Findings that have been verified ourselves, plus tests still pending. Only move items from pending to verified after empirical confirmation with data.
+Findings verified with data, mostly about the Claude Code harness. Paths under `plugins/`, `scripts/` and `evals/cc-crew/` are from when this repository held Claude plugins; those files are gone and git history has them.
 
-## Contents
-- Verified findings
-- Pending tests
-- How to add a new test
-
-## Verified findings
 
 | # | Hypothesis | Result | Data |
 |---|-----------|--------|------|
@@ -82,26 +76,3 @@ Findings that have been verified ourselves, plus tests still pending. Only move 
 | 79 | A crew watch on a stalled worker wakes the Run's coordinator, with no model watching | **TRUE (the watch was dropped the next day to follow Orca's guide).** | 2026-12-03, Orca 1.4.288. A Haiku worker told to `sleep 240`; `watch.py start --dispatch <id> --stuck 1m --every 15s --agent claude` addressed its mail to `run:<run id>`. About a minute after the worker's activity stopped changing, the coordinator chat, idle, got the handoff naming what the worker waited on (`Sleep 240 seconds in background`); the watch closed its own terminal. Earlier the same night a watch on a reviewer that settled ended without mail and closed its terminal. |
 | 80 | An Orca automation with a shell precheck waits on outside work for free and wakes the coordinator once it is done | **TRUE.** | 2026-12-04, Orca 1.4.288. A per-minute automation in the chief's workspace, provider Claude with `--model claude-haiku-5-5`, precheck `[ -e flag ] && [ ! -e fired ] && touch fired`. Before the flag: `skipped_precheck`, no model run. After it: one run, whose Haiku sent the chief a handoff that woke its chat (about $0.015 at API prices, 123k tokens, mostly cache). The next tick was `skipped_precheck` again, so the marker made it fire once. The run left its terminal open until closed by hand. |
 | 81 | Orca's pull request card wakes the agent in the chat that opened the pull request | **FALSE, seen once.** | 2026-12-04, Orca 1.4.288, PR #136 of this repo, opened with `gh pr create` from a Claude chat. After a push, Orca saw the new head as pending, then wrote the CI success as a `status` item (`presentation: pull-request-event`) and marked it delivered while the chat was idle; no turn started, and a 7-minute fallback woke the chat instead. The card is for the person; the crew waits on checks like any long command. |
-
-## Pending tests
-
-| # | Hypothesis | How to test | Risk |
-|---|-----------|------------|------|
-| 30 | With `precomputeCompactionEnabled`, a later `$.session.compact({ instructions })` reuses a summary precomputed without the instructions | Grow a session toward the threshold in small steps, wait for a `session.compact` with trigger `precompute`, then compact with marker instructions; the marker missing, or `usage` absent, means reuse. Not reproduced on 2026-10-10: with a 100k window, two 8k steps took the context from 58k to 66.7k (threshold 67k), and no precompute fired. cc-wrap-up skips `precompute` while a prep result is pending, so this does not block it | Low: small context on Haiku |
-| 6 | Does `/model` toggle alone (without sending a message) kill cache? | In a fresh small-context session: switch Opus->Sonnet->Opus without sending any message on Sonnet, then measure cache_hit | Low: no msg sent means no API call on Sonnet |
-| 7 | `/compact` partially invalidates cache (messages portion, not system) | Run `/compact`, measure cache_hit on next turn. If >0% but <previous, it's partial | Medium: compaction itself costs tokens |
-| 8 | Editing CLAUDE.md mid-session kills cache | Edit a trivial line in CLAUDE.md, measure next turn cache_hit | High: full rebuild if confirmed |
-| 9 | Adding/removing MCP tool mid-session kills cache | Toggle an MCP server via `/mcp`, measure cache_hit | High: full rebuild if confirmed |
-| 10 | Subagent spawning cost | Spawn a haiku subagent, measure parent's cache_hit before/after + subagent's own cache_creation | Low: subagents are isolated |
-| 11 | `/rewind` invalidates cache | Rewind one turn, measure cache_hit | Medium |
-| 12 | Image/screenshot token accumulation | Send 5 screenshots in sequence, measure context growth per image | Low |
-| 13 | Thinking tokens visible in transcript | Compare `output_tokens` in JSONL with visible output length, quantify the gap | None: read-only |
-| 14 | Multiple tool calls in one turn vs separate turns | Do 5 reads in one turn vs 5 reads across 5 turns, compare total cache_creation | Low |
-| 15 | `/clear` + restart vs resume cost | `/clear` then start fresh vs `--resume`, compare total cache_creation | Medium |
-| 19 | Idle keepalive pings still cost no Max-plan quota on the current model (re-checks #1; gates any idle cap in cc-keepwarm, which keeps an idle session warm until it closes) | Note the 5h % in `/usage`, let about 10 ticks fire on a large idle session, check again. If it did not move, an idle cap would trade free pings for a cache write that does cost quota, so add it only as an opt-in for API-key users. If it moved, cap idle pings at about 19 ticks, since the 1h cache write costs 2x the input rate | Low: one idle session |
-
-## How to add a new test
-
-1. Add a row to **Pending tests** with a falsifiable hypothesis, a concrete how-to, and a risk estimate.
-2. Run the test; capture numbers (cache_hit %, input_tokens, cache_creation_input_tokens, 5h window delta).
-3. Move the row to **Verified findings** with the result and the data that backs it.
