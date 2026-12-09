@@ -8,7 +8,7 @@ Edit the skill in `.agents/skills/<name>/` and ship the change in a pull request
 - `bin/crew` runs the shared commands `crew plans`, `crew review` and `crew feedback`. Keep a command’s implementation and review prompts in `bin/`. After Orca delivers a review, run `crew review collect <folder>` and read the saved answer.
 - `hooks/` holds role reminders and the event declarations in `claude.json`, `codex.json` and `antigravity.json`. Each fragment uses the host’s format and names its scripts relative to the repository root. Chezmoi installs the Claude fragment. The installer handles Codex and Antigravity. To trace a live reminder, put the expected text in `~/.agents/.crew/hook-marker` and remove the file after the check.
 - `orca/` holds the crew plans panel. Raise the version in `orca/orca-plugin.json` on every change under `orca/`. The installer updates the panel to a newer version and reinstalls the same version when its source points to another checkout. This is the only version in the release flow.
-- `tests/` holds the offline suites and fixtures. `docs/` holds historical designs and measurements. `evals/cc-crew/` holds the separate live crew experiments.
+- `tests/` holds the offline suites and fixtures. `docs/` holds the crew's design and past measurements. `evals/crew-cases.md` holds scenarios to replay live after a change to a role.
 
 ## Testing and shipping
 
