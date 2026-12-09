@@ -2,8 +2,9 @@
 # Offline checks for close's scripts. stop-self.sh: no-op outside a background session, and
 # in one, `claude stop <id>` runs only after the turn leaves the working state.
 # tidy-worktree.sh: against a fake orca that answers with a real `orca worktree list --json`
-# reply, a merged worktree Orca manages is left to Orca, a merged one it
-# does not manage is removed with its branch, and a failed or cut-short lookup removes nothing.
+# reply, a merged clean Orca workspace is removed through `orca worktree rm` (and a branch
+# Orca keeps is deleted), the one hosting the session and a dirty one are left, a merged one
+# Orca does not manage is removed with its branch, and a failed or cut-short lookup removes nothing.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 scripts="$here/../.agents/skills/close/scripts"
@@ -45,7 +46,7 @@ export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1
 main="$tmp/main"
 git init -q -b main "$main"
 git -C "$main" commit -q --allow-empty -m one
-for b in managed free open lookup-fails cut-short host incomplete remote; do
+for b in managed kept-branch dirty free open lookup-fails cut-short host incomplete remote; do
   git -C "$main" worktree add -q -b "feat/$b" "$tmp/wt/$b"
   git -C "$tmp/wt/$b" commit -q --allow-empty -m "$b"
   [ "$b" = open ] || git -C "$main" merge -q --ff-only "feat/$b"
@@ -56,10 +57,23 @@ done
 export ORCA_CLI_COMMAND="$here/fixtures/orca-worktree-list.py"
 export ORCA_TEST_MANAGED="$tmp/wt/managed" ORCA_TEST_PARENT="$tmp/wt/free" ORCA_TEST_MAIN="$main"
 
-out=$(bash "$scripts/tidy-worktree.sh" "$tmp/wt/managed" main); rc=$?
-check "managed: exit 0" '[ $rc -eq 0 ]'
-check "managed: left to Orca's cleanup" '[[ "$out" == *"Orca'"'"'s workspace cleanup"* ]]'
-check "managed: worktree and branch kept" '[ -d "$tmp/wt/managed" ] && git -C "$main" rev-parse -q --verify feat/managed >/dev/null'
+export ORCA_TEST_CALLS="$tmp/orca-calls"
+out=$(cd "$tmp/wt/managed" && bash "$scripts/tidy-worktree.sh" . main); rc=$?
+check "managed hosting the session: exit 0" '[ $rc -eq 0 ]'
+check "managed hosting the session: left to Orca's cleanup" '[[ "$out" == *"Orca'"'"'s workspace cleanup: it hosts this session"* ]]'
+check "managed hosting the session: worktree and branch kept" '[ -d "$tmp/wt/managed" ] && git -C "$main" rev-parse -q --verify feat/managed >/dev/null'
+
+out=$(bash "$scripts/tidy-worktree.sh" "$tmp/wt/managed" main)
+check "managed merged child: says removed through Orca" '[[ "$out" == "removed $tmp/wt/managed and branch feat/managed"*"through Orca"* ]]'
+check "managed merged child: removed by orca worktree rm" '[ "$(cat "$ORCA_TEST_CALLS")" = "worktree rm --worktree id:527134af-28fd-43dd-b4cd-ebbc4b8805a3::$tmp/wt/managed --delete-branch" ]'
+check "managed merged child: worktree and branch gone" '[ ! -d "$tmp/wt/managed" ] && ! git -C "$main" rev-parse -q --verify feat/managed >/dev/null'
+
+out=$(FAKE_ORCA=keep-branch ORCA_TEST_MANAGED="$tmp/wt/kept-branch" bash "$scripts/tidy-worktree.sh" "$tmp/wt/kept-branch" main)
+check "branch Orca keeps: deleted once merged" '[[ "$out" == "removed $tmp/wt/kept-branch and branch feat/kept-branch"* ]] && ! git -C "$main" rev-parse -q --verify feat/kept-branch >/dev/null'
+
+touch "$tmp/wt/dirty/scratch"
+out=$(ORCA_TEST_MANAGED="$tmp/wt/dirty" bash "$scripts/tidy-worktree.sh" "$tmp/wt/dirty" main)
+check "managed dirty: left, says why" '[[ "$out" == *"uncommitted or untracked changes"* ]] && [ -d "$tmp/wt/dirty" ]'
 
 out=$(cd "$tmp/wt/free" && bash "$scripts/tidy-worktree.sh" . main)
 check "unmanaged merged: says removed" '[[ "$out" == removed* ]]'
