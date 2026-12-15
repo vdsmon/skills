@@ -56,7 +56,7 @@ Update the latest checkpoint in place or add a dated entry to the log. Use the e
 
 - Goal and finish condition, role path, original instruction and latest changes to scope.
 - Current owner, Run and revision, completed work with evidence, open workers or gates with IDs, who receives the next wake and what to check on it.
-- In Orca, the lead session and workspace, registration receipt for this Run or question, and each pending decision's reference and original message ID.
+- In Orca, the lead session and workspace, registration receipt for this Run or question, pending decisions with original message IDs, and the last round's reference and notice receipt.
 - Limits, usage so far and remaining allowance. Separate a user stop or approval requirement from a prerequisite still being checked.
 - Next check, action on success, action on failure and any independent work that can proceed.
 

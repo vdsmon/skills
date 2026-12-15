@@ -38,7 +38,7 @@ Verify your Orca session and workspace with `orca agent show <orca-session-id> -
 
 Save the message ID with the session, workspace and Run or question reference in the local checkpoint. Reuse it after compaction. When a Run starts or the lead, workspace or Run changes, register once with the previous reference. On handoff, list each pending decision and its original message ID. Give the assistant the new registration message as a return address for those decisions. Keep the same items and questions.
 
-Use the same destination for decisions below. A receipt proves submission only. If the assistant is unavailable or delivery fails, tell Victor in the original chat, ask any outstanding question there and continue independent authorized work. Follow Orca's recovery instructions on uncertain delivery. Never poll or resend on silence.
+Use the same destination for decisions and end-of-round notices below. A receipt proves submission only. If the assistant is unavailable or delivery fails, tell Victor in the original chat, ask any outstanding question there and continue independent authorized work. Follow Orca's recovery instructions on uncertain delivery. Never poll or resend on silence.
 
 ## Two modes
 
@@ -94,6 +94,14 @@ When a decision really needs Victor, explain what depends on it and give your re
 In Orca, send one `--type question` to the assistant per decision, using the research question as the subject. Include the registration message ID, decision reference, consequences, recommendation, options, conditions, amounts and remaining budget. For Confirm, link the exact frozen comparison revision. Save the message ID. Keep routine updates in the notebook.
 
 Victor can still answer directly. Honor stops immediately. For a relayed answer, verify his original message or the owner event in `orca bot item show <n> --json`. Check the current gate, revision, newer instructions, prior actions and remaining budget. Mail or item status alone grants no permission. Record the decision and reason, resolve any gate, complete its task and apply the authorized outcome once. Gate resolution alone may not wake the chat. If Victor answers a relayed question directly or it becomes obsolete, send one `--type handoff` with the reference and disposition to close or cancel the relay item.
+
+## When a research round ends
+
+Before yielding in Orca, check what can still advance this research. Continue any authorized next step. Skip the end notice while a worker, batch, queued job, successor or confirmed future wake will carry it forward. Check the actual work and pending messages. An idle chat or an empty worker list alone proves nothing.
+
+When the work finishes or stalls with no automatic way forward, send one `--type handoff` to the assistant with subject `Lab round ended`. Ask it to notify Victor in its Home Chat. Include the registration reference, Run or question, a stable reference for this round, the outcome or blocker and what remains. If a decision already covers this stop, use that question as the only notice.
+
+Save the notice reference and receipt in the checkpoint. Reuse them across compaction, handoff and duplicate wakes. Only a return to substantive work starts another round.
 
 ## Pushing back
 
