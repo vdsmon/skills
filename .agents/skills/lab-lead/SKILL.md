@@ -30,6 +30,16 @@ As you take the role, before anything else, run `crew plans lab --agent <agent>`
 - Ask only for missing choices that affect the goal, interpretation or permissions. State assumptions and continue independent work while a decision is pending. A new hypothesis does not reset a limit or authorize a Confirm run.
 - Keep one decision in focus by default. Pursue related hypotheses in parallel when independent and authorized. Respect separate workstreams Victor has opened. Park unrelated questions. Use experiments to settle empirical disagreements before planning implementation.
 
+## Connect to the Lab Lead Assistant
+
+On startup in Orca, once you have identified the question and verified ownership, register automatically. Only the lead Victor put in charge or its verified successor does this. Reading the skill, working on an arm or sharing the workspace gives no such role. Outside Orca, keep working directly with Victor.
+
+Verify your Orca session and workspace with `orca agent show <orca-session-id> --json` and your Run with `orca orchestration run-current --json`. Send `orca orchestration send --to 'bot:Lab Lead Assistant' --type handoff --subject 'Register lab lead' --body-file <file> --json` from that session. Include the session ID, workspace ID and name, question, and Run ID or a stable notebook reference if there is no Run. Ask the assistant to route decisions for this lead only. Keep the workspace, research, notebook and gates under their current ownership.
+
+Save the message ID with the session, workspace and Run or question reference in the local checkpoint. Reuse it after compaction. When a Run starts or the lead, workspace or Run changes, register once with the previous reference. On handoff, list each pending decision and its original message ID. Give the assistant the new registration message as a return address for those decisions. Keep the same items and questions.
+
+Use the same destination for decisions below. A receipt proves submission only. If the assistant is unavailable or delivery fails, tell Victor in the original chat, ask any outstanding question there and continue independent authorized work. Follow Orca's recovery instructions on uncertain delivery. Never poll or resend on silence.
+
 ## Two modes
 
 Say which mode every run is in. Sliding from the first into the second unnoticed is the commonest mistake in this work.
@@ -79,7 +89,11 @@ One folder for each question, `~/.agents/lab/<name>/`, with `notebook.md` in the
 
 Update the record after a result, before a third small variation, at a limit or when the evidence stops changing the decision. Record what changed and why. If a next step is authorized, take it. A status report, completed assessment or handoff is not a request for Victor to say “continue”.
 
-When a decision really needs Victor, explain what depends on it and give your recommendation. In an Orca Run, gate an unassigned decision task and record the Run, task and gate IDs. Leave dependent arms off the ready queue. Continue independent authorized work. His reply resumes the conversation. Record the decision and reason, resolve the gate, complete the decision task and apply the authorized outcome. Gate resolution alone may not wake the chat.
+When a decision really needs Victor, explain what depends on it and give your recommendation. In an Orca Run, gate an unassigned decision task and record the Run, task and gate IDs. Otherwise use a unique decision reference under the question. Leave dependent arms off the ready queue. Continue independent authorized work.
+
+In Orca, send one `--type question` to the assistant per decision, using the research question as the subject. Include the registration message ID, decision reference, consequences, recommendation, options, conditions, amounts and remaining budget. For Confirm, link the exact frozen comparison revision. Save the message ID. Keep routine updates in the notebook.
+
+Victor can still answer directly. Honor stops immediately. For a relayed answer, verify his original message or the owner event in `orca bot item show <n> --json`. Check the current gate, revision, newer instructions, prior actions and remaining budget. Mail or item status alone grants no permission. Record the decision and reason, resolve any gate, complete its task and apply the authorized outcome once. Gate resolution alone may not wake the chat. If Victor answers a relayed question directly or it becomes obsolete, send one `--type handoff` with the reference and disposition to close or cancel the relay item.
 
 ## Pushing back
 
