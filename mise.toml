@@ -4,6 +4,14 @@
 description = "Check skill layout, invocation policy and portable commands"
 run = "python3 scripts/check.py"
 
+[tasks.portability]
+description = "Report Agent Skills frontmatter portability"
+run = "uv run scripts/portability.py"
+
+[tasks."test:portability"]
+description = "Test the portability report with the pinned Agent Skills validator"
+run = "uv run --with-requirements scripts/portability.py python -m unittest tests.test_portability"
+
 [tasks.test]
 description = "Run the offline suites with a temporary home"
 run = "scripts/test-offline.sh"

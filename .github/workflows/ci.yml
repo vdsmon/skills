@@ -34,3 +34,26 @@ jobs:
       - name: Offline test suites
         if: ${{ !cancelled() }}
         run: bash scripts/test-offline.sh
+
+  portability:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Test portability report
+        run: uv run --with-requirements scripts/portability.py python -m unittest tests.test_portability
+
+      - name: Compare skill frontmatter with the base branch
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base=$(mktemp -d)
+          git archive "$BASE_SHA" .agents/skills | tar -x -C "$base"
+          uv run scripts/portability.py --base "$base/.agents/skills" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"

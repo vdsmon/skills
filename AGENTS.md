@@ -14,4 +14,6 @@ Edit the skill in `.agents/skills/<name>/` and ship the change in a pull request
 
 Run `mise run verify` for layout, portable syntax and command references. Run `mise run test` for the offline suites and `mise run test:crew-panel` after a panel change. Live evals consume agent usage and run separately.
 
+Run `mise run portability` to check [Agent Skills frontmatter](https://agentskills.io/specification). CI shows the change in counts against the PR base. Portable headers pass as written. Adaptable headers pass after dropping `argument-hint` and folding `when_to_use` into the description in memory. Preserve harness-dependent fields such as invocation rules, tool lists and path filters. Only invalid headers or missing skills fail the report. It does not test runtime behavior. Both the report and `mise run test:portability` use `uv` to fetch a pinned copy of `skills-ref` on first run.
+
 To try an edit before merging, start a Codex or Antigravity chat in the worktree and invoke the skill by name. Tell a Claude chat to follow the edited SKILL.md by its path. The installed `crew` selects the branch copy when the current worktree belongs to this repository and provides `bin/crew`. Hooks use the same selection for the role text. Other worktrees and repositories use the installed copy.
