@@ -61,10 +61,17 @@ def classify(folder):
 
 
 def scan(root):
-    folders = sorted(path for path in root.iterdir() if path.is_dir())
-    if not folders:
+    skills = {}
+    for folder in sorted(root.iterdir()):
+        if not folder.is_dir():
+            continue
+        # A removed skill can leave only ignored Python bytecode behind.
+        if not any(path.is_file() and "__pycache__" not in path.parts for path in folder.rglob("*")):
+            continue
+        skills[folder.name] = classify(folder)
+    if not skills:
         sys.exit(f"No skills found in {root}")
-    return {folder.name: classify(folder) for folder in folders}
+    return skills
 
 
 def report(skills, base=None):

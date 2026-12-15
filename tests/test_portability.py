@@ -54,6 +54,15 @@ class PortabilityTest(unittest.TestCase):
                 self.file.write_text(f"---\n{header}\ndisable-model-invocation: true\n---\n")
                 self.assertEqual(classify(self.skill)[0], "invalid")
 
+    def test_removed_skill_with_only_bytecode_is_ignored(self):
+        self.header()
+        cache = self.root / "removed/scripts/__pycache__"
+        cache.mkdir(parents=True)
+        (cache / "helper.pyc").touch()
+        self.assertEqual(list(scan(self.root)), ["sample"])
+        (cache.parent / "helper.py").touch()
+        self.assertEqual(scan(self.root)["removed"][0], "invalid")
+
     def test_report_compares_counts_and_fails_only_for_invalid_skills(self):
         self.header()
         base = scan(self.root)
@@ -61,9 +70,10 @@ class PortabilityTest(unittest.TestCase):
         output = io.StringIO()
         with redirect_stdout(output):
             self.assertFalse(report(scan(self.root), base))
-            (self.root / "missing").mkdir()
+            self.file.unlink()
+            (self.skill / "notes.md").touch()
             self.assertTrue(report(scan(self.root)))
         self.assertIn("1/1 (+1 vs base)", output.getvalue())
         self.assertIn("0/1 (-1 vs base)", output.getvalue())
-        self.assertIn("missing", output.getvalue())
+        self.assertIn("SKILL.md", output.getvalue())
         self.assertIn("sample", output.getvalue())
