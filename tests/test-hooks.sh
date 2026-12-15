@@ -25,6 +25,8 @@ input() { # file, session, transcript, cwd, source or invocation number
 }
 mark() { mkdir -p "$CREW_HOME/chiefs" && : >"$CREW_HOME/chiefs/$1"; }
 labmark() { mkdir -p "$CREW_HOME/labs" && : >"$CREW_HOME/labs/$1"; }
+lab_body=$(sed -n '/^# Lab lead$/,$p' "$here/../.agents/skills/lab-lead/SKILL.md")
+has_lab_role() { [[ -n $lab_body && $1 == "<crew-lab>"*"$lab_body"$'\n'"</crew-lab>" ]]; }
 
 typed='{"type":"user","message":{"role":"user","content":"<command-message>chief-engineer</command-message>\n<command-name>/chief-engineer</command-name>"}}'
 printf '%s\n' "$typed" >"$tmp/chief.jsonl"
@@ -53,8 +55,7 @@ check "silent with the off switch" test -z "$(CREW_KEEP_CHIEF=0 claude s-typed "
 printf '%s\n' "${typed//chief-engineer/lab-lead}" >"$tmp/lab.jsonl"
 labmark claude-s-lab
 out=$(claude s-lab "$tmp/plain.jsonl")
-check "a lab lead gets its own role back after a compaction" bash -c "grep -q '^<crew-lab>' <<<\"\$1\" && test \"\$(tail -n 1 <<<\"\$1\")\" = '</crew-lab>'" _ "$out"
-check "with the lab lead's text, not the chief's" bash -c "grep -q '^# Lab lead' <<<\"\$1\" && ! grep -q '^# Chief engineer' <<<\"\$1\"" _ "$out"
+check "Claude receives the entire lab role including the resume instructions" has_lab_role "$out"
 check "a lab lead is silent on a start that is not a compaction" test -z "$(claude s-lab "$tmp/plain.jsonl" startup)"
 check "exits 0 without input" bash -c "bash '$hooks/keep-chief.sh' </dev/null"
 mkdir -p "$CREW_HOME/chiefs/claude-a"
@@ -122,7 +123,8 @@ check "so no second copy follows on the prompt" test -z "$(prompt 019a-cx)"
 labmark codex-019a-lab
 postcompact 019a-lab >/dev/null
 out=$(prompt 019a-lab | context UserPromptSubmit)
-check "a marked Codex lab lead gets its role back too, after /compact" bash -c "grep -q '^<crew-lab>' <<<\"\$1\" && grep -q '^# Lab lead' <<<\"\$1\"" _ "$out"
+check "Codex receives the entire lab role including the resume instructions" has_lab_role "$out"
+check "Codex delivers the lab role only once" test -z "$(prompt 019a-lab)"
 
 echo "--- no second copy for Claude Code, which runs the same events"
 cpost() { printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PostCompact","trigger":"manual"}' "$1" "$2" "$work" | bash "$hooks/keep-chief.sh"; }
