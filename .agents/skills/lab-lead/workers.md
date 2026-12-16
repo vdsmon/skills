@@ -2,7 +2,7 @@
 
 Follow [worker guidance](../builder/orca.md) and use only the brief for this job. Parallelize independent reads under standing permissions. Give each arm a separate child workspace and run, with model, effort, cost and stop recorded up front. Keep raw outputs outside disposable workspaces before cleanup. Review shared code with `crew review diff` on the combined change.
 
-Give each arm an observable end-to-end result. Ask what could be removed and which case would break. Follow up separately only if the answer would affect a decision. Record the dispatch and wake before yielding. On return verify the artifacts, record output paths and costs, then clean up.
+Give each arm an observable end-to-end result. Ask what could be removed and which case would break. Follow up separately only if the answer would affect a decision. Record the dispatch and wake before yielding. On return verify the artifacts, record output paths and costs, then [review the child workspace](SKILL.md#prepare-the-session).
 
 ## Briefs
 
