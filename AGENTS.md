@@ -1,6 +1,8 @@
 # Working on skills
 
-Edit the skill in `.agents/skills/<name>/`. Once the change lands on main, pull main in the main checkout and run `./install`. If it stops, follow the steps it prints. The installer links this checkout into the three agents’ skill directories and installs the crew command, hooks and Orca panel.
+Edit the skill in `.agents/skills/<name>/`. In this repository, merge your PRs automatically once checks pass and review findings are resolved, unless the user asks you to hold. Verify the PR still points to the commit you checked.
+
+Once the change lands on main, run `git pull --ff-only` and `./install` in the main checkout. If the installer stops, follow the steps it prints. It links this checkout into the three agents’ skill directories and installs the crew command, hooks and Orca panel.
 
 ## Layout
 
