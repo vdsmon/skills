@@ -51,7 +51,7 @@ python3 "<skill-base-dir>/scripts/pr_body_check.py" <body-file> --base <base>
 
 For a writing request alone, return the checked title and body. When the task includes opening or updating a PR, publish directly after the checks. Skip the confirmation round.
 
-- For a new PR, run `git push -u origin <branch>`, then `gh pr create --draft --title "<title>" --body-file <file>`. Open it as a draft unless the user says otherwise.
+- Open new PRs ready for review by default. Run `git push -u origin <branch>`, then `gh pr create --title "<title>" --body-file <file>`. Add `--draft` only when the user explicitly requests a draft.
 - For an existing PR, run `gh pr edit <n> --body-file <file>`, plus `--title` if it changed. Push commits only when the task includes shipping those changes.
 
 Report the PR URL in one line.
