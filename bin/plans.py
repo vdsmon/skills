@@ -12,6 +12,7 @@ Usage:
   crew plans close <plan.md> <done|dropped> <sentence...>
   crew plans chief                       (run by a session as it takes the chief engineer's role)
   crew plans lab                         (run by a session as it takes the lab lead's role)
+  crew plans lab --agent codex --notebook <path>  (bind the current Orca lead to one research notebook)
   crew plans report                      (the plans under way in this repository)
   crew plans report --all --json         (every plan under way, as the crew's Orca panel reads them)
 
@@ -984,6 +985,15 @@ def main(argv):
     try:
         if command == "report" and rest in ([], ["--all", "--json"]):
             print(report_json(everywhere=True) if rest else report(session))
+            return 0
+        if command == "lab" and len(rest) == 2 and rest[0] == "--notebook" and session and session[0] == "codex":
+            from lab_compact import bind
+            try:
+                folder = bind(session[1], rest[1])
+            except (ValueError, OSError) as err:
+                raise Unusable(f"cannot bind lab checkpoints: {err}")
+            mark(command, session)
+            print(f"{shown(session)}: lab lead, checkpoints in {folder}")
             return 0
         if command in ROLES and not rest:
             marker = mark(command, session)
