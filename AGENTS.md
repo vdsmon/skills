@@ -2,6 +2,8 @@
 
 Edit the skill in `.agents/skills/<name>/`. In this repository, merge your PRs automatically once checks pass and review findings are resolved, unless the user asks you to hold. Verify the PR still points to the commit you checked.
 
+If GitHub reports that no hosted runner picked up a job and no steps ran, skip that job and merge without waiting for a retry. This exception never covers a failed test.
+
 Once the change lands on main, run `git pull --ff-only` and `./install` in the main checkout. If the installer stops, follow the steps it prints. It links this checkout into the three agents’ skill directories and installs the crew command, hooks and Orca panel.
 
 ## Layout
