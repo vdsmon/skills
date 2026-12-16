@@ -1,7 +1,7 @@
 ---
 name: open-pr
 argument-hint: "[PR number to rewrite]"
-description: Writes a short, plain pull request description, checks it with a script, shows it to the user, and only after a yes pushes and opens or updates the PR with gh.
+description: Writes and checks a short pull request description. When the task includes publishing, pushes the branch and opens or updates the PR with gh.
 when_to_use: >-
   Use when the user asks to open, create, raise or draft a pull request, says a
   branch is ready for review, or asks to write, rewrite, shorten or fix a PR
@@ -21,9 +21,9 @@ A PR description has one reader: a teammate with a minute to spare. They want to
 3. Find the repo's check command in `AGENTS.md` or `CLAUDE.md`, else in `.github/workflows/`. Run it. If it fails, stop and report: a good description does not fix red code.
 4. Updating a PR (a number was given, or the branch already has one): read the current body with `gh pr view <n> --json body`. A section between `<!-- NAME -->` and `<!-- /NAME -->` markers belongs to a bot, such as a review summary. Keep it byte for byte at the end of the new body.
 
-## 2. Ask only what the diff cannot show
+## 2. Find the reason for the change
 
-Most of the story is in the conversation and the commits. In one message, ask the user only for what is still missing: what asked for this change (a review, a decision, a bug, a run result), and what stays open and who decides it. Do not ask what you already know.
+Use the conversation and commits to explain why the change is needed and what remains open. Omit details you cannot establish. Ask only if a missing decision changes what to publish.
 
 ## 3. Write the title and the body
 
@@ -47,14 +47,12 @@ python3 "<skill-base-dir>/scripts/pr_body_check.py" <body-file> --base <base>
 2. If you can start a subagent, give it only the title and the body, with no diff and no repo access, and ask: what changes, why, what must I do, what is unfinished, and which sentences did you read twice. Fix what it got wrong or found hard. Skip this for a body under about 100 words.
 3. Run the check again after any edit.
 
-## 6. Show it, then publish
+## 6. Deliver the requested result
 
-Show the user the title and the body exactly as they will appear.
+For a writing request alone, return the checked title and body. When the task includes opening or updating a PR, publish directly after the checks. Skip the confirmation round.
 
-Wait for a clear yes. That yes covers this push and this PR, nothing more.
-
-- New PR: `git push -u origin <branch>`, then `gh pr create --draft --title "<title>" --body-file <file>`. Open it as a draft unless the user says otherwise.
-- Existing PR: `gh pr edit <n> --body-file <file>`, plus `--title` if it changed. Push new commits only if the user asked for that too.
+- For a new PR, run `git push -u origin <branch>`, then `gh pr create --draft --title "<title>" --body-file <file>`. Open it as a draft unless the user says otherwise.
+- For an existing PR, run `gh pr edit <n> --body-file <file>`, plus `--title` if it changed. Push commits only when the task includes shipping those changes.
 
 Report the PR URL in one line.
 

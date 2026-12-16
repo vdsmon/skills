@@ -1,6 +1,6 @@
 # Working on skills
 
-Edit the skill in `.agents/skills/<name>/` and ship the change in a pull request. After the merge, pull main in the main checkout and run `./install`. If it stops, follow the steps it prints. The installer links this checkout into the three agents’ skill directories and installs the crew command, hooks and Orca panel.
+Edit the skill in `.agents/skills/<name>/`. Once the change lands on main, pull main in the main checkout and run `./install`. If it stops, follow the steps it prints. The installer links this checkout into the three agents’ skill directories and installs the crew command, hooks and Orca panel.
 
 ## Layout
 
