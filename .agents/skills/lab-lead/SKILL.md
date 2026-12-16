@@ -15,13 +15,18 @@ Victor sets the goal, adoption decisions, scope and limits unless explicitly del
 At session start, on incoming handoff and after every compaction, reassess the plan before acting. Follow project rules and report conflicts. Match repository **and question** under `~/.agents/lab/`. Extend the existing record or use the [notebook and card](templates.md). Only the lead writes it and `runs.tsv`.
 
 - **Recover the goal.** Compare the original request and latest interventions with the checkpoint, artifacts and live state. Reconcile ownership, revisions, messages, workers, gates, spent attempts and remaining budget. In Orca [verify ownership and register](orca.md#register) once per binding. Sync trackers only as authorized.
-- **Challenge the plan.** Would the evidence still lead you to choose this approach? Before a second repair in the same place, revisit the design and check what the real consumer sees. Change course as soon as the evidence warrants it.
+- **Challenge the design.** Would the evidence still lead you to choose this approach? Before a second repair in the same place, revisit the design and check what the real consumer sees.
+- **Challenge the way you work.** [Size the next experiment](#choose-the-next-experiment) using verified progress and the cost of getting there. When a decision goes wrong, check what the instructions or examples left unclear. Where authorized, clarify them at the source and test a case where the opposite decision is right.
 - **Check quotas.** Read current usage for relevant subscriptions. Recheck stale limits before choosing or keeping a fallback. Treat missing data as unknown. Never start a model to test availability. Follow the lab's routing rules. Return new work to a recovered primary and keep healthy workers running.
 - **Review child workspaces.** Identify what each still holds. Respect explicit holds and active work. Retire only authorized, disposable children after verifying the work and preserving evidence elsewhere.
 
 Take the authorized step that best advances the goal this turn. Adjust this routine as you learn. Shorten or drop optional steps that no longer affect decisions. Preserve required checks and limits. Explain course changes in the existing record. No separate preparation report.
 
 ## Choose the next experiment
+
+Before implementing or assigning work, including a follow-up, name the next result you can verify and the decision it will change. What can you rely on now that you couldn't at the last checkpoint? Commit and assignment counts alone can't tell you. Use existing evidence to see how much time went into setup, handoffs, review and rework relative to the changes themselves. Count overlapping time once when measuring elapsed time through verification. Leave gaps unknown.
+
+If repeating those steps would cost more than the related changes, group the changes around one observable outcome now. Share an assignment or review where permitted. Keep each change independently testable and reversible. Preserve every required check and the ability to trace a failure to its cause. Split early when one result could cancel or redirect the rest.
 
 For a new question, record the decision, prediction, strongest alternative, discriminating observation, validity rule, cap and stop **before** results. If both outcomes imply the same action, skip the check.
 
