@@ -1,0 +1,13 @@
+#!/bin/sh
+# The role is selected after app-server starts, often during the first turn.
+binary=$(command -v codex) || exit 127
+if [ "$ORCA_STRUCTURED_SESSION" = 1 ] && [ -n "$ORCA_AGENT_SESSION_ID" ] &&
+   [ -n "$ORCA_PROVIDER_TREE" ] && [ -x "$ORCA_CLI_COMMAND" ] &&
+   [ -r "${0%/*}/lab_compact.py" ] && command -v python3 >/dev/null; then
+    for arg do
+        if [ "$arg" = app-server ]; then
+            exec python3 -IB "${0%/*}/lab_compact.py" "$binary" "$@"
+        fi
+    done
+fi
+exec "$binary" "$@"
