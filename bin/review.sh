@@ -308,6 +308,7 @@ cmd_diff() {
     fi
   fi
   commit_writers "$repo" "$fork_sha" "$head_sha"
+  [ -n "$wrote" ] || fail "no diff writer found: check the revision range or pass --wrote <agent>"
   folder=$(new_folder "$out" diff) || exit 4
   { printf '%s\n' "$principle" > "$folder/principle.md" && printf '%s\n' "$wrote" > "$folder/wrote"; } \
     || fail "cannot write into $folder"

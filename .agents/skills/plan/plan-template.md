@@ -4,7 +4,7 @@ Phase: grilling. <grilling, awaiting approval, building, done or dropped, then o
 Waiting on: <who or what>: <what for; this line is there only while the plan cannot move>
 Repository: <written by crew plans hold>
 Held by: <written by crew plans hold>
-Page: <the page's link>
+Page: <omit this line unless there is a published link>
 
 ## Principle
 
@@ -59,7 +59,7 @@ Done means: Rung <n>.
 
 - For: <where the change is used once it lands>.
 - Where: <...>
-- Work, in order: <the combined diff to the reviewer; the push; the pull request and its checks; the merge, by the repository's rule; what the repository needs after it>.
+- Work, in order: <the combined diff to the reviewer; the push and verification on the target, including a pull request, checks and merge where required, and post-delivery steps>.
 - Done when: <...>
 - After: Work item 1.
 

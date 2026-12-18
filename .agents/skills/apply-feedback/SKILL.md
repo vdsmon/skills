@@ -10,6 +10,8 @@ The user wants to act on what was filed about the crew with `/feedback`. This is
 
 Run it in the repository where the crew is built, the one that holds `bin/crew`. Anywhere else, say so and stop: the crew's texts can only be changed and shipped from there.
 
+Follow this repository’s AGENTS.md. Start with a clean checkout on main and run `git pull --ff-only` before assessing the current text.
+
 ## 1. Read the ledger
 
 ```bash
@@ -40,7 +42,7 @@ Change nothing before his ruling on that group.
 - **Change:** write it once per cause, in the place where a text written from scratch would say it, not as a patch added at the end. Show him the new wording, and ship it on his yes. An entry that shows a real failure is a ready test case: add it as a row to `evals/crew-cases.md` in this repository.
 - **Move:** write it in its new home only on his yes to the exact text.
 
-Follow this repository’s AGENTS.md. Start on clean, current main with `git pull --ff-only`, run `mise run test` and affected offline suites, commit the agreed changes and `git push origin main`. Verify the remote commit and run `./install` in the main checkout.
+Run `mise run test` and affected offline suites, commit the agreed changes and `git push origin main`. Verify the remote commit and run `./install` in the main checkout.
 
 ## 5. Close the entries
 

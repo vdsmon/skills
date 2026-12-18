@@ -66,6 +66,7 @@ rm -f "$log"
 out=$(claude s-marked "$tmp/plain.jsonl")
 report_end=$(grep -nxF '</crew-plans>' <<<"$out" | cut -d: -f1)
 role_start=$(grep -nx '# Chief engineer' <<<"$out" | cut -d: -f1)
+check "normal report and role fit in Claude context" test "${#out}" -lt 10000
 check "the opening report comes before the role" test "${report_end:-0}" -gt 0 -a "${report_end:-0}" -lt "${role_start:-0}"
 check "and within Claude Code's 2,000-character preview" test "$(head -n "${report_end:-0}" <<<"$out" | wc -c)" -lt 2000
 check "the header names the role's file to read it whole" grep -qF "read it whole from $(cd "$here/.." && pwd)/.agents/skills/chief-engineer/SKILL.md" <<<"$out"
@@ -79,6 +80,9 @@ rm -f "$log"
 claude s-plain "$tmp/plain.jsonl" >/dev/null
 check "nothing delivered, nothing logged" test ! -e "$log"
 
+printf '# kettle\n\nPhase: building.\nWaiting on: Victor: %12000d\nRepository: %s\nHeld by: claude s-marked\n' 1 "$work" >"$tmp/plans/kettle/plan.md"
+out=$(claude s-marked "$tmp/plain.jsonl")
+check "oversized report yields to a complete role and an explicit report command" bash -c 'test "${#1}" -lt 10000 && grep -q "crew plans report --agent claude" <<<"$1" && grep -qx "## After a compaction" <<<"$1" && grep -qx "</crew-chief>" <<<"$1"' _ "$out"
 echo "--- keep-chief, Codex"
 codex() { # session, [source]
   input codex-session-start.json "$1" "$tmp/rollout.jsonl" "$work" "${2:-compact}" | bash "$hooks/keep-chief.sh"
@@ -139,6 +143,7 @@ agy() { # conversation, [invocation number]
 }
 reminder() { python3 -c 'import json, sys; sys.stdout.write(json.load(sys.stdin)["injectSteps"][0]["systemMessage"]["systemMessage"])'; }
 mark antigravity-c2cb-ag
+check "compact events never restore an Antigravity conversation" test -z "$(claude c2cb-ag "$tmp/plain.jsonl")"
 rm -f "$log"
 out=$(agy c2cb-ag | reminder)
 check "a marked Antigravity chief gets the one-line reminder as a system message" grep -qx "<crew-chief>You are the chief engineer on Victor's crew; if the role text is no longer in front of you, re-read it: .*/skills/chief-engineer/SKILL.md</crew-chief>" <<<"$out"

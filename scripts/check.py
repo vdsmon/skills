@@ -11,11 +11,43 @@ OLD_COMMAND = re.compile(r"\b(?:review\.sh|plans\.py|feedback\.sh)\b|\.\./\.\./s
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
 
 
+CREW = ("apply-feedback", "builder", "chief-engineer", "feedback", "grilling", "lab-lead", "plan")
+
+
+def prose(path):
+    return re.sub(r"^```[^\n]*\n.*?^```[ \t]*$", "", path.read_text(), flags=re.M | re.S)
+
+
+def navigation():
+    for name in CREW:
+        for doc in sorted((SKILLS / name).rglob("*.md")):
+            body = prose(doc)
+            for link in re.findall(r"\]\(([^)]+)\)", body):
+                if re.match(r"\w+:", link):
+                    continue
+                path, _, anchor = link.partition("#")
+                target = doc.parent / path if path else doc
+                if not target.is_file():
+                    yield f"{doc.relative_to(ROOT)}: missing file {link}"
+                elif anchor:
+                    headings = re.findall(r"^#+ (.+)$", prose(target), re.M)
+                    if anchor not in [re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings]:
+                        yield f"{doc.relative_to(ROOT)}: missing heading {link}"
+            for script in re.findall(r"<skill-base-dir>/(scripts/[\w.-]+)", body):
+                if not (doc.parent / script).is_file():
+                    yield f"{doc.relative_to(ROOT)}: missing script {script}"
+
+    for skill, limit in (("chief-engineer", 7500), ("lab-lead", 7500), ("plan", 5500)):
+        if (SKILLS / skill / "SKILL.md").stat().st_size > limit:
+            yield f"{skill} entry exceeds {limit} bytes"
+
+
 def problems():
     link = ROOT / ".claude/skills"
     if not link.is_symlink() or link.resolve() != SKILLS or not SKILLS.is_dir():
         yield ".claude/skills must link to .agents/skills"
 
+    yield from navigation()
     names = set()
     for skill in sorted(SKILLS.glob("*/SKILL.md")):
         fields = skill.read_text().split("---", 2)

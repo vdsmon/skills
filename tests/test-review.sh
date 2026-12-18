@@ -294,6 +294,8 @@ check "a diff's writers come from its commits' Agent: trailers" '[ "$(cat "$dfol
 plan_with "$tmp/kettle-principle.md" "$tmp/plans/kettle/plan-built.md"
 run ok diff "$tmp/plans/kettle/plan-built.md" "$repo" "$base" "$head"
 check "a diff given the plan file is read against its principle, into reviews/ beside it" '[ "$rc" -eq 0 ] && cmp -s "$(dirname "$last")/principle.md" "$tmp/kettle-principle.md" && [ "$(dirname "$(dirname "$last")")" = "$tmp/plans/kettle/reviews" ]'
+run ok diff "$tmp/principle.md" "$repo" "$base" "$base" "$tmp/out"
+check "an empty range cannot start an uncollectable review" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ]'
 run ok diff "$tmp/principle.md" "$repo" "$base" no-such-rev "$tmp/out"
 check "unknown revision exits 4" '[ "$rc" -eq 4 ] && [ ! -e "$call" ]'
 # <base> has moved on since the branch was cut: its newer work is not this change's deletion.

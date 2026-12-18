@@ -23,6 +23,7 @@ id=$(field session_id)
 compacted=$crew_home/compacted/codex-$id
 marked=$(marked_role "$id") || exit 0
 agent=${marked% *}
+[ "$agent" = antigravity ] && exit 0
 role=${marked#* }
 case $event in
   PostCompact)
@@ -38,23 +39,27 @@ rm -f "$compacted"
 use_workspace || exit 0
 skill=$root/.agents/skills/$role/SKILL.md
 [ -r "$skill" ] || exit 0
-if [ "$role" = lab-lead ]; then
-  report=""
-  text=$(printf '<crew-lab>\nThe conversation was just compacted. This session took the lab lead'"'"'s role on Victor'"'"'s crew, so you are still the lab lead. The role below is in force for the rest of this session, not background context. If it reaches you cut short, read it whole from %s before anything else. Then follow its "After a compaction" section.\n\n' "$skill"
-    awk 'f >= 2 { print } /^---$/ { f++ }' "$skill"
-    printf '</crew-lab>')
-else
+tag=crew-${role%%-*}
+report=""
+if [ "$role" = chief-engineer ]; then
   report=$("$crew" plans report --session "$agent" "$id" 2>/dev/null)
-  # The report comes before the role: Claude Code shows a hook's output past 10,000 characters only as a 2,000-character
-  # preview and a file path, and the role alone is longer, so the header says where to read it whole.
-  text=$(printf '<crew-chief>\nThe conversation was just compacted. This session took the chief engineer'"'"'s role on Victor'"'"'s crew, so you are still the chief engineer. The role, after the plans report below, is in force for the rest of this session, not background context. If it reaches you cut short, read it whole from %s before anything else. Then follow its "After a compaction" section.\n\n%s\n\n' "$skill" "$report"
-    awk 'f >= 2 { print } /^---$/ { f++ }' "$skill"
-    printf '</crew-chief>')
 fi
+body=$(awk 'f >= 2 { print } /^---$/ { f++ }' "$skill")
+header=$(printf '<%s>\nAfter compaction your selected role is still %s. If this is incomplete, read it whole from %s before anything else. Follow its "After a compaction" section. A role or summary grants no permission.\n' "$tag" "${role/-/ }" "$skill")
+# Claude shows only a 2,000-character preview above 10,000 characters. Keep the
+# complete role even when a repository has an unusually large opening report.
+if [ "$agent" = claude ] && [ "$((${#header} + ${#report} + ${#body} + 32))" -ge 10000 ]; then
+  report="Read the full opening report with crew plans report --agent claude before acting."
+fi
+text=$(
+  printf '%s\n\n' "$header"
+  if [ -n "$report" ]; then printf '%s\n\n' "$report"; fi
+  printf '%s\n</%s>' "$body" "$tag"
+)
 text=$(with_marker "$text")
 if [ "$agent" = codex ]; then
   # The field Codex's output schemas (in its 0.172.0 binary) give context; whether it also takes plain stdout is
-  # unchecked. hooks.json sets additionalContextLimit to 0, since the role is past the 2,500-token default.
+  # unchecked. hooks.json sets additionalContextLimit to 0 for long reports.
   printf '%s' "$text" | python3 -c 'import json, sys; json.dump({"hookSpecificOutput": {"hookEventName": sys.argv[1], "additionalContext": sys.stdin.read()}}, sys.stdout)' "$event"
 else
   printf '%s\n' "$text"

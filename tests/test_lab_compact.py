@@ -16,22 +16,6 @@ sys.path.insert(0, str(BIN))
 import lab_compact as lab
 
 
-class Navigation(unittest.TestCase):
-    def test_lab_references(self):
-        skill = BIN.parent / ".agents/skills/lab-lead"
-        for doc in skill.glob("*.md"):
-            for link in re.findall(r"\]\(([^)]+)\)", doc.read_text()):
-                if link.startswith("https://"):
-                    continue
-                path, _, anchor = link.partition("#")
-                target = (doc.parent / path) if path else doc
-                with self.subTest(doc=doc.name, link=link):
-                    self.assertTrue(target.is_file())
-                    if anchor:
-                        headings = re.findall(r"^#+ (.+)$", target.read_text(), re.M)
-                        self.assertIn(anchor, [h.lower().replace(" ", "-") for h in headings])
-
-
 class Replay(unittest.TestCase):
     def setUp(self):
         root = TemporaryDirectory()
@@ -246,7 +230,11 @@ class Replay(unittest.TestCase):
         self.compact(40001)
         self.assertEqual(self.messages[-1][0], "handoff")
         self.assertIn(str(lab.skill_dir() / "SKILL.md"), self.messages[-1][1])
-        self.assertIn(str(lab.skill_dir() / "templates.md"), self.audit.notice)
+        template = lab.skill_dir() / "templates.md"
+        self.assertIn(str(template), self.audit.notice)
+        heading = re.search(r"and the (.+?) section in ", self.audit.notice)[1]
+        self.assertIn("## " + heading, template.read_text().splitlines())
+        self.assertTrue((lab.skill_dir() / "SKILL.md").is_file())
 
     def test_tied_work(self):
         self.compact(47000, "LOCAL")
