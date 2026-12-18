@@ -50,16 +50,24 @@ date	mode	arm	input	run_id	score	cost	status	note
 
 A run is one execution that gives a score. `status` is one of `ok`, `failed`, `timeout`, `did-not-run`, and a run that did not run stays in the table with its reason. A reading of saved outputs goes in the log, not here.
 
+## Experiment size
+
+For a long study, keep a short map in the existing record. For each milestone link dated evidence and its revision, what it proves, the missing observation and the decision it changes. Separate stand-ins from real runs and acceptance from downstream performance. Keep durable product decisions with the operation they govern.
+
+Compare verified progress with elapsed time through setup, review, handoffs, retries and cleanup. Count overlap once and mark unknowns. Group expensive repeated setup around one observable outcome. Split when an early result could cancel later work. Keep checks independently testable.
+
+Before a second repair revisit the design and inspect what the consumer receives. Before a third variation explain what the first two taught. Change the explanation, measure or scope of the probe within authorization, or drop the line and pursue the broader goal. Where unclear instructions caused the error, improve them at the source when authorized and test the opposite case. Removing a required check needs proof of full redundancy and permission.
+
 ## Validate the measure
 
 Trace a real input through the intended stage. Check what the model and judge actually see. Establish repeat noise, sensitivity to a known improvement and a planted failure. Validate proxies on unseen cases against real outcomes before acting on them. Measure silently first if needed. Compute what code can decide.
 
 ## Continuation
 
-Update the latest checkpoint in place or add a dated entry to the log. Use the existing project record. Include only what the next lead needs to act.
+Update the latest checkpoint in place or add a dated entry to the log. Use the existing project record. Link the current milestone and evidence instead of copying the log.
 
 - Goal and finish condition, role path, original instruction and latest changes to scope and any project-specific instructions for resuming.
-- Current owner, Run and revision, completed work with evidence, open workers or gates with IDs, who receives the next wake and what to check on it.
+- Current owner, Run and revision, completed work with evidence, temporary work and holds, open workers or gates with IDs, who receives the next wake and what to check on it.
 - In Orca, the lead session and workspace, registration receipt for this Run or question, pending decisions with original message IDs, and the last round's reference and notice receipt.
 - Limits, usage so far and remaining allowance. Separate a user stop or approval requirement from a prerequisite still being checked.
 - Last decision and why, what would reopen it, next check, action on success, action on failure and any independent work that can proceed.
