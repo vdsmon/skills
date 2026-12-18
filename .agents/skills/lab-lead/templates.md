@@ -1,6 +1,6 @@
 # Lab lead templates
 
-Where the project has its own card or tracker format, use that one and keep these for what it lacks.
+Use existing project records where available. Adapt these examples to the question. Preserve evidence and approvals in their original form.
 
 ## The notebook
 
@@ -17,7 +17,7 @@ Record: <the project's tracker entry and last synced revision, or "this file">
 
 - Question: <one sentence>
 - Decision: If we see <result>, we will <act>; otherwise we will <act>.
-- Mode: explore | confirm (the comparison is in comparison.md)
+- Outcome and floors: <consumer measure, denominator, hard limits and which criteria are still provisional>
 - Prediction: <what should happen, what else could explain it and which observation separates the two>
 - Cheapest probe: <what runs, on what, and what it cannot tell>
 - Cost cap: <for the whole question, set by Victor; "free runs only" until he sets one>
@@ -48,7 +48,7 @@ Record: <the project's tracker entry and last synced revision, or "this file">
 date	mode	arm	input	run_id	score	cost	status	note
 ```
 
-A run is one execution that gives a score. `status` is one of `ok`, `failed`, `timeout`, `did-not-run`, and a run that did not run stays in the table with its reason. A reading of saved outputs goes in the log, not here.
+Keep every planned attempt, including those without scores. Use `ok`, `failed`, `timeout` or `did-not-run`. Record refusals as failures with a reason. Link raw outputs and revisions and give every rerun its own ID. A reading of saved outputs goes in the log, not here.
 
 ## Experiment size
 
@@ -60,13 +60,13 @@ Before a second repair revisit the design and inspect what the consumer receives
 
 ## Validate the measure
 
-Trace a real input through the intended stage. Check what the model and judge actually see. Establish repeat noise, sensitivity to a known improvement and a planted failure. Validate proxies on unseen cases against real outcomes before acting on them. Measure silently first if needed. Compute what code can decide.
+Trace a real input through the intended stage. Check what the model and judge actually see. Establish repeat noise, sensitivity to a known improvement and a planted failure. Validate proxies on unseen cases against real outcomes before acting on them. Measure silently first if needed. Compute what code can decide. Retire a proxy that keeps improving without moving the consumer outcome. Inspect the first divergence before another variation.
 
 ## Continuation
 
 Update the latest checkpoint in place or add a dated entry to the log. Use the existing project record. Link the current milestone and evidence instead of copying the log.
 
-- Goal and finish condition, role path, original instruction and latest changes to scope and any project-specific instructions for resuming.
+- Goal, approved criteria and floors, provisional measures, role path, original instruction and latest changes to scope and any project-specific instructions for resuming.
 - Current owner, Run and revision, completed work with evidence, temporary work and holds, open workers or gates with IDs, who receives the next wake and what to check on it.
 - In Orca, the lead session and workspace, registration receipt for this Run or question, pending decisions with original message IDs, and the last round's reference and notice receipt.
 - Limits, usage so far and remaining allowance. Separate a user stop or approval requirement from a prerequisite still being checked.
