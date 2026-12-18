@@ -167,7 +167,9 @@ write(claude, claude_settings)
 assert not crew.exists()
 print("ok   missing and stale Claude hooks stop with the ordered recovery commands")
 
-skills = sorted((repo / ".agents/skills").iterdir())
+skills = sorted(path.parent for path in (repo / ".agents/skills").glob("*/SKILL.md"))
+# A removed skill can leave an ignored Python cache in a long-lived checkout.
+(repo / ".agents/skills/retired/scripts/__pycache__").mkdir(parents=True)
 collision = skill_homes[-1] / skills[-1].name
 collision.parent.mkdir(parents=True)
 collision.symlink_to(home / "foreign-skill")
@@ -193,6 +195,7 @@ foreign_link.symlink_to(home / "foreign-source")
 claude_before = claude.read_bytes(), claude.stat().st_mtime_ns
 assert "Linked" in install()
 for folder in skill_homes:
+    assert not os.path.lexists(folder / "retired")
     for skill in skills:
         assert (folder / skill.name).is_symlink() and (folder / skill.name).resolve(strict=True) == skill
 assert crew.is_symlink() and crew.resolve(strict=True) == repo / "bin/crew"
