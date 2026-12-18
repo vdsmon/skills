@@ -1,10 +1,8 @@
 # Working on skills
 
-Edit the skill in `.agents/skills/<name>/`. In this repository, merge your PRs automatically once checks pass and review findings are resolved, unless the user asks you to hold. Verify the PR still points to the commit you checked.
+Work directly on `main` in this repository. Start from a clean, current checkout with `git pull --ff-only`. Edit skills in `.agents/skills/<name>/`. Run `mise run test` locally, then commit the intended changes and push with `git push origin main`. Fix failures before pushing. Skip pull requests and remote CI unless explicitly requested.
 
-If GitHub reports that no hosted runner picked up a job and no steps ran, skip that job and merge without waiting for a retry. This exception never covers a failed test.
-
-Once the change lands on main, run `git pull --ff-only` and `./install` in the main checkout. If the installer stops, follow the steps it prints. It links this checkout into the three agents’ skill directories and installs the crew command, hooks and Orca panel.
+After pushing, run `./install` in the main checkout and follow any steps it prints. It links the skills into the three agents’ directories and installs the crew command, hooks and Orca panel.
 
 ## Layout
 
@@ -15,10 +13,6 @@ Once the change lands on main, run `git pull --ff-only` and `./install` in the m
 - `orca/` holds the crew plans panel. Raise the version in `orca/orca-plugin.json` on every change under `orca/`. The installer updates the panel to a newer version and reinstalls the same version when its source points to another checkout. This is the only version in the release flow.
 - `tests/` holds the offline suites and fixtures. `docs/` holds the crew's design and past measurements. `evals/crew-cases.md` holds scenarios to replay live after a change to a role.
 
-## Testing and shipping
+## Local checks
 
-Run `mise run verify` for layout, portable syntax and command references. Run `mise run test` for the offline suites and `mise run test:crew-panel` after a panel change. Live evals consume agent usage and run separately.
-
-Run `mise run portability` to check [Agent Skills frontmatter](https://agentskills.io/specification). CI shows the change in counts against the PR base. Portable headers pass as written. Adaptable headers pass after dropping `argument-hint` and folding `when_to_use` into the description in memory. Preserve harness-dependent fields such as invocation rules, tool lists and path filters. Only invalid headers or missing skills fail the report. It does not test runtime behavior. Both the report and `mise run test:portability` use `uv` to fetch a pinned copy of `skills-ref` on first run.
-
-To try an edit before merging, start a Codex or Antigravity chat in the worktree and invoke the skill by name. Tell a Claude chat to follow the edited SKILL.md by its path. The installed `crew` selects the branch copy when the current worktree belongs to this repository and provides `bin/crew`. Hooks use the same selection for the role text. Other worktrees and repositories use the installed copy.
+`mise run test` checks layout, invocation rules, command references and the Python tests. For changes outside that coverage, run the relevant suite in `tests/`. Use `mise run test:all` for all offline suites or `mise run test:crew-panel` for the Orca panel. Live evals consume agent usage and run separately.
