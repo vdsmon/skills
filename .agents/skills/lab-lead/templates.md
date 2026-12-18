@@ -56,11 +56,11 @@ For a long study, keep a short map in the existing record. For each milestone li
 
 Compare verified progress with elapsed time through setup, review, handoffs, retries and cleanup. Count overlap once and mark unknowns. Group expensive repeated setup around one observable outcome. Split when an early result could cancel later work. Keep checks independently testable.
 
-Before a second repair revisit the design and inspect what the consumer receives. Before a third variation explain what the first two taught. Change the explanation, measure or scope of the probe within authorization, or drop the line and pursue the broader goal. Where unclear instructions caused the error, improve them at the source when authorized and test the opposite case. Removing a required check needs proof of full redundancy and permission.
+Before a second repair revisit the design and inspect what the consumer receives. If the evidence invalidates the approach, apply the [course correction rule](SKILL.md#course-correction). Where unclear instructions caused the error, improve them at the source when authorized and test the opposite case. Removing a required check needs proof of full redundancy and permission.
 
 ## Validate the measure
 
-Trace a real input through the intended stage. Check what the model and judge actually see. Establish repeat noise, sensitivity to a known improvement and a planted failure. Validate proxies on unseen cases against real outcomes before acting on them. Measure silently first if needed. Compute what code can decide. Retire a proxy that keeps improving without moving the consumer outcome. Inspect the first divergence before another variation.
+Trace a real input through the intended stage. Check what the model and judge actually see. Establish repeat noise, sensitivity to a known improvement and a planted failure. Validate proxies on unseen cases against real outcomes before acting on them. Measure silently first if needed. Compute what code can decide. After two iterations without end-to-end improvement, inspect the first divergence. Retire a proxy that rewards progress the consumer never sees.
 
 ## Continuation
 
