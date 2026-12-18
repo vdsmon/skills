@@ -16,19 +16,8 @@ if type(value) is (int if sys.argv[1] == "invocationNum" else str):
 ' "$1"
 }
 
-# Prints "<agent> <role>" for the role marker that names this session (crew plans chief writes <crew home>/chiefs/<agent>-<id>
-# and crew plans lab <crew home>/labs/<agent>-<id> as a session takes the role) and returns 0, or returns 1. Session ids are
-# unique across agents, so the marker alone says which agent the hook runs under.
-marked_role() { # session id
-  local agent dir role
-  case $1 in '' | *[!A-Za-z0-9-]*) return 1 ;; esac
-  for dir in chiefs:chief-engineer labs:lab-lead; do
-    role=${dir#*:}
-    for agent in claude codex antigravity; do
-      [ -e "$crew_home/${dir%%:*}/$agent-$1" ] && { printf '%s %s\n' "$agent" "$role"; return 0; }
-    done
-  done
-  return 1
+marked_role() {
+  python3 -IB "$here/../bin/roles.py" "$1"
 }
 
 # Appends what a hook delivered to the model to <crew home>/hooks.log: a line with the time, the hook, the agent

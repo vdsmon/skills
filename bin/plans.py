@@ -25,7 +25,7 @@ A plan file's first lines sit between its "# " title and its first "## " heading
 Waiting on, Repository, Held by, Run, Page. Held by is "<agent> <id>". In a plan file the script
 writes those lines and the "## Progress" section and nothing else.
 
-chief and lab write the session's role marker, <crew home>/chiefs/<agent>-<id> or <crew home>/labs/<agent>-<id>,
+chief and lab replace the session's role marker, <crew home>/roles/<agent>-<id>,
 <crew home> being $CREW_HOME or ~/.agents/.crew, so each agent's hooks bring the role back after a compaction.
 
 report only reads: a file it cannot read is listed as not readable, never fatal, and the only
@@ -79,11 +79,6 @@ class Unusable(Exception):
 
 def plans_root():
     return Path(os.environ.get("CREW_PLANS") or str(Path.home() / ".agents" / "plans")).expanduser()
-
-
-def crew_home():
-    """The crew's own state beside the plans: the feedback ledger and the role markers."""
-    return Path(os.environ.get("CREW_HOME") or str(Path.home() / ".agents" / ".crew")).expanduser()
 
 
 def valid_name(name):
@@ -783,24 +778,6 @@ def cmd_close(plan, args, session):
         print("Unmerged branches and worktrees stay until Victor says to delete them.")
 
 
-# Each role's marker folder under <crew home>: the crew's hooks bring a marked session's role back after a compaction.
-ROLES = {"chief": "chiefs", "lab": "labs"}
-
-
-def mark(role, session, cwd=None):
-    """Mark the session as holding role. Only this command writes a marker: a builder that reads the report never
-    becomes a chief."""
-    if session is None:
-        raise Unusable(f"{role} needs the session: {NAMING}")
-    path = crew_home() / ROLES[role] / f"{session[0]}-{session[1]}"
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f"{iso(time.time())} {cwd or os.getcwd()}\n", encoding="utf-8")
-    except OSError as err:
-        raise Unusable(f"cannot write {path}: {err.strerror or err}")
-    return path
-
-
 # -- commands that only read -----------------------------------------------------------
 
 
@@ -973,6 +950,8 @@ def caller(args):
 
 
 def main(argv):
+    import roles
+
     try:
         session, args = caller(argv[1:])
     except Unusable as err:
@@ -992,11 +971,15 @@ def main(argv):
                 folder = bind(session[1], rest[1])
             except (ValueError, OSError) as err:
                 raise Unusable(f"cannot bind lab checkpoints: {err}")
-            mark(command, session)
             print(f"{shown(session)}: lab lead, checkpoints in {folder}")
             return 0
-        if command in ROLES and not rest:
-            marker = mark(command, session)
+        if command in roles.SKILLS and not rest:
+            if session is None:
+                raise Unusable(f"{command} needs the session: {NAMING}")
+            try:
+                marker = roles.select(*session, command)
+            except OSError as err:
+                raise Unusable(f"cannot mark role: {err}")
             print(f"{shown(session)}: {'chief engineer' if command == 'chief' else 'lab lead'}, marked in {marker}")
             return 0
         if command in WRITERS and rest:

@@ -59,7 +59,7 @@ class Replay(unittest.TestCase):
 
     def bind(self, book=None):
         subprocess.run([BIN / "crew", "plans", "lab", "--agent", "codex", "--notebook",
-                        book or self.notebook], check=True, stdout=subprocess.PIPE)
+                        book or self.notebook], check=True, capture_output=True)
 
     def send(self, method, **params):
         self.audit.incoming({"method": method, "params": {"threadId": self.tid, **params}})
@@ -158,14 +158,37 @@ class Replay(unittest.TestCase):
         self.assertIsNone(self.audit.stage)
         self.assertEqual(len(self.messages), 1)
 
-    def test_chief_cannot_take_binding(self):
+    def select(self, role):
+        subprocess.run([BIN / "crew", "plans", role, "--agent", "codex"], check=True, capture_output=True)
+
+    def test_switch_discards_authority(self):
+        self.select("chief")
+        self.request()
+        self.select("chief")
+        self.assertFalse(self.audit.bound())
+        self.select("lab")
+        self.assertIsNone(lab.current(self.session, self.tid))
         self.bind()
-        (self.root / "chiefs").mkdir()
-        (self.root / "chiefs" / f"codex-{self.tid}").touch()
-        with self.assertRaises(ValueError):
-            lab.bind(self.tid, self.notebook)
-        self.usage(244000)
-        self.assertFalse(self.messages)
+        self.finish()
+        self.assertFalse(self.rpc)
+        self.assertTrue(self.audit.bound())
+
+    def test_invalid_binding_preserves_role(self):
+        self.select("chief")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.bind(self.root / "missing")
+        self.assertEqual(lab.roles.read("codex", self.tid), ("chief", ""))
+
+    def test_legacy_binding_never_returns_after_switch(self):
+        tid = self.tid
+        record = json.dumps([self.session, tid, str(Path.cwd()), str(self.notebook)])
+        lab.roles.save(self.root / "labs" / f"codex-{tid}", "")
+        lab.roles.save(lab.state() / "threads" / tid, record)
+        lab.roles.save(lab.question(self.notebook) / "owner", record)
+        self.assertTrue(lab.current(self.session, tid))
+        self.select("chief")
+        self.select("lab")
+        self.assertIsNone(lab.current(self.session, tid))
 
     def test_interrupt(self):
         self.request()

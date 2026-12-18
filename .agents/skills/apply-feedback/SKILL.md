@@ -40,16 +40,16 @@ Change nothing before his ruling on that group.
 - **Change:** write it once per cause, in the place where a text written from scratch would say it, not as a patch added at the end. Show him the new wording, and ship it on his yes. An entry that shows a real failure is a ready test case: add it as a row to `evals/crew-cases.md` in this repository.
 - **Move:** write it in its new home only on his yes to the exact text.
 
-Ship the changes the way the repository's guide says.
+Follow this repository’s AGENTS.md. Start on clean, current main with `git pull --ff-only`, run `mise run test` and affected offline suites, commit the agreed changes and `git push origin main`. Verify the remote commit and run `./install` in the main checkout.
 
 ## 5. Close the entries
 
-Close an entry when its outcome is real: a change after its pull request merges, a move after the text is in its new home, a decline at his ruling.
+Close an entry when its outcome is real: a change after its commit lands on main and installation succeeds, a move after the text is in its new home, a decline at his ruling.
 
 ```bash
 crew feedback close <id> "<outcome>"
 ```
 
-Write an outcome that stands alone: `applied: <what changed>, pull request #<n>`, `moved: <where to>` or `declined: <why>`. An entry that waits is not closed: it stays open and comes back at the next pass, beside any new entry with the same cause.
+Write an outcome that stands alone: `applied: <what changed>, commit <sha>`, `moved: <where to>` or `declined: <why>`. An entry that waits is not closed: it stays open and comes back at the next pass, beside any new entry with the same cause.
 
 End by telling him what changed, what moved and what is still open.

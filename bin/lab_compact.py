@@ -12,32 +12,20 @@ import time
 from pathlib import Path
 from uuid import UUID, uuid4
 
+# The launcher runs with -I, which excludes even the script directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import roles
+
 AUDIT_PERCENT = 90
 HANDOFF_TOKENS = 40_000
 
 
-def crew_home():
-    return Path(os.environ.get("CREW_HOME") or "~/.agents/.crew").expanduser()
-
-
 def state():
-    return crew_home() / "lab-compact"
+    return roles.crew_home() / "lab-compact"
 
 
 def question(notebook):
     return state() / hashlib.sha256(str(notebook).encode()).hexdigest()
-
-
-def save(path, text):
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    temp = path.with_name(uuid4().hex)
-    try:
-        with temp.open("x") as f:
-            temp.chmod(0o600)
-            f.write(text)
-        temp.replace(path)
-    finally:
-        temp.unlink(missing_ok=True)
 
 
 def bind(tid, path):
@@ -45,31 +33,28 @@ def bind(tid, path):
     if (os.environ.get("ORCA_STRUCTURED_SESSION") != "1"
             or tid != os.environ.get("CODEX_THREAD_ID") or str(UUID(tid)) != tid):
         raise ValueError("bind only from the current structured Codex lead")
-    if (crew_home() / "chiefs" / f"codex-{tid}").exists():
-        raise ValueError("the active crew role is chief")
     notebook = Path(path).expanduser().resolve(strict=True)
     if not notebook.is_file() or notebook.name != "notebook.md":
         raise ValueError("expected the question's existing notebook.md")
-    record = json.dumps([session, tid, str(Path.cwd()), str(notebook)])
-    save(state() / "threads" / tid, record)
+    record = json.dumps([session, tid, str(Path.cwd()), str(notebook), uuid4().hex])
     # A verified successor supersedes one question, including in another workspace.
-    save(question(notebook) / "owner", record)
+    roles.save(question(notebook) / "owner", record)
+    roles.select("codex", tid, "lab", record)
     return question(notebook) / tid
 
 
 def current(session, tid):
     if not tid or (state() / "disabled").exists():
         return None
-    marker = f"codex-{tid}"
-    if not (crew_home() / "labs" / marker).is_file() or (crew_home() / "chiefs" / marker).exists():
-        return None
     try:
-        record = (state() / "threads" / tid).read_text()
-        who, thread, cwd, name = json.loads(record)
+        role, record = roles.read("codex", tid)
+        if role != "lab" or not record:
+            return None
+        who, thread, cwd, name, *generation = json.loads(record)
         if (who, thread, cwd) == (session, tid, str(Path.cwd())):
             notebook = Path(name)
             if notebook.is_file() and (question(notebook) / "owner").read_text() == record:
-                return notebook
+                return notebook, record
     except (OSError, ValueError, TypeError):
         pass
     return None
@@ -96,7 +81,7 @@ class Audit:
         self.ticket = None
         self.delivered = self.steered = False
         self.final = ""
-        self.notebook = None
+        self.notebook = self.binding = None
 
     def log(self, *parts):
         if self.notebook:
@@ -107,15 +92,17 @@ class Audit:
                 pass
 
     def bound(self):
-        return self.notebook and self.notebook == current(self.session, self.tid)
+        return self.binding and self.binding == current(self.session, self.tid)
 
     def attach(self):
-        notebook = current(self.session, self.tid)
-        if self.notebook != notebook:
+        binding = current(self.session, self.tid)
+        if self.binding != binding:
             self.stop("binding-changed")
             self.notebook = None
             self.high = False
-            if notebook:
+            self.binding = binding
+            if binding:
+                notebook, _ = binding
                 self.folder = question(notebook) / self.tid
                 self.folder.mkdir(mode=0o700, exist_ok=True)
                 self.blocked = self.folder / "requested"
@@ -315,7 +302,7 @@ class Audit:
             self.thread_pending = None
             if self.tid != tid:
                 self.stop("thread-changed")
-                self.notebook = self.tid = None
+                self.notebook = self.binding = self.tid = None
                 self.tid = str(UUID(tid))
             self.attach()
             self.turn = turn["id"]

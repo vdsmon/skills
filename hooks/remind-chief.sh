@@ -22,7 +22,8 @@ role=${marked#* }
 use_workspace || silent
 line="You are the ${role/-/ } on Victor's crew; if the role text is no longer in front of you, re-read it: $root/.agents/skills/$role/SKILL.md"
 log_delivery remind-chief antigravity "$id" "$line"
-with_marker "<crew-chief>$line</crew-chief>" |
+tag=crew-${role%%-*}
+with_marker "<$tag>$line</$tag>" |
   python3 -c 'import json, sys; json.dump({"injectSteps": [{"systemMessage": {"systemMessage": sys.stdin.read()}}]}, sys.stdout)'
 printf '\n'
 exit 0

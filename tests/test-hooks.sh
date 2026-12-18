@@ -154,6 +154,37 @@ check "the log holds one delivery" test "$(grep -c ' remind-chief ' "$log")" = 1
 labmark antigravity-c2cb-lab
 check "a marked Antigravity lab lead is reminded of its own role" grep -q "You are the lab lead on Victor's crew;.*/skills/lab-lead/SKILL.md" <<<"$(agy c2cb-lab | reminder)"
 
+echo "--- switch roles with the actual launcher"
+choose() { "$here/../bin/crew" plans "$1" --session "$2" "${3:-switch}" >/dev/null || exit 1; }
+mark claude-switch
+labmark claude-switch
+check "ambiguous legacy state stays silent" test -z "$(claude switch "$tmp/plain.jsonl")"
+choose lab claude
+check "switch cleans both obsolete markers" test ! -e "$CREW_HOME/chiefs/claude-switch" -a ! -e "$CREW_HOME/labs/claude-switch"
+choose chief claude
+check "lab to chief" grep -q '^<crew-chief>' <<<"$(claude switch "$tmp/plain.jsonl")"
+choose lab claude
+out=$(claude switch "$tmp/plain.jsonl")
+check "chief to lab" has_lab_role "$out"
+check "the resume heading exists in the lab text" grep -qx '## After a compaction' <<<"$out"
+choose chief codex
+postcompact switch >/dev/null
+choose lab codex
+check "a reused id across hosts fails closed" test -z "$(prompt switch)"
+choose chief antigravity
+check "ambiguous host cannot inject" test "$(agy switch)" = '{}'
+choose chief codex switch-codex
+postcompact switch-codex >/dev/null
+choose lab codex switch-codex
+check "Codex resolves role at delivery" has_lab_role "$(prompt switch-codex | context UserPromptSubmit)"
+choose chief codex switch-codex
+check "Codex restores chief after lab" grep -q '^<crew-chief>' <<<"$(codex switch-codex | context)"
+choose chief antigravity switch-antigravity
+choose lab antigravity switch-antigravity
+check "Antigravity wraps lab in its own tag" grep -qx '<crew-lab>.*lab-lead/SKILL.md</crew-lab>' <<<"$(agy switch-antigravity | reminder)"
+choose chief antigravity switch-antigravity
+check "Antigravity switches back" grep -qx '<crew-chief>.*chief-engineer/SKILL.md</crew-chief>' <<<"$(agy switch-antigravity | reminder)"
+
 echo "--- marker"
 printf 'Rung 2 marker\n' > "$CREW_HOME/hook-marker"
 check "Claude reminder ends with the marker" test "$(claude s-marked "$tmp/plain.jsonl" | tail -1)" = "Rung 2 marker"

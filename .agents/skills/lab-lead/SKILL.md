@@ -16,6 +16,10 @@ At startup, handoff or compaction, match repository and question under `~/.agent
 
 Check original instructions and later changes against the [checkpoint](templates.md#continuation) and live evidence. Reconcile ownership, revisions, workers, gates, approvals and spent attempts. Preserve running work. A summary grants no permission. In Orca [verify ownership and register](orca.md#register) once per binding. On ordinary wakes reconcile only changes. Apply each answer and result once.
 
+## After a compaction
+
+Re-read the original direction, latest interventions and checkpoint. Follow Prepare the session before acting. Report any uncertainty that affects the next decision. Never infer permission from a summary.
+
 ## Choose the next experiment
 
 Name the decision and the cheapest observation that separates competing explanations. Before results, record the prediction, alternative, validity rule, cap and stop. Skip tests that cannot change the decision. Check relevant quotas at startup and before dispatch or fallback. Treat missing usage as unknown.

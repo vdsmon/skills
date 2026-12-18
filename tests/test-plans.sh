@@ -522,22 +522,26 @@ printf '%s' "$out" > "$tmp/report.json"
 check "and report --all --json" 'jq "p[\"jug\"][\"run\"] == \"run_second\""'
 export CREW_PLANS="$tmp/plans"
 
-echo "--- the chief's marker"
+echo "--- one role per session"
 export CREW_HOME="$tmp/chiefhome"
 CODEX_THREAD_ID=019a-cx CLAUDE_CODE_SESSION_ID=sess-h as="--agent codex" run chief
-check "chief marks the session it names, by its agent" '[ "$rc" -eq 0 ] && [ -f "$CREW_HOME/chiefs/codex-019a-cx" ] && [ ! -e "$CREW_HOME/chiefs/claude-sess-h" ] && printf "%s" "$out" | grep -q "^codex 019a-cx: chief engineer"'
+check "chief marks the session it names, by its agent" '[ "$rc" -eq 0 ] && [ -f "$CREW_HOME/roles/codex-019a-cx" ] && [ ! -e "$CREW_HOME/roles/claude-sess-h" ] && printf "%s" "$out" | grep -q "^codex 019a-cx: chief engineer"'
 as="--session antigravity ag-7" run chief
-check "an Antigravity chief too" '[ "$rc" -eq 0 ] && [ -f "$CREW_HOME/chiefs/antigravity-ag-7" ]'
+check "an Antigravity chief too" '[ "$rc" -eq 0 ] && [ -f "$CREW_HOME/roles/antigravity-ag-7" ]'
 as="--session codex cx-lab" run lab
-check "lab marks the session under labs, by its agent, not under chiefs" '[ "$rc" -eq 0 ] && [ -f "$CREW_HOME/labs/codex-cx-lab" ] && [ ! -e "$CREW_HOME/chiefs/codex-cx-lab" ] && printf "%s" "$out" | grep -q "^codex cx-lab: lab lead"'
+check "lab uses the same session key" '[ "$rc" -eq 0 ] && grep -qx lab "$CREW_HOME/roles/codex-cx-lab" && printf "%s" "$out" | grep -q "^codex cx-lab: lab lead"'
 as= run lab
-check "lab with no agent named refuses and marks no one" '[ "$rc" -eq 2 ] && [ "$(ls "$CREW_HOME/labs" | wc -l | tr -d " ")" = 1 ]'
+check "lab with no agent named refuses and marks no one" '[ "$rc" -eq 2 ] && [ "$(ls "$CREW_HOME/roles" | wc -l | tr -d " ")" = 3 ]'
 CODEX_THREAD_ID=019a-cx CLAUDE_CODE_SESSION_ID=sess-h as= run chief
-check "chief with no agent named refuses and marks no one" '[ "$rc" -eq 2 ] && [ "$(ls "$CREW_HOME/chiefs" | wc -l | tr -d " ")" = 2 ]'
+check "chief with no agent named refuses and marks no one" '[ "$rc" -eq 2 ] && [ "$(ls "$CREW_HOME/roles" | wc -l | tr -d " ")" = 3 ]'
 CLAUDE_CODE_SESSION_ID=sess-builder run report
 CLAUDE_CODE_SESSION_ID=sess-builder run report --all --json
 CODEX_THREAD_ID=cx-builder as="--agent codex" run report
-check "a builder that reads the report gets no marker" '[ ! -e "$CREW_HOME/chiefs/claude-sess-builder" ] && [ ! -e "$CREW_HOME/chiefs/codex-cx-builder" ] && [ "$(ls "$CREW_HOME/chiefs" | wc -l | tr -d " ")" = 2 ]'
+check "a builder that reads the report gets no marker" '[ ! -e "$CREW_HOME/roles/claude-sess-builder" ] && [ ! -e "$CREW_HOME/roles/codex-cx-builder" ] && [ "$(ls "$CREW_HOME/roles" | wc -l | tr -d " ")" = 3 ]'
+as="--session codex 019a-cx" run lab
+check "a later lab selection replaces chief" 'grep -qx lab "$CREW_HOME/roles/codex-019a-cx"'
+as="--session codex 019a-cx" run chief
+check "a later chief selection replaces lab" 'grep -qx chief "$CREW_HOME/roles/codex-019a-cx"'
 unset CREW_HOME
 
 echo "--- usage"
