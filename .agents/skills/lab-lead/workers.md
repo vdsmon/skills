@@ -2,7 +2,7 @@
 
 Follow [worker guidance](../builder/orca.md) and use only the brief for this job. Check current subscription limits before assigning work. Recheck stale data, never launch a model to test availability and return new work to a recovered primary without interrupting healthy workers.
 
-Parallelize independent reads when authorized. Isolate competing arms in separate runs with private outputs and separate children for independent writes. [Plan cleanup](orca.md#temporary-work) before creating either a checkout or project. Record model, effort, cost, stop, dispatch and wake. Verify returned artifacts and costs. Review shared code with `crew review diff` on the combined change.
+Parallelize independent reads when authorized. Isolate competing arms in separate runs with private outputs and separate children for independent writes. [Plan cleanup](../builder/orca.md#workspaces) before creating either a checkout or project. Record model, effort, cost, stop, dispatch and wake. Verify returned artifacts and costs. Review shared code with `crew review diff` on the combined change.
 
 ## Briefs
 

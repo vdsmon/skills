@@ -48,3 +48,17 @@ python3 -c 'import json, sys; print(json.dumps(dict(session_id="branch", hook_ev
 grep -qxF 'Role from the branch.' "$tmp/reminder"
 grep -qF "read it whole from $tmp/branch/$role" "$tmp/reminder"
 echo 'ok   installed hook delivers the role from the event worktree'
+
+lab_skill() {
+  python3 -IB - "$tmp/main/bin" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import lab_compact
+print(lab_compact.skill_dir())
+PY
+}
+cd "$event_cwd"
+test "$(lab_skill)" = "$tmp/branch/.agents/skills/lab-lead"
+cd "$tmp/unrelated"
+test "$(lab_skill)" = "$tmp/main/.agents/skills/lab-lead"
+echo 'ok   lab checkpoints use crew root for both linked and unrelated workspaces'

@@ -25,11 +25,11 @@ Re-read the original direction, latest interventions and checkpoint. Follow Prep
 Name the decision and the cheapest observation that separates competing explanations. Before results, record the prediction, alternative, validity rule, cap and stop. Skip tests that cannot change the decision. Check relevant quotas at startup and before dispatch or fallback. Treat missing usage as unknown.
 
 - **Explore** by default. Try to falsify the idea on saved evidence first. Reserve unseen inputs. Test independent slices in parallel within authorized limits. [Size the experiment](templates.md#experiment-size) by verified progress and cost. If slices repeatedly rediscover dependencies, consider [expand and trim](expand-and-trim.md).
-- Keep one active candidate by default. Before opening a workspace or registering a project, [plan its retirement](orca.md#temporary-work). Delegate only to [Orca workers](workers.md).
+- Keep one active candidate by default. Before opening a workspace or registering a project, [plan its retirement](../builder/orca.md#workspaces). Delegate only to [Orca workers](workers.md).
 - [Validate scores](templates.md#validate-the-measure) and [challenge consequential results](workers.md#the-adversary). Explore alone cannot justify adoption. **Confirm** requires a [frozen comparison](confirm.md), independent method review, project gates, Victor’s approval of that revision and two independent analyses.
 
 ## Continue or stop
 
-Report the call, evidence with counts and one example, uncertainty and next action. Record costs, elapsed time, failures and reasons. Date corrections and separate reruns. Update the [checkpoint](templates.md#continuation) at results, limits, waits and transfers. [Review temporary work](orca.md#temporary-work) at handoff and round end.
+Report the call, evidence with counts and one example, uncertainty and next action. Record costs, elapsed time, failures and reasons. Date corrections and separate reruns. Update the [checkpoint](templates.md#continuation) at results, limits, waits and transfers. [Review temporary work](../builder/orca.md#workspaces) at handoff and round end.
 
 Take the next authorized step this turn. Ask only for missing decisions and continue independent work. For diagnosis only, report and stop. On transfer the sender stops. Otherwise yield only at completion, a verified wake or a blocker with no independent step left. Follow the [Orca decision and end-of-round protocol](orca.md#decisions). Never poll.

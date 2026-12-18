@@ -231,9 +231,22 @@ class Replay(unittest.TestCase):
         self.usage(235000)
         self.assertEqual([s for s, _ in self.messages], ["audit", "resume", "audit"])
 
+    def test_handoff_model(self):
+        with patch.dict(os.environ, CODEX_HOME=str(self.root), LAB_HANDOFF_MODEL="", LAB_HANDOFF_EFFORT=""):
+            self.assertEqual(lab.handoff_options(), [])
+            (self.root / "models_cache.json").write_text(json.dumps({"models": [
+                {"slug": "gpt-8-astra", "visibility": "list"},
+                {"slug": "gpt-9-astra", "visibility": "hide"},
+            ]}))
+            self.assertEqual(lab.handoff_options(), ["--model", "gpt-8-astra", "--effort", "max"])
+            with patch.dict(os.environ, LAB_HANDOFF_MODEL="custom", LAB_HANDOFF_EFFORT="high"):
+                self.assertEqual(lab.handoff_options(), ["--model", "custom", "--effort", "high"])
+
     def test_successor(self):
         self.compact(40001)
         self.assertEqual(self.messages[-1][0], "handoff")
+        self.assertIn(str(lab.skill_dir() / "SKILL.md"), self.messages[-1][1])
+        self.assertIn(str(lab.skill_dir() / "templates.md"), self.audit.notice)
 
     def test_tied_work(self):
         self.compact(47000, "LOCAL")

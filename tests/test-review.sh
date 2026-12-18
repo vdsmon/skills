@@ -9,12 +9,12 @@ tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/review-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1
-unset REVIEW_MODEL CODEX_HOME
+unset REVIEW_MODEL CODEX_HOME REVIEW_CLAUDE_MODEL REVIEW_ANTIGRAVITY_MODEL REVIEW_CODEX_EFFORT REVIEW_CLAUDE_EFFORT REVIEW_ANTIGRAVITY_EFFORT
 mkdir -p "$tmp/.codex"
 printf '%s' '{"models":[{"slug":"gpt-6.2-sol","visibility":"list"},{"slug":"gpt-6.2-astra","visibility":"list"},{"slug":"gpt-6.10-astra","visibility":"hide"},{"slug":"gpt-6-astra","visibility":"list"}]}' > "$tmp/.codex/models_cache.json"
 
 mkdir -p "$tmp/bin" "$tmp/scripts" "$tmp/out"
-cp "$here/../bin/"{review.sh,review-worker.py} "$tmp/scripts/"
+cp "$here/../bin/"{review.sh,review-worker.py,astra.py,review-prompt-method.md,review-prompt-analysis.md} "$tmp/scripts/"
 review="$tmp/scripts/review.sh"
 printf 'Stand-in plan template: judge the plan.\n{{PRINCIPLE}}\nEnd of plan template.\n' > "$tmp/scripts/review-prompt-plan.md"
 printf 'Stand-in diff template: judge the diff.\n{{PRINCIPLE}}\nEnd of diff template.\n' > "$tmp/scripts/review-prompt-diff.md"
@@ -122,7 +122,9 @@ run ok plan "$tmp/plan.md" "$tmp/out"
 check "versions compare as numbers" 'has_args "$call" --model gpt-6.10-astra'
 rm "$tmp/.codex/models_cache.json"
 run ok plan "$tmp/plan.md" "$tmp/out"
-check "no model list fails with exit 4 and says so" '[ "$rc" -eq 4 ] && grep -q "no Astra model" "$tmp/stderr"'
+check "no model list skips Codex and the writer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ]'
+FAKE_INSTALLED=codex run ok plan "$tmp/plan.md" "$tmp/out"
+check "no listed model or alternative leaves review blocked" '[ "$rc" -eq 3 ] && grep -q "no listed Astra" "$tmp/stderr"'
 mv "$tmp/cache.bak" "$tmp/.codex/models_cache.json"
 
 echo "--- follow-up: same folder, model and reading brief again"
@@ -217,6 +219,25 @@ check "with no out-dir the answer lands in reviews/ beside the plan" '[ "$rc" -e
 printf '# Plan\n\n## Work\n\nBuild the thing.\n' > "$tmp/plan-bare.md"
 run ok plan "$tmp/plan-bare.md" "$tmp/out"
 check "a plan with no principle section exits 4 before codex" '[ "$rc" -eq 4 ] && [ ! -e "$call" ] && printf "%s" "$err" | grep -qF "## Principle"'
+
+echo "--- blind lab reads"
+printf 'Original goal, frozen rule and floors.\n' > "$tmp/comparison.md"
+printf 'raw attempt 1, failed\n' > "$tmp/raw"
+printf 'persuasive prediction\n' > "$tmp/notebook.md"
+run ok method "$tmp/comparison.md" "$tmp/raw"
+check "a blind read needs explicit writers" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ]'
+REVIEW_CODEX_EFFORT=xhigh run usage method --wrote claude "$tmp/comparison.md" "$tmp/raw"
+lab=$(dirname "$last")
+check "method read fences before fallback and skips the writer" '[ "$rc" -eq 0 ] && [ -e "$call/fenced" ] && [ "$(who 2)" = antigravity ] && has_args "$call" --effort xhigh'
+check "blind snapshot has the rule and raw sources only" 'cmp "$tmp/comparison.md" "$lab/comparison.md" && cmp "$tmp/raw" "$lab/evidence" && ! grep -r -q "persuasive prediction" "$lab" && ! grep -q "Before you fix" "$last"'
+run ok analysis --wrote claude --exclude codex "$tmp/comparison.md" "$tmp/raw"
+check "a second reader can exclude the first without calling it a writer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && [ "$(cat "$(dirname "$last")/wrote")" = claude ] && grep -q "Recompute" "$call/spec"'
+run usage analysis --wrote claude --wrote antigravity "$tmp/comparison.md" "$tmp/raw"
+check "analysis never falls back to a writer" '[ "$rc" -eq 3 ] && [ "$(who 2)" = none ]'
+run uncertain-stop analysis --wrote claude "$tmp/comparison.md" "$tmp/raw"
+check "uncertain stop prevents a duplicate analysis" '[ "$rc" -eq 4 ] && [ "$(who 2)" = none ]'
+run usage analysis --wrote claude --exclude antigravity "$tmp/comparison.md" "$tmp/raw"
+check "fallback retains exclusions after wake" '[ "$rc" -eq 3 ] && [ "$(who 2)" = none ]'
 
 echo "--- grilling: the record alone, its own reminder"
 # The record as record.py starts it, so the two scripts agree on a principle not proposed yet.

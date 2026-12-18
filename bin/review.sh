@@ -5,6 +5,7 @@
 #   crew review plan [--wrote <agent>]... <plan-file> [<out-dir>]
 #   crew review grilling [--wrote <agent>]... <plan-file> [<out-dir>]
 #   crew review diff [--wrote <agent>]... <plan-file|purpose-file> <repo> <base> <head> [<out-dir>]
+#   crew review <method|analysis> --wrote <agent> [--exclude <agent>] <comparison.md> <evidence-file> [<out-dir>]
 #   crew review follow-up <folder> <question-file>
 #   crew review collect <folder>
 #
@@ -19,7 +20,9 @@
 # of codex, claude and antigravity that wrote none of it, is installed and is not out
 # of usage; codex reads as the newest Astra or $REVIEW_MODEL.
 #
-# plan, grilling and diff make a fresh folder under <out-dir>, by default reviews/
+# Lab reads copy only a neutral comparison and one raw evidence file. Declare every
+# writer with --wrote. --exclude also skips a family (e.g. the first blind reader).
+# All initial reads make a fresh folder under <out-dir>, by default reviews/
 # beside their first file; follow-up asks again in one, the family that read it first
 # if it can. They start the reviewer and return at once, as Orca's orchestration guide
 # says: exit 0 with the folder as the last line. End your turn; Orca wakes you when the
@@ -41,11 +44,12 @@ PRINCIPLE_TOKEN='{{PRINCIPLE}}'
 # What record.py writes under "## Principle" until the grilling proposes one.
 NO_PRINCIPLE='Not proposed yet.'
 wrote=""
+excluded=""
 
 fail() { echo "crew review: $*" >&2; exit 4; }
 
 usage() {
-  sed -n '5,9p' "$0" | sed 's/^#  *//' >&2
+  sed -n '5,10p' "$0" | sed 's/^#  *//' >&2
   exit 4
 }
 
@@ -54,26 +58,6 @@ has_word() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
 add_writer() { # <agent>
   has_word "$1" "$FAMILIES" || fail "'$1' is not an agent: one of $FAMILIES"
   has_word "$1" "$wrote" || wrote="${wrote:+$wrote }$1"
-}
-
-# Codex has no alias that follows the newest Astra, so read it from the model list
-# Codex keeps; REVIEW_MODEL pins one.
-review_model() {
-  [ -z "${REVIEW_MODEL:-}" ] || { printf '%s\n' "$REVIEW_MODEL"; return; }
-  python3 - "${CODEX_HOME:-$HOME/.codex}/models_cache.json" <<'PY'
-import json, re, sys
-try:
-    models = json.load(open(sys.argv[1]))["models"]
-except (OSError, ValueError, KeyError, TypeError):
-    sys.exit()
-found = []
-for m in models:
-    v = re.fullmatch(r"gpt-(\d+(?:\.\d+)*)-astra", m.get("slug", ""))
-    if v and m.get("visibility") == "list":
-        found.append((tuple(map(int, v.group(1).split("."))), m["slug"]))
-if found:
-    print(max(found)[1])
-PY
 }
 
 readable() { [ -f "$1" ] && [ -r "$1" ] || fail "cannot read $2: $1"; }
@@ -186,18 +170,27 @@ add_reminder() { # <folder>
 start_review() { # <folder> <answer-file> <log-base> <prompt-file> <order> <remind> <started> [<skipped> [<why>]]
   local folder=$1 answer=$2 logbase=$3 prompt=$4 order=$5 remind=$6 started=$7 skipped=${8:-} why=${9:-}
   local installed fam rest log model ids
+  if [ -n "$excluded" ]; then
+    printf '%s\n' "$excluded" > "$folder/excluded" || fail "cannot save excluded families"
+  elif [ -f "$folder/excluded" ]; then
+    excluded=$(cat "$folder/excluded") || fail "cannot read excluded families"
+  fi
   installed=$(python3 "$here/review-worker.py" installed) || exit 4
   rest=" $order "
   for fam in $order; do
     rest=${rest#*" $fam "}; rest=" $rest"
+    if has_word "$fam" "$excluded"; then why="$why$fam excluded. "; continue; fi
     if has_word "$fam" "$wrote"; then why="$why$fam wrote some of it. "; continue; fi
     if ! grep -qxF "$fam" <<< "$installed"; then why="$why$fam is not installed. "; continue; fi
     log="$logbase-$fam.log"
     rm -f "$answer"
     model=""
     case $fam in
-      codex) model=$(review_model); [ -n "$model" ] || fail "no Astra model in Codex's model list; run codex once, or set REVIEW_MODEL" ;;
-      claude) model=opus ;;
+      codex)
+        model=${REVIEW_MODEL:-$(python3 "$here/astra.py")}
+        if [ -z "$model" ]; then why="$why$fam has no listed Astra or REVIEW_MODEL. "; continue; fi ;;
+      claude) model=${REVIEW_CLAUDE_MODEL:-opus} ;;
+      antigravity) model=${REVIEW_ANTIGRAVITY_MODEL:-} ;;
     esac
     if ! ids=$(python3 "$here/review-worker.py" start "$fam" "$folder" "$log" "$model" < "$prompt" 2> "$log"); then
       echo "crew review: $fam could not start. Log tail ($log):" >&2
@@ -233,6 +226,7 @@ cmd_collect() {
       skipped) skipped=$v ;; why) why=$v ;;
     esac
   done < "$folder/pending"
+  [ -s "$folder/wrote" ] || fail "$folder does not record the writers"
   for w in $(cat "$folder/wrote"); do add_writer "$w"; done
   log="$logbase-$fam.log"
   python3 "$here/review-worker.py" collect "$fam" "$answer" "$dispatch" "$task" "$run" 2>> "$log"; rc=$?
@@ -279,6 +273,20 @@ cmd_plan_file() { # <plan|grilling> <name-in-folder> <plan-file> [<out-dir>]
     && printf '%s\n' "$wrote" > "$folder/wrote"; } || fail "cannot copy into $folder"
   build_prompt "review-prompt-$kind.md" "$folder/principle.md" "$folder"
   start_review "$folder" "$folder/answer.md" "$folder/review" "$folder/prompt.md" "$FAMILIES" 1 0
+}
+
+cmd_lab() {
+  { [ $# -ge 2 ] && [ $# -le 3 ]; } || usage
+  [ -n "$wrote" ] || fail "name every writer with --wrote <agent>"
+  readable "$1" "comparison"
+  readable "$2" "raw evidence"
+  [ -s "$1" ] && [ -s "$2" ] || fail "provide the comparison and raw evidence"
+  local folder
+  folder=$(new_folder "${3:-$(dirname "$1")/reviews}" "$cmd") || exit 4
+  { cp "$1" "$folder/comparison.md" && cp "$2" "$folder/evidence" &&
+    cp "$here/review-prompt-$cmd.md" "$folder/prompt.md" &&
+    printf '%s\n' "$wrote" > "$folder/wrote"; } || fail "cannot copy into $folder"
+  start_review "$folder" "$folder/answer.md" "$folder/review" "$folder/prompt.md" "$FAMILIES" 0 0
 }
 
 cmd_diff() {
@@ -344,7 +352,11 @@ cmd=${1:-}
 [ $# -eq 0 ] || shift
 args=()
 while [ $# -gt 0 ]; do
-  if [ "$1" = --wrote ]; then
+  if [ "$1" = --exclude ]; then
+    case $cmd in follow-up | collect) fail "$cmd uses the recorded exclusions" ;; esac
+    [ $# -ge 2 ] && has_word "$2" "$FAMILIES" || fail "--exclude takes an agent: one of $FAMILIES"
+    excluded="${excluded:+$excluded }$2"; shift 2
+  elif [ "$1" = --wrote ]; then
     case $cmd in follow-up | collect) fail "$cmd takes no --wrote: the folder records who wrote what it reads" ;; esac
     [ $# -ge 2 ] || fail "--wrote takes an agent: one of $FAMILIES"
     add_writer "$2"; given=1; shift 2
@@ -358,6 +370,7 @@ case $cmd in
   plan) cmd_plan_file plan plan.md "$@" ;;
   grilling) cmd_plan_file grilling record.md "$@" ;;
   diff) cmd_diff "$@" ;;
+  method | analysis) cmd_lab "$@" ;;
   follow-up) cmd_follow_up "$@" ;;
   collect) cmd_collect "$@" ;;
   *) usage ;;

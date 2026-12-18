@@ -15,3 +15,9 @@ At 90% of the reported window, the relay asks the active lead to save a private 
 After confirmed compaction the lead resumes in place. Above 40,000 retained tokens a portable checkpoint permits one successor in the same workspace. Work bound to this chat defers transfer. The threshold is an operating choice. Its effect on research quality is unmeasured.
 
 Inspect `events` beside the checkpoint for trigger, delivery, acceptance and resume or handoff. Check the first action against the latest decision and remaining budget. Never commit local records. To pause, create `lab-compact/disabled` under `CREW_HOME` (default `~/.agents/.crew`). To revert, restore the prior Orca command for future launches. Run `bash tests/test-lab-compact.sh` for offline replay.
+
+## Role changes and handoff settings
+
+A session has one role in `$CREW_HOME/roles/<agent>-<id>`. The last explicit selection replaces the complete marker atomically. A single old marker in `chiefs/` or `labs/` still works. If both exist, hooks and the relay stay silent until an explicit selection. A plain role selection clears checkpoint routing. Use the notebook command after verifying ownership to bind again. A summary or role marker never transfers approval.
+
+The launcher resolves role files through `crew root`. A portable handoff uses the latest visible Astra from the local Codex model list at maximum effort. Set `LAB_HANDOFF_MODEL` and optionally `LAB_HANDOFF_EFFORT` in the launcher environment to override. With no listed or requested model it leaves the choice to Orca. Check the actual settings at takeover. These options apply only to a successor, never to research workers.

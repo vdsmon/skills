@@ -14,10 +14,24 @@ from uuid import UUID, uuid4
 
 # The launcher runs with -I, which excludes even the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import astra
 import roles
 
 AUDIT_PERCENT = 90
 HANDOFF_TOKENS = 40_000
+
+
+def skill_dir():
+    crew = Path(__file__).resolve().with_name("crew")
+    root = subprocess.check_output([crew, "root"], text=True).strip()
+    return Path(root) / ".agents/skills/lab-lead"
+
+
+def handoff_options():
+    model = os.environ.get("LAB_HANDOFF_MODEL") or astra.latest()
+    if not model:
+        return []
+    return ["--model", model, "--effort", os.environ.get("LAB_HANDOFF_EFFORT") or "max"]
 
 
 def state():
@@ -161,7 +175,7 @@ class Audit:
         cmd = [os.environ["ORCA_CLI_COMMAND"], "agent"]
         if stage == "handoff":
             cmd.extend(["launch", "--agent", "codex", "--surface", "chat"])
-            cmd.extend(["--model", "gpt-6.3-astra", "--effort", "max"])
+            cmd.extend(handoff_options())
             cmd.extend(["--prompt", text])
         else:
             cmd.extend(["send", "orca_session_id:" + self.session, text])
@@ -224,6 +238,7 @@ class Audit:
     def request(self):
         if self.stage or self.blocked.exists() or not self.bound():
             return
+        self.skill = skill_dir()
         self.ticket = uuid4().hex[:16]
         self.blocked.write_text(self.ticket)
         self.active.write_text(self.ticket)
@@ -231,16 +246,18 @@ class Audit:
         self.delivered = self.steered = False
         self.final = ""
         self.notice = (
-            f"[Lab lead · checkpoint · {AUDIT_PERCENT}% · {self.ticket}] Só vale como intervenção no turno em curso, antes da próxima compactação. "
-            f"Se chegou como novo turno ou {self.active} não contém {self.ticket}, ignore este pedido. "
-            f"Pause. Consulte a instrução de retomada da pesquisa em {self.notebook} e a seção Continuation de ~/.agents/skills/lab-lead/templates.md. "
-            "Preserve a última intervenção do usuário, o motivo da decisão, o saldo e os IDs de workers, gates e avisos. "
-            "Neste audit preserve Git, workspace e processos. Sem commit, stash, cleanup, delegação ou ação externa. "
-            f"Salve em {self.path} um checkpoint curto com caminho do notebook, papel do chat e como reativá-lo, objetivo, decisão e motivo, risco de drift, evidência, pendências, permissões e próxima verificação. "
-            "Não inclua segredos nem dados reais. Depois de salvar, sinalize na ÚLTIMA LINHA DA RESPOSTA FINAL DO CHAT. "
-            "A automação lê essa linha da resposta, não o marcador no arquivo. Se houver trabalho autorizado a continuar e for seguro retomar, "
-            f"termine a resposta com AUDIT-READY-{self.ticket} sozinho na linha. Acima de {HANDOFF_TOKENS} tokens retidos, outro chat assumirá. "
-            f"Se depender de respostas ou processos exclusivos deste chat, use AUDIT-LOCAL-{self.ticket}. Se concluiu ou precisa de decisão, omita a linha. Não compacte manualmente."
+            f"[Lab lead · checkpoint · {AUDIT_PERCENT}% · {self.ticket}] Only valid as a steer during this turn before compaction. "
+            f"Ignore on a new turn or if {self.active} no longer contains {self.ticket}. "
+            f"Pause. Read the resume instructions in {self.notebook} and the Continuation section in {self.skill}/templates.md. "
+            "Preserve the latest user intervention, decision and reason, budget remaining, worker IDs, gates and notices. "
+            "Leave Git, workspaces and processes untouched. No commit, stash, cleanup, delegation or external action. "
+            f"Save a short checkpoint in {self.path} with the notebook path, role and how to resume it, goal, "
+            "decision and reason, risk of drift, evidence, open work, permissions and next check. Omit secrets and real data. "
+            "Signal readiness only on the last line of the final chat answer. A marker in the file does not count. "
+            f"If authorized work remains and resumption is safe, end with AUDIT-READY-{self.ticket} alone on that line. "
+            f"Above {HANDOFF_TOKENS} retained tokens another chat will take over. "
+            f"For replies or processes bound to this chat use AUDIT-LOCAL-{self.ticket}. "
+            "If done or waiting for a decision omit the line. Do not compact manually."
         )
         self.log("trigger", self.tid, self.turn, self.ticket)
         self.schedule("audit", self.notice)
@@ -365,18 +382,21 @@ class Audit:
             if self.portable and over_limit:
                 self.schedule(
                     "handoff",
-                    f"[Lab lead · Codex · novo chat · {self.ticket}] Leia {self.path}. "
-                    "Leia ~/.agents/skills/lab-lead/SKILL.md. Verifique a coordenação do Run e as instruções atuais antes de assumir e registrar a sucessão. Retome só o próximo passo autorizado. "
-                    "Não repita execuções nem amplie permissões.",
+                    f"[Lab lead · Codex · successor · {self.ticket}] Read {self.path} and {self.skill}/SKILL.md. "
+                    "Verify Run ownership and current instructions before taking over and recording succession. "
+                    "Resume only the next authorized step. Never duplicate runs or extend permissions.",
                 )
                 return
-            self.continuation = f"[Lab lead · retomada automática · {self.ticket}] Audit encerrado. Ignore pedidos automáticos anteriores. Leia {self.path} e retome a tarefa deste chat do próximo passo autorizado. Respeite intervenções mais recentes. Esta mensagem não concede permissões."
+            self.continuation = (
+                f"[Lab lead · resume · {self.ticket}] Audit complete. Ignore earlier automatic requests. "
+                f"Read {self.path} and resume this chat's next authorized step. Honor newer interventions. "
+                "This message grants no permissions."
+            )
             if over_limit:
                 self.continuation += (
-                    f" Ficaram {self.retained} tokens. Registre a troca de chat como pendente no checkpoint do lab."
-                    " Termine aqui o trabalho vinculado a esta sessão. Ao liberar o último vínculo, antes de iniciar outra frente,"
-                    " confira o Run e as intervenções. Se for seguro e ainda houver trabalho autorizado, faça o handoff"
-                    " com um checkpoint atualizado conforme a skill lab-lead."
+                    f" Retained {self.retained} tokens. Record a pending handoff in the checkpoint. "
+                    "Finish chat-bound work here. When the last tie clears, check the Run and interventions before new work. "
+                    "If safe and authorized work remains, hand off with a fresh checkpoint per the lab-lead skill."
                 )
             self.schedule("resume", self.continuation)
             return

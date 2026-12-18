@@ -111,7 +111,8 @@ def start(family, folder, log, model):
     )
     options = []
     if model:
-        effort = "xhigh" if family == "claude" else "high"
+        default = "xhigh" if family == "claude" else "high"
+        effort = os.environ.get(f"REVIEW_{family.upper()}_EFFORT") or default
         options = ["--model", model, "--effort", effort]
     started = orca(
         "orchestration", "worker-start", "--spec-file", str(spec),
