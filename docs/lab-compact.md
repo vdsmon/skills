@@ -14,7 +14,7 @@ At 90% of the reported window, the relay asks the active architect to save a pri
 
 After confirmed compaction the architect resumes in place. Above 40,000 retained tokens a portable checkpoint permits one successor in the same workspace. Work bound to this chat defers transfer. The threshold is an operating choice. Its effect on research quality is unmeasured.
 
-Inspect `events` beside the checkpoint for trigger, delivery, acceptance and resume or handoff. Check the first action against the latest decision and remaining budget. Never commit local records. To pause, create `lab-compact/disabled` under `CREW_HOME` (default `~/.agents/.crew`). To revert, restore the prior Orca command for future launches. Run `bash tests/test-lab-compact.sh` for offline replay.
+Inspect `events` beside the checkpoint for trigger, delivery, acceptance and resume or handoff. Check the first action against the latest decision and remaining budget. Never commit local records. To pause, create `lab-compact/disabled` under `CREW_HOME` (default `~/.agents/.crew`). To revert, restore the prior Orca command for future launches. Run `python3 -B tests/test_lab_compact.py` for offline replay.
 
 ## Role marker and handoff settings
 

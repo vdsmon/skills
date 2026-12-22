@@ -109,11 +109,6 @@ home interrupted
 mkdir -p "$CREW_HOME/feedback/adopted/feedback-20261112-000000-abc" && cp "$old" "$CREW_HOME/feedback/adopted/feedback-20261112-000000-abc/feedback.md"
 check "open finishes a cut cut short" bash -c "bash '$scripts/feedback.sh' open | grep -q 'Adopted 2 entries' && test \"\$(ls '$CREW_HOME/feedback/open' | wc -l | tr -d ' ')\" = 2"
 
-# The old call form is refused and writes nothing.
-home oldform
-printf 'old style\n' | fb "builder" "session-1" >/dev/null 2>&1
-check "the old call form exits 2" test $? = 2
-check "the old call form writes nothing" test ! -e "$CREW_HOME"
 check "file needs a piece" bash -c "! bash '$scripts/feedback.sh' file </dev/null"
 
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"

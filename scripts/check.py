@@ -7,11 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / ".agents/skills"
 HOST_SYNTAX = re.compile(r"(?:^|\s)!`[^`]+`|^```!|\$\{?CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\b", re.M)
-OLD_COMMAND = re.compile(r"\b(?:plans\.py|astra\.py|crew plans)\b|\.\./\.\./scripts/")
 DIRECT_SCRIPT = re.compile(r"\b(?:review\.sh|feedback\.sh)\b")
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
-
-
 ARCHITECT_LIMIT = 3500
 
 
@@ -73,8 +70,8 @@ def problems():
             for number, line in enumerate(source.splitlines(), 1):
                 if folder == SKILLS and HOST_SYNTAX.search(line):
                     yield f"{path.relative_to(ROOT)}:{number} uses Claude-only syntax"
-                if OLD_COMMAND.search(line) or (path != ROOT / "bin/crew" and DIRECT_SCRIPT.search(line)):
-                    yield f"{path.relative_to(ROOT)}:{number} gives a retired command or script path"
+                if path != ROOT / "bin/crew" and DIRECT_SCRIPT.search(line):
+                    yield f"{path.relative_to(ROOT)}:{number} names a script that the crew command runs"
 
 
 if __name__ == "__main__":

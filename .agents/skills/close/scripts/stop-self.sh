@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stops this Claude Code background session once its current turn ends.
 # A `claude stop` run inside the turn kills the session before the reply is saved,
-# so the close report would be lost (docs/experiments.md #55).
+# so the close report would be lost (seen on Claude Code 2.1.323).
 # Fails open toward a running session: if the turn has not ended within the cap, nothing is stopped.
 set -u
 job="${CLAUDE_JOB_DIR:-}"

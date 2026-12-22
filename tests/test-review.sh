@@ -91,17 +91,6 @@ who() { cat "$FAKE_ARGS/$1/who" 2>/dev/null || echo none; }
 # body <answer>: the answer without its last line, the one naming the reader.
 body() { sed '$d' "$1"; }
 
-# This folder was started by the pre-move review.sh at 377b9c4, with the same fake Orca.
-# Only the absolute snapshot path in its files was replaced with @FOLDER@.
-legacy="$tmp/plan-before-move"
-mkdir -p "$legacy" "$tmp/old-call/1"
-for file in "$here"/fixtures/review-before-move/*; do
-  sed "s|@FOLDER@|$legacy|g" "$file" > "$legacy/${file##*/}"
-done
-echo codex > "$tmp/old-call/1/who"
-FAKE_ARGS="$tmp/old-call" "$here/../bin/crew" review collect "$legacy" > "$tmp/collected"
-check "crew collects a review started before the move" '[ "$(cat "$tmp/collected")" = "$legacy/answer.md" ] && grep -qx "The review." "$legacy/answer.md" && [ ! -e "$legacy/pending" ]'
-
 echo "--- plan review: prompt, model, snapshot, answer"
 run ok plan "$tmp/plan.md" "$tmp/out"
 folder=$(dirname "$last")

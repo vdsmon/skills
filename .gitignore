@@ -1,7 +1,5 @@
 .DS_Store
 *.swp
-.idea/
-.vscode/
 
 # Claude Code project-local state (commit settings.json, skills/, commands/, agents/, rules/)
 .claude/settings.local.json
@@ -9,4 +7,3 @@
 .claude/worktrees/
 
 __pycache__/
-node_modules/
