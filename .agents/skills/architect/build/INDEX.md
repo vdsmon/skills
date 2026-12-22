@@ -4,8 +4,8 @@
 
 Take the highest risk that applies and reassess when scope changes.
 
-- **Direct.** One to three files, local, reversible, clear behavior. Edit inline and run focused tests. Before pushing logic, scripts or hooks, run one combined `crew review diff` against a purpose file holding one sentence.
-- **Planned.** New architecture, persisted state or a migration, a shared contract, parallel writers, external or paid effects, or a second repair in one spot. Run `/grilling` first when the design is still open, then write the [plan](plan.md).
+- **Direct.** One to three files, local, reversible, clear behavior, done inline. Edit directly and run focused tests. Before pushing logic, scripts or hooks, run one combined `crew review diff` against a purpose file holding one sentence.
+- **Planned.** Everything else — including more than three files, any multi-builder work, new architecture, persisted state or a migration, a shared contract, parallel writers, external or paid effects, or a second repair in one spot. Run `/grilling` first when the design is still open, then write the [plan](plan.md).
 
 ## Execution
 

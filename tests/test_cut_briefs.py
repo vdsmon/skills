@@ -139,11 +139,11 @@ class CutBriefs(unittest.TestCase):
         self.assertEqual(self.briefs(), ["notes.md"])
 
     def test_optional_parts(self):
-        plan = with_ladder(without(PLAN, "What this is for"), "None, because the kettle is a toy.")
+        plan = with_ladder(without(PLAN, "What this is for"), "None, because `mise run test` exercises the consumer.")
         self.assertEqual(self.cut(plan.replace("Rung 1: ", "")).returncode, 0)
         brief = (self.out / "work-item-1.md").read_text()
         self.assertIn("gets hot.\n\n## Principle\n", brief)
-        self.assertIn("\nNone, because the kettle is a toy.\n", brief)
+        self.assertIn("\nNone, because `mise run test` exercises the consumer.\n", brief)
 
     def test_fenced_example_is_not_structure(self):
         fence = "```markdown\n- For: an example.\n## Work\n### Work item 9 Not an item (builder)\n```\n"
@@ -195,6 +195,7 @@ class CutBriefs(unittest.TestCase):
             (plan("Work item 1", "nothing"), f"Work item 1 Heater: '- After:' names Work item 1, {other}"),
             (plan("Work item 99", "nothing", "Runs with"), f"Work item 1 Heater: '- Runs with:' names Work item 99, {other}"),
             (plan("Work item 2", "Work item 1"), "wait in a circle: Work item 1 -> Work item 2 -> Work item 1"),
+            (plan("Work item two", "Work item 1"), "Work item 1 Heater: '- After:' names no 'Work item <n>'"),
             (PLAN.replace("- You own: `whistle/`.\n", "- You own: `whistle/`.\n- After: Work item 1.\n- Runs with: Work item 1.\n"),
              "Work item 2 Whistle both waits for and runs with Work item 1"),
         ):
@@ -211,7 +212,7 @@ class CutBriefs(unittest.TestCase):
 
     def test_guide_template_cuts(self):
         template = re.search(r"^```\n(# <name>.*?)^```$", GUIDE.read_text(), re.M | re.S)[1]
-        run = self.cut(template.replace("Rung <n>", "Rung 1"))
+        run = self.cut(template.replace("Rung <n>", "Rung 1").replace("<Work item n, or nothing>", "nothing"))
         self.assertEqual((run.returncode, run.stderr), (0, ""))
         self.assertEqual(self.briefs(), ["work-item-1.md"])
 

@@ -26,7 +26,7 @@ RUNG_RE = re.compile(r"^[-*+]\s+Rung\s+(\d+)\b")
 RUNG_REF_RE = re.compile(r"\bRung (\d+)\b")
 DONE_RE = re.compile(r"^Done means:\s*Rung\s+(\d+)\.?\s*$")
 ITEM_REF_RE = re.compile(r"\bWork item (\d+)\b")
-NONE_RE = re.compile(r"^None, because\s+\w.*$")
+NONE_RE = re.compile(r"^None, because\s+.*\w.*$")
 
 
 class PlanError(Exception):
@@ -133,7 +133,11 @@ def check_order(items, problems):
     for it in items:
         seen = {}
         for field in ("After", "Runs with"):
-            refs = {int(n) for _, _, text in it["fields"].get(field, []) for n in ITEM_REF_RE.findall(text)}
+            values = [text for _, _, text in it["fields"].get(field, [])]
+            refs = {int(n) for text in values for n in ITEM_REF_RE.findall(text)}
+            for text in values:
+                if not ITEM_REF_RE.search(text) and text.strip().rstrip(".").lower() not in ("", "nothing", "none"):
+                    problems.append(f"{it['label']}: '- {field}:' names no 'Work item <n>' and is not 'nothing'")
             others = refs & (numbers - {it["n"]})
             problems += [f"{it['label']}: '- {field}:' names Work item {n}, which is not another item of this plan"
                          for n in sorted(refs - others)]
