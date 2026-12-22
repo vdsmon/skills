@@ -18,7 +18,7 @@ You were there, so take it from the conversation:
 - **His exact words,** quoted.
 - **What he wanted instead.** Ask him one question only when his intent is genuinely unclear.
 
-Then read the crew's current text or script on `main` and settle the change:
+The main checkout is the first path in `git -C "$(crew root)" worktree list`. Run `git fetch origin` there and read the crew's text or script as it is on `origin/main` (`git show origin/main:<path>`), because the local files can be behind. Then settle the change:
 
 - **Cause.** One line, checked against that text. Several complaints can share one cause, and one cause gets one change. When a rule already covers the case and did not hold, find out why instead of saying it again.
 - **From-scratch test.** Would the text we would write today carry this, and where? Put it there, replacing what it corrects, never as a patch at the end. Prefer a script or a check over prose when one can hold the rule.
@@ -28,7 +28,7 @@ When no change passes the test, tell him why and stop.
 
 ## 2. Dispatch the worker
 
-The main checkout is the first path in `git -C "$(crew root)" worktree list`. Fetch there, then follow the [shared Orca guide](../builder/orca.md#dispatch) to start one worker in its own top-level worktree, from `origin/main`:
+Follow the [shared Orca guide](../builder/orca.md#dispatch) to start one worker in its own top-level worktree, from `origin/main`:
 
 ```text
 orca orchestration worker-start --worktree new-top-level --repo path:<main checkout> --base-branch origin/main --name <short-name> --agent claude --model <id from `crew model claude opus --id`> --effort high --spec-file <brief>
@@ -62,15 +62,12 @@ The trailer already excludes Claude. Add `--wrote <your family>` when you are an
 
 ## 4. Ship
 
-From a clean main checkout on `main`:
+The main checkout must be clean and on `main`, with nothing in `git log origin/main..main`. Unpublished commits there are someone else's work: stop and tell Victor. Otherwise run this there as one chain, with the commit that was reviewed, so a failed step stops the rest:
 
 ```bash
-git pull --ff-only
-git merge --ff-only <branch>
-git push origin main
-./install
+git pull --ff-only && git merge --ff-only <commit> && git push origin main && ./install
 ```
 
-If `main` moved, have the worker rebase and run the tests again. Repeat the review when the rebase had conflicts or the new commits touch the same rule. Follow any steps `./install` prints.
+If a push fails, take your commit back off the local `main` with `git reset --keep origin/main`. If the merge or the push failed because `origin/main` moved, have the worker rebase and run the tests again, then ship the rebased commit. Repeat the review first when the rebase had conflicts or the new commits touch the same rule. Follow any steps `./install` prints.
 
 Once the commit is on `origin/main`, release the worker and [remove its worktree and branch](../builder/orca.md#workspaces). Tell Victor in one line what shipped: the commit and what changed. Then go back to the work in hand.
