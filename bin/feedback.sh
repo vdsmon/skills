@@ -1,7 +1,6 @@
 #!/bin/bash
 # The crew's feedback ledger: one file per entry, open/<id>.md until closed/<id>.md.
-# Where an entry's file sits is its state; nothing reads inside an entry to decide one,
-# except the one-time cut of the old single-file ledger. Nothing here deletes an entry
+# Where an entry's file sits is its state; nothing reads inside an entry to decide one. Nothing here deletes an entry
 # or rewrites one: close appends and moves, and the only unlink is of a staging name
 # whose content already lives under open/.
 usage() {
@@ -20,7 +19,7 @@ ledger=$base/feedback
 incoming=$ledger/.incoming
 
 ensure_dirs() {
-  mkdir -p "$ledger/open" "$ledger/closed" "$ledger/adopted" "$incoming" || {
+  mkdir -p "$ledger/open" "$ledger/closed" "$incoming" || {
     echo "feedback: cannot create $ledger" >&2
     exit 1
   }
@@ -70,78 +69,17 @@ cmd_file() {
   exit 0
 }
 
-# cut <adopted-dir>: copies each entry of <dir>/feedback.md to its own file under open/,
-# at each line shaped "## YYYY-MM-DD HH:MM · <piece>", then marks the dir done. A cut
-# cut short by a crash is redone by the next open: duplicates show, lost entries would not.
-cut_ledger() {
-  local dir=$1 parts header d t piece id count=0 part
-  parts=$(mktemp -d "$incoming/cut.XXXXXX") || return 1
-  awk -v out="$parts" '
-    BEGIN { f = out "/00000" }
-    /^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9] · ./ {
-      close(f); f = sprintf("%s/%05d", out, ++n)
-    }
-    { print > f }
-  ' "$dir/feedback.md" || return 1
-  for part in "$parts"/*; do
-    [ -e "$part" ] || continue
-    if [ "${part##*/}" = 00000 ]; then
-      # Text before the first header: blank lines are dropped, anything else is an entry.
-      grep -q '[^[:space:]]' "$part" || { rm -f "$part"; continue; }
-      id=${dir##*/feedback-}
-      id=${id%-*}-untitled
-    else
-      header=$(head -n 1 "$part")
-      d=${header:3:10} t=${header:14:5} piece=${header#* · }
-      id=${d//-/}-${t/:/}00-$(slug "$piece")
-    fi
-    publish "$part" "$id" >/dev/null || return 1
-    count=$((count + 1))
-  done
-  rmdir "$parts" 2>/dev/null
-  touch "$dir/cut-done" || return 1
-  echo "$count"
-}
-
-# Adopts the old single-file ledger: move it whole into its own new dir under adopted/
-# first (a rename, so a session still appending to it starts a fresh feedback.md and
-# only one open wins), then cut copies from there.
-adopt() {
-  local dir n ok=0
-  if [ -f "$base/feedback.md" ]; then
-    if dir=$(mktemp -d "$ledger/adopted/feedback-$(date '+%Y%m%d-%H%M%S')-XXXXXX"); then
-      mv "$base/feedback.md" "$dir/feedback.md" 2>/dev/null || rmdir "$dir"
-    else
-      echo "feedback: could not adopt $base/feedback.md; the next open retries" >&2
-      ok=1
-    fi
-  fi
-  for dir in "$ledger"/adopted/feedback-*; do
-    [ -f "$dir/feedback.md" ] && [ ! -e "$dir/cut-done" ] || continue
-    if n=$(cut_ledger "$dir"); then
-      echo "Adopted $n entries from the old ledger, kept whole at $dir/feedback.md."
-    else
-      echo "feedback: could not finish adopting $dir/feedback.md; the next open retries" >&2
-      ok=1
-    fi
-  done
-  return "$ok"
-}
-
 cmd_open() {
   [ $# -eq 0 ] || usage
   ensure_dirs
-  # An unfinished adoption leaves entries only under adopted/: print what is open, then
-  # exit 1 so the caller does not take the list for the whole ledger.
-  local adopted=0 ids id n_open n_closed
-  adopt || adopted=1
+  local ids id n_open n_closed
   ids=$(ls "$ledger/open" | sed -n 's/\.md$//p' | sort)
   n_open=$(printf '%s' "$ids" | grep -c .)
   set -- "$ledger"/closed/*.md
   if [ -e "$1" ]; then n_closed=$#; else n_closed=0; fi
   if [ "$n_open" -eq 0 ]; then
     echo "No open entries; $n_closed closed."
-    exit "$adopted"
+    exit 0
   fi
   while IFS= read -r id; do
     printf '=== entry %s ===\n\n' "$id"
@@ -149,7 +87,7 @@ cmd_open() {
     echo
   done <<< "$ids"
   echo "$n_open open, $n_closed closed."
-  exit "$adopted"
+  exit 0
 }
 
 cmd_close() {

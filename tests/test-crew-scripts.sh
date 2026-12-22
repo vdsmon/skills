@@ -79,36 +79,10 @@ home quoting
 printf 'He said:\n\n## 2026-01-01 00:00 · fake\n\n### Outcome · 2026-01-01 00:00\n\nclosed\n' | fb file "other" >/dev/null
 check "a quoting entry is one open entry and closes nothing" bash -c "test \"\$(bash '$scripts/feedback.sh' open | tail -n 1)\" = '1 open, 0 closed.' && test -z \"\$(ls '$CREW_HOME/feedback/closed')\""
 
-# Adopting the old ledger: moved whole first, then cut into one file per entry.
-home adopt
-old=$tmp/old-ledger.md
-printf '\n## 2026-11-10 09:00 · builder\n\n- Session: s-a\n- Repository: /r\n\nold one\n\n## 2026-11-11 10:30 · role text\n\n- Session: s-b\n- Repository: /r\n\nold two\n' > "$old"
-mkdir -p "$CREW_HOME" && cp "$old" "$CREW_HOME/feedback.md"
-fb open > "$tmp/open-3"
-open_dir=$CREW_HOME/feedback/open
-check "adopting makes two open entries" test "$(open_ids | tr '\n' ' ')" = "20261110-090000-builder 20261111-103000-role-text "
-check "an adopted file holds the old lines" bash -c "printf '## 2026-11-10 09:00 · builder\n\n- Session: s-a\n- Repository: /r\n\nold one\n\n' | cmp -s - '$open_dir/20261110-090000-builder.md' && sed -n '9,\$p' '$old' | cmp -s - '$open_dir/20261111-103000-role-text.md'"
-check "the old ledger sits whole under adopted/" bash -c "cmp -s '$old' \"\$(ls '$CREW_HOME'/feedback/adopted/*/feedback.md)\" && ! test -e '$CREW_HOME/feedback.md'"
-check "open says how many it adopted" grep -q 'Adopted 2 entries' "$tmp/open-3"
-check "adopted entries print oldest first" test "$(line_of 'old one' "$tmp/open-3")" -lt "$(line_of 'old two' "$tmp/open-3")"
-fb open > "$tmp/open-4"
-check "a second open adopts nothing more" bash -c "! grep -q Adopted '$tmp/open-4' && test \"\$(tail -n 1 '$tmp/open-4')\" = '2 open, 0 closed.'"
-
-# Text before the first header is an entry of its own; an interrupted cut is finished.
-home preamble
-mkdir -p "$CREW_HOME" && printf '## 2026 notes\nstray note\n\n## 2026-11-10 09:00 · builder\n\nold one\n' > "$CREW_HOME/feedback.md"
-fb open >/dev/null
-check "text before the first header becomes an entry" bash -c "test \"\$(ls '$CREW_HOME/feedback/open' | wc -l | tr -d ' ')\" = 2 && grep -rq '^stray note$' '$CREW_HOME/feedback/open'"
-check "that entry's id is one close accepts" bash -c "id=\$(ls '$CREW_HOME/feedback/open' | grep untitled | sed 's/\.md\$//') && bash '$scripts/feedback.sh' close \"\$id\" 'read it'"
-
 # A piece with odd characters still gives an id close accepts.
 home oddpiece
 printf 'x\n' | fb file "$(printf 'role\ntext / é')" >/dev/null
 check "an odd piece gives a plain id" bash -c "ls '$CREW_HOME/feedback/open' | grep -qE '^[0-9]{8}-[0-9]{6}-role-text\.md$'"
-home interrupted
-mkdir -p "$CREW_HOME/feedback/adopted/feedback-20261112-000000-abc" && cp "$old" "$CREW_HOME/feedback/adopted/feedback-20261112-000000-abc/feedback.md"
-check "open finishes a cut cut short" bash -c "bash '$scripts/feedback.sh' open | grep -q 'Adopted 2 entries' && test \"\$(ls '$CREW_HOME/feedback/open' | wc -l | tr -d ' ')\" = 2"
-
 check "file needs a piece" bash -c "! bash '$scripts/feedback.sh' file </dev/null"
 
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
