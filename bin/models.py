@@ -66,7 +66,7 @@ def load_catalog():
     """Orca's [{agent, models}] list. Only when Orca cannot answer, GPT alone from Codex's own cache."""
     try:
         # Orca can wait for a provider to list its models on the first query.
-        proc = subprocess.run([cli(), "agent", "models", "--json"], stdin=subprocess.DEVNULL,
+        proc = subprocess.run([cli(), "agent", "models", "--environment", "local", "--json"], stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, timeout=60)
         response = json.loads(proc.stdout)
         if proc.returncode == 0 and response["ok"] and isinstance(response["result"], list):

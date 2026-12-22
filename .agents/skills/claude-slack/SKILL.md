@@ -18,10 +18,10 @@ With `?thread_ts=<TS>&cid=<CHANNEL_ID>` the link points at a reply: `thread_ts` 
 
 ## Steps for a non-Claude agent
 
-1. **Read, read-only.** Write the spec to a file with your file tool (no heredocs), then start the worker:
+1. **Read, read-only.** Resolve the latest Sonnet ID with `crew model claude sonnet --id`. Write the spec to a file with your file tool (no heredocs), then start the worker:
 
    ```text
-   ORCA orchestration worker-start --environment local --worktree current --agent claude --model claude-sonnet-5-5 --spec-file <spec.md>
+   ORCA orchestration worker-start --environment local --worktree current --agent claude --model <sonnet ID> --spec-file <spec.md>
    ```
 
    The spec gives the parsed `channel_id`, `ts` and `thread_ts` (or the search or channel to read), says that this pass sends and reacts to nothing, and asks the worker to read the target message plus the thread or surrounding channel context, resolve user ids to names where it can, save a long thread to a scratch file outside the repository, and return a short structured summary in `worker_done` (who said what, decisions, open questions, the linked message) with the scratch path when there is one. End your turn; Orca wakes you with `worker_done`. Do not poll.

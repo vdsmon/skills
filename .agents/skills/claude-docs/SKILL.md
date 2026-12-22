@@ -12,10 +12,10 @@ The Claude Docs connector (tools `mcp__claude_ai_Claude_Docs__*`) is available o
 
 ## Steps for a non-Claude agent
 
-1. **Read first, read-only.** Write the spec to a file with your file tool (no heredocs), then start the worker:
+1. **Read first, read-only.** Resolve the latest Sonnet ID with `crew model claude sonnet --id`. Write the spec to a file with your file tool (no heredocs), then start the worker:
 
    ```text
-   ORCA orchestration worker-start --environment local --worktree current --agent claude --model claude-sonnet-5-5 --spec-file <spec.md>
+   ORCA orchestration worker-start --environment local --worktree current --agent claude --model <sonnet ID> --spec-file <spec.md>
    ```
 
    The spec says: the doc link or id; that this pass is read-only and the worker edits nothing; to load the Claude Docs connector guide before its first call; to read every tab the task touches and write a snapshot to a scratch file outside the repository, then name that path in `worker_done`. The snapshot holds, per tab: tab id and name, body id, current revision, the block ids (with each table's row and cell ids), dropdown enum ids with their indices, the owner or author of each row or section when the doc shows it, and the existing text. End your turn; Orca wakes you with `worker_done`. Do not poll.

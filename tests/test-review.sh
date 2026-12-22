@@ -223,7 +223,10 @@ run usage plan "$tmp/plan.md" "$tmp/out"
 check "codex out of usage on a claude plan: antigravity reads it" '[ "$rc" -eq 0 ] && [ "$(who 2)" = antigravity ] && [ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by claude). codex was out of usage." ]'
 plan_with "$tmp/principle.md" "$tmp/plan-bare-id.md" "0123abcd-1111"
 run ok plan "$tmp/plan-bare-id.md" "$tmp/out"
-check "a Held by without its agent exits 4 before any reader" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && grep -q "<agent> <id>" "$tmp/stderr"'
+check "a Held by without its agent exits 4 before any reader" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && grep -q "<family>" "$tmp/stderr"'
+plan_with "$tmp/principle.md" "$tmp/plan-family-only.md" "gemini"
+run ok plan "$tmp/plan-family-only.md" "$tmp/out"
+check "a Held by with a model family alone excludes that family" '[ "$rc" -eq 0 ] && [ "$(who 1)" = codex ] && [ "$(cat "$(dirname "$last")/wrote")" = antigravity ]'
 run ok plan --wrote codex "$tmp/plan.md" "$tmp/out"
 check "--wrote adds a writer the file does not show" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && [ "$(cat "$(dirname "$last")/wrote")" = "codex claude" ]'
 plan_with "$tmp/principle.md" "$tmp/plan-unheld.md" ""

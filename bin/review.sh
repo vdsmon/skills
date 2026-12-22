@@ -17,8 +17,8 @@
 #
 # A family is claude, gpt or gemini; the agents' own names, codex and antigravity, work too.
 #
-# Who wrote what it reads: for a plan or a grilling, the agent in the plan file's
-# "Held by" line ("<agent> <id>"); for a diff, the "Agent:" trailer
+# Who wrote what it reads: for a plan or a grilling, the family in the plan file's
+# "Held by" line ("<family>" or "<agent> <id>"); for a diff, the "Agent:" trailer
 # of every commit in it, merges aside. --wrote adds a writer the file or the commits
 # do not show, and lets a diff hold commits with no trailer. The reviewer is the first
 # of codex, claude and antigravity that wrote none of it, is installed and is not out
@@ -129,15 +129,16 @@ principle_of() { # <plan|grilling|diff> <file>
 
 # Adds the family of the plan file's holder, from its first lines (above the first "## ").
 holder_of() { # <plan-file>
-  local v
+  local v first
   v=$(awk '/^## /{ exit } /^Held by:/{ sub(/^Held by:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit }' "$1")
   if [ -z "$v" ]; then
     [ -n "$wrote" ] || fail "$1 names no holder, so who wrote it is unknown: pass --wrote <family>"
     return
   fi
-  case $v in
-    *" "*) add_writer "${v%% *}" ;;
-    *) fail "$1 has \"Held by: $v\", not \"<agent> <id>\": pass --wrote <family>" ;;
+  first=${v%% *}
+  case $first in
+    claude | gpt | codex | gemini | antigravity) add_writer "$first" ;;
+    *) fail "$1 has \"Held by: $v\", not \"<family>\" or \"<agent> <id>\": pass --wrote <family>" ;;
   esac
 }
 

@@ -19,7 +19,7 @@
 
 - Do quick checks inline. Delegate only through Orca, following its orchestration guide and the [shared rules](../../builder/orca.md).
 - Run independent reads in `current` and up to about four independent writers in `--worktree new-child`.
-- Keep display names, comments, status and PR links current. Use display names with Victor.
+- Keep display names, comments, status and PR links current. Use display names with Victor. Architect is unique per line of work; workers are builders, reviewers or adversaries, so name child worktrees after the slice or task, never "Architect".
 - Check exposed quota, never by probing models. Prefer subscriptions. Paid work needs approval for one measurement, then for the rest at measured cost.
 - Fence an interrupted worker with `worker-stop` before a fallback. Preserve evidence before retiring clean disposable children.
 - End the turn when only confirmed wakes remain. Never poll.

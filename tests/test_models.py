@@ -40,7 +40,7 @@ class Models(unittest.TestCase):
 
     def answer(self, response, code=0):
         (self.root / "response").write_text(json.dumps(response))
-        self.orca.write_text(f'#!/bin/sh\n[ "$*" = "agent models --json" ] || exit 9\ncat "{self.root}/response"\nexit {code}\n')
+        self.orca.write_text(f'#!/bin/sh\n[ "$*" = "agent models --environment local --json" ] || exit 9\ncat "{self.root}/response"\nexit {code}\n')
         self.orca.chmod(0o700)
 
     def run_cli(self, *args):

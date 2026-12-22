@@ -2,11 +2,10 @@
 
 Written from the plan file when the plugin shipped (2026-11-12), again when the role became a command (2026-11-13), extended when the feedback ledger got its apply side (2026-11-13), and again after the first and the second pass through that ledger (both on 2026-11-13). The original decisions below are historical. For current commands, roles and paths see [the working guide](../../AGENTS.md).
 
-## Current operating changes (2026-12-18)
+## Current operating changes (2026-12-21)
 
-- [Chief](../../.agents/skills/chief-engineer/SKILL.md#choose-the-path) and [Plan](../../.agents/skills/plan/SKILL.md) supersede the uniform review and page cadence in DEC7, DEC18, DEC19, DEC26, DEC28, DEC45 and DEC48. The direct path avoids planning overhead for bounded work. Lean plans use the same reader and chat approval. Full plans keep local pages. Publication is optional at decision points because the panel already reads progress. The shown scope still bounds approval.
-- [Orca execution](../../.agents/skills/builder/orca.md) replaces fixed models, plugin commands and watcher instructions. Select by capability and available quota. Fence interrupted work before fallback. Use `crew review` and collect on wake. Follow the target repository for shipping and use its actual delivery reference for feedback.
-- [Lab lead](../../.agents/skills/lab-lead/SKILL.md) owns the investigation within the mission. Product decisions, adoption criteria and limits remain with Victor. A session has one explicit role so a stale marker cannot restore another role. [Checkpoint routing](../lab-compact.md) stays specific to structured Codex labs.
+- [Architect](../../.agents/skills/architect/SKILL.md) unifies the former chief engineer, lab lead and standalone plan skills into one multi-layer role backed by Trellis fundamentals, harness-aware `crew role set`, live latest-model resolution via `crew model`, `crew review premortem`, and context-health warnings in the Antigravity hook. `crew plans`, `page.py` and the Orca `crew-plans` panel are retired.
+- [Orca execution](../../.agents/skills/builder/orca.md) replaces fixed models, plugin commands and watcher instructions. Select by capability and available quota. Fence interrupted work before fallback. Use `crew review` and collect on wake. Follow the target repository for shipping and use its actual delivery reference for feedback. [Checkpoint routing](../lab-compact.md) stays optional for structured Codex autonomous runs.
 
 ## Principle
 

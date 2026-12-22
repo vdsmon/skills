@@ -7,7 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / ".agents/skills"
 HOST_SYNTAX = re.compile(r"(?:^|\s)!`[^`]+`|^```!|\$\{?CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\b", re.M)
-OLD_COMMAND = re.compile(r"\b(?:review\.sh|plans\.py|astra\.py|feedback\.sh|crew plans)\b|\.\./\.\./scripts/")
+OLD_COMMAND = re.compile(r"\b(?:plans\.py|astra\.py|crew plans)\b|\.\./\.\./scripts/")
+DIRECT_SCRIPT = re.compile(r"\b(?:review\.sh|feedback\.sh)\b")
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
 
 
@@ -34,8 +35,8 @@ def navigation():
                     headings = re.findall(r"^#+ (.+)$", prose(target), re.M)
                     if anchor not in [re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings]:
                         yield f"{doc.relative_to(ROOT)}: missing heading {link}"
-            for script in re.findall(r"<skill-base-dir>/(scripts/[\w.-]+)", body):
-                if not (doc.parent / script).is_file():
+            for script in re.findall(r"<skill-base-dir>/((?:[\w.-]+/)*scripts/[\w.-]+)", body):
+                if not (SKILLS / name / script).is_file():
                     yield f"{doc.relative_to(ROOT)}: missing script {script}"
 
     for entry in ("SKILL.md", "build/INDEX.md", "research/INDEX.md", "workers/INDEX.md"):
@@ -77,7 +78,7 @@ def problems():
             for number, line in enumerate(source.splitlines(), 1):
                 if folder == SKILLS and HOST_SYNTAX.search(line):
                     yield f"{path.relative_to(ROOT)}:{number} uses Claude-only syntax"
-                if OLD_COMMAND.search(line):
+                if OLD_COMMAND.search(line) or (path != ROOT / "bin/crew" and DIRECT_SCRIPT.search(line)):
                     yield f"{path.relative_to(ROOT)}:{number} gives a retired command or script path"
 
 
