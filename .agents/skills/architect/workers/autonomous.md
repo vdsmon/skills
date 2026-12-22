@@ -32,7 +32,3 @@ When context degrades, stop at a clean point and hand off to a fresh Architect i
 1. Update the notebook or plan so it stands alone: original direction, limits, open workers and gates with their IDs, pending questions with their message IDs, and the next check.
 2. Start the successor on that file. Keep this chat open until it confirms ownership of the Run, the live workers and the registration.
 3. Stop acting. Two Architects never share one Run.
-
-## Codex checkpoint
-
-In structured Codex launched through `lab-codex`, run `crew role set --agent codex --notebook '<absolute notebook path>'` from the workspace root after verifying ownership. This binds an automatic checkpoint at 90% of the context window to this notebook and session. Repeat it on a verified transfer, never on a routine wake. [The launcher guide](../../../../docs/lab-compact.md) covers setup and recovery.

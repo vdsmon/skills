@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Mark this session as the crew's architect. Hooks and checkpoints use the same reader.
+"""Mark this session as the crew's architect. The hooks read the same marker.
 
-  crew role set [--agent <harness> | --session <harness> <id>] [--notebook <path>]
+  crew role set [--agent <harness> | --session <harness> <id>]
   crew role status [--agent <harness> | --session <harness> <id>]
   crew role clear [--agent <harness> | --session <harness> <id>]
 
@@ -48,19 +48,12 @@ def marker(harness, sid):
     return crew_home() / "roles" / f"{harness}-{sid}"
 
 
-def select(harness, sid, role, binding=""):
-    path = marker(harness, sid)
-    save(path, role + "\n" + binding)
-    return path
-
-
-def read(harness, sid):
-    """(role, checkpoint binding), or (None, "") for a session without the role."""
+def has_role(harness, sid):
+    """Whether the session has the role."""
     try:
-        role, _, binding = marker(harness, sid).read_text().partition("\n")
+        return marker(harness, sid).read_text().partition("\n")[0] == ROLE
     except FileNotFoundError:
-        return None, ""
-    return (role, binding) if role == ROLE else (None, "")
+        return False
 
 
 def lookup(sid):
@@ -68,7 +61,7 @@ def lookup(sid):
     if not valid_session(sid):
         return 1
     try:
-        matches = [harness for harness in HARNESSES if read(harness, sid)[0]]
+        matches = [harness for harness in HARNESSES if has_role(harness, sid)]
     except (OSError, UnicodeError):
         return 1
     if len(matches) != 1:
@@ -100,33 +93,21 @@ def find_session(agent, session):
     return harness, sid
 
 
-def set_role(harness, sid, notebook):
-    folder = None
-    if notebook is not None:
-        if harness != "codex":
-            raise Unusable(f"--notebook binds checkpoints for codex only, not {harness}")
-        from lab_compact import bind
-        try:
-            folder = bind(sid, notebook)
-        except (ValueError, OSError) as err:
-            raise Unusable(f"cannot bind checkpoints: {err}")
-    elif harness != GENERIC:
-        select(harness, sid, ROLE)
+def set_role(harness, sid):
     if harness == GENERIC:
         print(f"Role set: {ROLE} ({GENERIC})")
         print("Host guide: none (no host hooks installed; keep state in artifacts on disk)")
         return
+    save(marker(harness, sid), ROLE + "\n")
     root = Path(__file__).resolve().parent.parent
     print(f"Role set: {ROLE} ({harness} {sid})")
     print(f"Host guide: {root}/.agents/skills/{SKILL}/hosts/{harness}.md")
-    if folder:
-        print(f"Checkpoint dir: {folder}")
 
 
 def show_role(harness, sid):
     if harness == GENERIC:
         print(f"Role not tracked ({GENERIC}: no host hooks installed)")
-    elif read(harness, sid)[0]:
+    elif has_role(harness, sid):
         print(f"Role active: {ROLE} ({harness} {sid})")
     else:
         print(f"Role not set ({harness} {sid})")
@@ -153,13 +134,11 @@ def main(args):
         named = command.add_mutually_exclusive_group()
         named.add_argument("--agent", choices=[*HARNESSES, GENERIC])
         named.add_argument("--session", nargs=2, metavar=("HARNESS", "ID"))
-        if name == "set":
-            command.add_argument("--notebook", metavar="PATH")
     given = parser.parse_args(args)
     try:
         harness, sid = find_session(given.agent, given.session)
         if given.command == "set":
-            set_role(harness, sid, given.notebook)
+            set_role(harness, sid)
         elif given.command == "status":
             show_role(harness, sid)
         else:

@@ -4,4 +4,4 @@ After a compaction the PostCompact hook leaves a mark and the next UserPromptSub
 
 Background shell commands can hold your turn. Give long runs and waits to a small Orca worker, then end your turn.
 
-For a long autonomous run in structured Codex, see [autonomous mode](../workers/autonomous.md). It covers the optional checkpoint at 90% of the context window, bound with `crew role set --agent codex --notebook <path>`.
+For a long autonomous run in structured Codex, see [autonomous mode](../workers/autonomous.md).
