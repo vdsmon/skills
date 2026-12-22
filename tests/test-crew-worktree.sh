@@ -18,24 +18,28 @@ git -C "$tmp/main" -c user.name=test -c user.email=test@example.invalid commit -
 git -C "$tmp/main" worktree add -q --detach "$tmp/branch"
 ln -s "$tmp/main/bin/crew" "$HOME/.local/bin/crew"
 export PATH="$HOME/.local/bin:$PATH"
+# Both the launcher's own answer and a command it hands to a script must come from the same copy.
+runs_from() { # <checkout>
+  test "$(crew root)" = "$1"
+  crew role set --session claude launcher > "$tmp/selected"
+  grep -qxF "Host guide: $1/.agents/skills/architect/hosts/claude.md" "$tmp/selected"
+}
 mkdir "$tmp/branch/nested"
 cd "$tmp/branch/nested"
-test "$(crew root)" = "$tmp/branch"
+runs_from "$tmp/branch"
 echo 'ok   installed launcher runs the linked branch copy'
 cd "$tmp/old branch"
-test "$(crew root)" = "$tmp/main"
+runs_from "$tmp/main"
 echo 'ok   worktree from before crew runs the installed command'
 git init -q "$tmp/unrelated"
 mkdir "$tmp/unrelated/bin"
 cp "$tmp/branch/bin/crew" "$tmp/unrelated/bin/crew"
 cd "$tmp/unrelated"
-test "$(crew root)" = "$tmp/main"
+runs_from "$tmp/main"
 echo 'ok   unrelated repository uses the installed command'
 
 echo 'Role from the branch.' >> "$tmp/branch/$role"
-crew role set --session claude branch > "$tmp/selected"
-grep -qxF "Host guide: $tmp/main/.agents/skills/architect/hosts/claude.md" "$tmp/selected"
-echo 'ok   role set from an unrelated repository names the installed host guide'
+crew role set --session claude branch > /dev/null
 event_cwd="$tmp/branch/nested/with \"quotes\""
 mkdir "$event_cwd"
 python3 -c 'import json, sys; print(json.dumps(dict(session_id="branch", hook_event_name="SessionStart", source="compact", cwd=sys.argv[1])))' "$event_cwd" |

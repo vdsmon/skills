@@ -62,12 +62,19 @@ The trailer already excludes Claude. Add `--wrote <your family>` when you are an
 
 ## 4. Ship
 
-The main checkout must be clean and on `main`, with nothing in `git log origin/main..main`. Unpublished commits there are someone else's work: stop and tell Victor. Otherwise run this there as one chain, with the commit that was reviewed, so a failed step stops the rest:
+Push the exact commit that was reviewed from the worker's worktree. This leaves the shared local `main` alone, whatever happens:
 
 ```bash
-git pull --ff-only && git merge --ff-only <commit> && git push origin main && ./install
+git push origin <commit>:refs/heads/main
 ```
 
-If a push fails, take your commit back off the local `main` with `git reset --keep origin/main`. If the merge or the push failed because `origin/main` moved, have the worker rebase and run the tests again, then ship the rebased commit. Repeat the review first when the rebase had conflicts or the new commits touch the same rule. Follow any steps `./install` prints.
+- **Rejected because `origin/main` moved:** have the worker rebase and run the tests again, then push the rebased commit. Repeat the review first when the rebase had conflicts or the new commits touch the same rule.
+- **Any other error:** the push may still have landed. Run `git fetch origin`, then `git merge-base --is-ancestor <commit> origin/main`, and push again only when that says no.
 
-Once the commit is on `origin/main`, release the worker and [remove its worktree and branch](../builder/orca.md#workspaces). Tell Victor in one line what shipped: the commit and what changed. Then go back to the work in hand.
+Once the commit is on `origin/main`, install it from the main checkout. That checkout must be clean and on `main`, with nothing in `git log origin/main..main`. Otherwise leave it as it is and tell Victor the change is pushed but not installed, and why.
+
+```bash
+git pull --ff-only && ./install
+```
+
+Follow any steps `./install` prints. Then release the worker and [remove its worktree and branch](../builder/orca.md#workspaces). Tell Victor in one line what shipped: the commit and what changed. Then go back to the work in hand.
