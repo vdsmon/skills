@@ -53,6 +53,7 @@ For a writing request alone, return the checked title and body. When the task in
 
 - Open new PRs ready for review by default. Run `git push -u origin <branch>`, then `gh pr create --title "<title>" --body-file <file>`. Add `--draft` only when the user explicitly requests a draft.
 - For an existing PR, run `gh pr edit <n> --body-file <file>`, plus `--title` if it changed. Push commits only when the task includes shipping those changes.
+- When the PR stacks on another open PR, create it with `--base <parent-branch>`, then link both into a GitHub Stack: `gh stack link --base <trunk> <bottom-pr> <top-pr>`, or `gh stack link <stack-number> <new-pr>` if the parent is already in one. The base alone does not create the stack. If `gh stack` is not installed, say so in the report.
 
 Report the PR URL in one line.
 
