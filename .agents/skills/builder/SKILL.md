@@ -35,7 +35,6 @@ Code and tests that are already there earn no respect for being there, whoever w
 - **No push.** The Architect reads every diff before anything leaves this machine.
 - **Helpers.** Do quick lookups yourself. Only when authorized, delegate a wider search or scoped mechanical change to an Orca worker through the shared guide. Give it a brief naming the scope, whether the helper writes and what it must report, including what it looked for and did not find. Helpers push nothing and start no other agents. You answer for what it returns, so read it before you use it. Do the rest yourself. Only the Architect can choose expand and trim.
 - **Orca.** Follow the shared [worker guide](orca.md). Report each milestone and what you are waiting for before a long suite or model run. Send questions through `ask` and the final report through `worker_done`.
-- **Not for you.** The section headed "Main session only" in the user's `CLAUDE.md` or `AGENTS.md` speaks to the main session.
 
 ## Your report
 

@@ -28,6 +28,8 @@ Before creating a child or temporary project, record the purpose, need for isola
 
 Use the display name from `orca worktree show --worktree current --json` when speaking to Victor. Set it with `orca worktree set --worktree <exact selector> --display-name "<name>" --comment "<where it stands>" --workspace-status <todo|in-progress|in-review|completed>`. Keep comment and status current. Mark it `--unread` when it needs him. Link a pull request with `orca reference add <URL> --worktree <exact selector>`.
 
+When the chat lives in a repository's main workspace, keep it there and make the change in a child worktree. After its merge, confirm the work is in the base, stop any watcher still on that pull request and remove the clean child from its parent with `orca worktree rm --worktree "id:<child id>" --delete-branch`. Then check in Git that the worktree and branch are gone. When the pull request's own worktree hosts the chat, leave it to Orca's cleanup and say it is pending. When a child is paused on purpose, say in its comment whether its branch is local-only or which draft pull request holds it.
+
 On handback verify the report, commits, artifacts and costs. Address suggestions and release settled workers, following the receipt for kept-open workers. Reconcile owned work at handoff, completion and round end, including helpers outside a plan. Keep active work, explicit holds and uncertain ownership intact with a reason and next check.
 
 1. Check tracked, untracked and ignored files. Preserve evidence and a recoverable revision outside disposable checkouts. Verify recovery. Remove only authorized children whose work landed, was preserved for permitted disposal or was explicitly dropped. Respect stricter branch and plan rules.
