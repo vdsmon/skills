@@ -1,9 +1,9 @@
 {
-  "crew-chief-reminder": {
+  "crew-architect-reminder": {
     "PreInvocation": [
       {
         "type": "command",
-        "command": "hooks/remind-chief.sh",
+        "command": "hooks/remind-architect.sh",
         "timeout": 10
       }
     ]

@@ -6,31 +6,6 @@ trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" PATH="$tmp/tools:$PATH"
 mkdir -p "$HOME" "$tmp/tools"
 
-cat > "$tmp/tools/orca" <<'PY'
-#!/usr/bin/env python3
-import json
-import sys
-from pathlib import Path
-
-home = Path.home()
-state = home / "plugin.json"
-args = sys.argv[1:]
-if args == ["plugin", "list", "--json"]:
-    plugins = [json.loads(state.read_text())] if state.exists() else []
-    print(json.dumps({"ok": True, "result": {"plugins": plugins}}))
-else:
-    if args[:2] == ["plugin", "install"]:
-        folder = Path(args[2])
-    else:
-        installed = json.loads(state.read_text())
-        assert args == ["plugin", "update", installed["pluginKey"]], args
-        folder = Path(installed["source"]["reference"])
-    manifest = json.loads((folder / "orca-plugin.json").read_text())
-    state.write_text(json.dumps({"pluginKey": "local." + manifest["id"], "version": manifest["version"],
-                                 "source": {"kind": "local-path", "reference": str(folder)}}))
-    print(" ".join(args))
-PY
-
 cat > "$tmp/tools/codex" <<'PY'
 #!/usr/bin/env python3
 import hashlib
@@ -80,7 +55,7 @@ for line in sys.stdin:
         result = {}
     print(json.dumps({"id": req["id"], "result": result}), flush=True)
 PY
-chmod +x "$tmp/tools/codex" "$tmp/tools/orca"
+chmod +x "$tmp/tools/codex"
 
 python3 - "$root" "$tmp" <<'PY'
 import json
@@ -96,7 +71,7 @@ home = Path.home().resolve()
 repo = tmp / "main checkout"
 repo.mkdir()
 shutil.copy2(root / "install", repo)
-for directory in [".agents/skills", "hooks", "bin", "orca"]:
+for directory in [".agents/skills", "hooks", "bin"]:
     shutil.copytree(root / directory, repo / directory)
 skill_homes = [home / p for p in [".agents/skills", ".claude/skills", ".gemini/config/skills"]]
 crew = home / ".local/bin/crew"
@@ -104,7 +79,6 @@ claude = home / ".claude/settings.json"
 codex = home / ".codex/hooks.json"
 agy = home / ".gemini/config/hooks.json"
 state = home / "trust.json"
-plugin = home / "plugin.json"
 
 
 def run(*args, cwd=repo, check=True):
@@ -154,7 +128,7 @@ print("ok   child checkout refused before installation")
 
 orca = {"hooks": [command("/orca/status")]}
 other = {"matcher": "*", "hooks": [command("/elsewhere/report")]}
-keep = checkout_command("keep-chief.sh")
+keep = checkout_command("keep-architect.sh")
 stale = checkout_command("retired.sh")
 claude_settings = {"permissions": {"allow": []}, "hooks": {
     "SessionStart": [other, {"matcher": "compact", "hooks": [command("/foreign"), command(keep, additionalContextLimit=0)]}],
@@ -168,6 +142,7 @@ assert not crew.exists()
 print("ok   missing and stale Claude hooks stop with the ordered recovery commands")
 
 skills = sorted(path.parent for path in (repo / ".agents/skills").glob("*/SKILL.md"))
+assert repo / ".agents/skills/architect" in skills
 # A removed skill can leave an ignored Python cache in a long-lived checkout.
 (repo / ".agents/skills/retired/scripts/__pycache__").mkdir(parents=True)
 collision = skill_homes[-1] / skills[-1].name
@@ -189,7 +164,7 @@ write(codex, prior_codex)
 codex.chmod(0o640)
 orca_agy = {"enabled": True, "PreInvocation": [command("/orca/agy")], "Stop": [command("/orca/stop")]}
 mixed = {"matcher": "*", "hooks": [command(stale), command("/foreign")]}
-write(agy, {"orca-status": orca_agy, "shared": {"PreToolUse": [mixed]}, "obsolete": {"Stop": [command(stale)]}})
+write(agy, {"orca-status": orca_agy, "shared": {"PreToolUse": [mixed]}, "crew-chief-reminder": {"PreInvocation": [command(checkout_command("remind-chief.sh"), timeout=10)]}})
 foreign_link = skill_homes[-1] / "foreign"
 foreign_link.symlink_to(home / "foreign-source")
 claude_before = claude.read_bytes(), claude.stat().st_mtime_ns
@@ -208,9 +183,8 @@ expected = {"SessionStart": {"matcher": "compact", "hooks": [command(keep, addit
 assert actual["hooks"] == {**prior_codex["hooks"], **{
     event: prior_codex["hooks"].get(event, []) + [group] for event, group in expected.items()}}
 assert read(agy) == {"orca-status": orca_agy, "shared": {"PreToolUse": [{"matcher": "*", "hooks": [command("/foreign")]}]},
-                     "crew-chief-reminder": {"PreInvocation": [command(checkout_command("remind-chief.sh"), timeout=10)]}}
+                     "crew-architect-reminder": {"PreInvocation": [command(checkout_command("remind-architect.sh"), timeout=10)]}}
 assert set(read(state)) == {f"{codex}:session_start:2:0", f"{codex}:post_compact:0:0", f"{codex}:user_prompt_submit:1:0"}
-assert read(plugin)["source"]["reference"] == str(repo / "orca")
 unchanged = snapshot()
 assert install() == "" and snapshot() == unchanged
 print("ok   all links resolve, hook events and matchers match each host, second install changes nothing")
@@ -249,18 +223,4 @@ install(error="without shifting a later hook")
 assert read(codex) == mixed_codex
 write(codex, {**mixed_codex, "hooks": after})
 print("ok   interleaved handlers in one Codex matcher stop before a foreign trust key can move")
-
-manifest = repo / "orca/orca-plugin.json"
-installed = read(plugin)
-write(plugin, {**installed, "version": "0.0.1", "source": {"kind": "local-path", "reference": str(tmp / "elsewhere")}})
-assert "plugin install" in install() and read(plugin) == installed
-write(plugin, {**installed, "source": {"kind": "local-path", "reference": str(child / "orca")}})
-assert "plugin install" in install() and read(plugin) == installed
-assert install() == ""
-write(manifest, {**read(manifest), "version": "1.10.0-rc.10"})
-write(plugin, {**installed, "version": "1.10.0-rc.2"})
-assert "plugin update" in install() and read(plugin)["version"] == "1.10.0-rc.10"
-write(manifest, {**read(manifest), "version": "1.9.0"})
-assert install() == "" and read(plugin)["version"] == "1.10.0-rc.10"
-print("ok   Orca installs from this checkout, updates newer versions and keeps a newer installed panel")
 PY

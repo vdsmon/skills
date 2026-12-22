@@ -7,11 +7,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / ".agents/skills"
 HOST_SYNTAX = re.compile(r"(?:^|\s)!`[^`]+`|^```!|\$\{?CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\b", re.M)
-OLD_COMMAND = re.compile(r"\b(?:review\.sh|plans\.py|feedback\.sh)\b|\.\./\.\./scripts/")
+OLD_COMMAND = re.compile(r"\b(?:review\.sh|plans\.py|astra\.py|feedback\.sh|crew plans)\b|\.\./\.\./scripts/")
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
 
 
-CREW = ("apply-feedback", "builder", "chief-engineer", "feedback", "grilling", "lab-lead", "plan")
+CREW = ("apply-feedback", "architect", "builder", "feedback", "grilling", "trellis-audit")
+ARCHITECT_LIMIT = 3500
 
 
 def prose(path):
@@ -37,9 +38,9 @@ def navigation():
                 if not (doc.parent / script).is_file():
                     yield f"{doc.relative_to(ROOT)}: missing script {script}"
 
-    for skill, limit in (("chief-engineer", 7500), ("lab-lead", 7500), ("plan", 5500)):
-        if (SKILLS / skill / "SKILL.md").stat().st_size > limit:
-            yield f"{skill} entry exceeds {limit} bytes"
+    for entry in ("SKILL.md", "build/INDEX.md", "research/INDEX.md", "workers/INDEX.md"):
+        if (SKILLS / "architect" / entry).stat().st_size > ARCHITECT_LIMIT:
+            yield f"architect/{entry} exceeds {ARCHITECT_LIMIT} bytes"
 
 
 def problems():
@@ -77,7 +78,7 @@ def problems():
                 if folder == SKILLS and HOST_SYNTAX.search(line):
                     yield f"{path.relative_to(ROOT)}:{number} uses Claude-only syntax"
                 if OLD_COMMAND.search(line):
-                    yield f"{path.relative_to(ROOT)}:{number} gives a retired script path"
+                    yield f"{path.relative_to(ROOT)}:{number} gives a retired command or script path"
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "hooks/keep-chief.sh",
+            "command": "hooks/keep-architect.sh",
             "additionalContextLimit": 0
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "hooks/keep-chief.sh"
+            "command": "hooks/keep-architect.sh"
           }
         ]
       }
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "hooks/keep-chief.sh",
+            "command": "hooks/keep-architect.sh",
             "additionalContextLimit": 0
           }
         ]

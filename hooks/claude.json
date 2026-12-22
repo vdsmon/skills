@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "hooks/keep-chief.sh",
+            "command": "hooks/keep-architect.sh",
             "additionalContextLimit": 0
           }
         ]

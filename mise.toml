@@ -12,7 +12,3 @@ run = "python3 -B -m unittest discover -s tests"
 [tasks."test:all"]
 description = "Run the offline suites with a temporary home"
 run = "scripts/test-offline.sh"
-
-[tasks."test:crew-panel"]
-description = "Validate, test and render the crew panel with Orca"
-run = "orca plugin validate orca && orca plugin test orca && orca plugin check orca"

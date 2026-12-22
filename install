@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install this checkout's skills, crew command, global hooks and Orca panel."""
+"""Install this checkout's skills, crew command and global hooks."""
 import copy
 import json
 import os
@@ -215,30 +215,6 @@ def trust_codex(desired):
             server.terminate()
 
 
-def version_key(version):
-    core, _, prerelease = version.partition("+")[0].partition("-")
-    identifiers = [(0, int(part)) if part.isdecimal() else (1, part) for part in prerelease.split(".")]
-    return tuple(map(int, core.split("."))), not prerelease, identifiers
-
-
-def install_panel():
-    folder = ROOT / "orca"
-    manifest = json.loads((folder / "orca-plugin.json").read_text())
-    key = "local." + manifest["id"]
-    plugins = json.loads(subprocess.check_output(["orca", "plugin", "list", "--json"]))["result"]["plugins"]
-    installed = next((p for p in plugins if p["pluginKey"] == key), None)
-    if installed:
-        wanted_version = version_key(manifest["version"])
-        installed_version = version_key(installed["version"])
-        if installed_version > wanted_version:
-            return
-        if installed["source"]["reference"] == str(folder):
-            if installed_version < wanted_version:
-                subprocess.run(["orca", "plugin", "update", key], check=True)
-            return
-    subprocess.run(["orca", "plugin", "install", folder], check=True)
-
-
 def install():
     main_checkout()
     additions, removals = link_changes()
@@ -254,7 +230,6 @@ def install():
     merge_config(CODEX, codex, codex=True)
     merge_config(HOME / ".gemini/config/hooks.json", fragment("antigravity"))
     trust_codex(codex)
-    install_panel()
 
 
 if __name__ == "__main__":

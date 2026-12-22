@@ -1,5 +1,5 @@
-# Sourced by the crew's hooks: reading their JSON input, telling a role's session apart, and the delivery log.
-# <crew home> is $CREW_HOME or ~/.agents/.crew, as in crew plans.
+# Sourced by the crew's hooks: reading their JSON input, telling an architect's session apart, and the delivery log.
+# <crew home> is $CREW_HOME or ~/.agents/.crew, as in bin/roles.py.
 
 crew_home=${CREW_HOME:-$HOME/.agents/.crew}
 
@@ -34,8 +34,7 @@ use_workspace() {
   local cwd
   cwd=$(field cwd)
   if [ -d "$cwd" ]; then cd "$cwd" || return 1; fi
-  crew="$here/../bin/crew"
-  root=$("$crew" root)
+  root=$("$here/../bin/crew" root)
 }
 
 with_marker() {
