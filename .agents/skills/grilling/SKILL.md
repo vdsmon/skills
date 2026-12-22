@@ -15,7 +15,7 @@ Map the subject as a **design tree**: every decision branches into the decisions
 
 Work the tree in **rounds**. A round asks every question whose prerequisites are settled. A question that depends on one still open is **waiting**: it belongs to a later round. Each answered round reshapes the tree, so recompute it and ask the next round. If the user asks for one question at a time, every round is a single question.
 
-A [full-risk engineering change](../chief-engineer/SKILL.md#choose-the-path) always uses the full format. Otherwise a grilling is **small** when no question in its tree waits on another. In a small grilling skip the picture, record, record commands and reviewer throughout, including at the close. Keep the example, word checks, challenges and confirmation. It stays small when a question comes back after its answer broke. When the tree grows a question that waits on another, start the record there and go on in full.
+A [planned engineering change](../architect/build/INDEX.md#risk-path) always uses the full format. Otherwise a grilling is **small** when no question in its tree waits on another. In a small grilling skip the picture, record, record commands and reviewer throughout, including at the close. Keep the example, word checks, challenges and confirmation. It stays small when a question comes back after its answer broke. When the tree grows a question that waits on another, start the record there and go on in full.
 
 ## Before round one
 
@@ -71,4 +71,4 @@ When nothing is open or waiting:
 4. **The glossary.** When the repo has one, write the words marked for it in one change, shown as one diff, in the format of [GLOSSARY-FORMAT.md](GLOSSARY-FORMAT.md), on the branch the work will use when a plan follows. Offer a decision record only when the three conditions in [ADR-FORMAT.md](ADR-FORMAT.md) hold. Never create a glossary unasked.
 5. **The stamp** for a full grilling, once all of that is answered: the final picture, then `🔥 Grilled: <n> settled · 0 open · <m> set aside`.
 
-Do not act on the result until the user confirms you have reached a shared understanding. When work follows, the plan skill uses the record if present or starts a lean plan from the agreed answers. When none follows and there is a record, it is finished with the stamp: `crew plans close <plan.md> done "<what was settled>" --agent <agent>`, or `dropped` for a grilling the user gave up, so that it leaves the report.
+Do not act on the result until the user confirms you have reached a shared understanding. When work follows, the [plan](../architect/build/plan.md) continues the record if present or starts from the agreed answers. When none follows and there is a record, change its `Phase:` line to `Phase: done. <what was settled>`, or `Phase: dropped. <why>` for a grilling the user gave up.

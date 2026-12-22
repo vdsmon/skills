@@ -6,10 +6,14 @@ Usage:
   record.py check <plan.md> [--agent <agent> | --session <agent> <id>]
 
 start creates <plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.agents/plans,
-holds it for the session the line names, as crew plans hold does, then checks it. The name must fit the
-plan name rule, checked before anything is created. A file that already exists is left
+holds it for the session the line names, then checks it. The name must be
+kebab-case of at most 40 characters, checked before anything is created. A file that already exists is left
 untouched, not held, and only checked, so a second session continues the same record
 without taking it over. The file's path is always the last line.
+
+--agent <claude|codex|antigravity> takes the session id from that agent's own variable and
+never from another's, since a session started from another agent's shell inherits both;
+--session <agent> <id> gives both. In an Orca chat, start also names the chat after the record.
 
 check reads the Terms, Decisions, Open and Set aside sections and nothing else. It refuses, naming each line: a decision with no reason after "Why:", a
 term with no source in parentheses or no meaning, and a question number used twice
@@ -18,12 +22,16 @@ question's number and the agreed words.
 
 Exits 0 on a sound record, 1 on a refused one, 2 on bad usage or an unreadable file.
 """
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "bin"))
-import plans  # noqa: E402  shared with the command that holds the plan
+AGENTS = {"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID", "antigravity": "ANTIGRAVITY_CONVERSATION_ID"}
+SESSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
+NAME_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+NAME_MAX = 40
 
 SECTIONS = ("Terms", "Decisions", "Open", "Set aside")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
@@ -41,9 +49,70 @@ REMINDER = (
 )
 
 
-def template(name, subject):
+class Usage(Exception):
+    """A command line that names its session wrongly."""
+
+
+def plans_root():
+    return Path(os.environ.get("CREW_PLANS") or "~/.agents/plans").expanduser()
+
+
+def valid_name(name):
+    return len(name) <= NAME_MAX and NAME_RE.fullmatch(name) is not None
+
+
+def holder(agent, sid):
+    """The "<agent> <id>" that holds a record, or None when the id does not fit."""
+    return f"{agent} {sid}" if SESSION_RE.fullmatch(sid) else None
+
+
+def caller(args):
+    """(the holder the line names or None, the line without --agent or --session)."""
+    args, held, named = list(args), None, 0
+    for flag, width in (("--agent", 1), ("--session", 2)):
+        if flag not in args:
+            continue
+        at = args.index(flag)
+        given = args[at + 1:at + 1 + width]
+        if len(given) < width or given[0] not in AGENTS:
+            raise Usage(f"{flag} takes {'<agent>' if width == 1 else '<agent> <id>'}, the agent one of {', '.join(AGENTS)}")
+        del args[at:at + 1 + width]
+        named += 1
+        held = holder(given[0], given[1] if width == 2 else os.environ.get(AGENTS[given[0]], "").strip())
+        if width == 2 and held is None:
+            raise Usage(f"--session {given[0]}: '{given[1]}' is not a session id (letters, digits and hyphens)")
+    if named > 1:
+        raise Usage("name the session with --agent or with --session, not both")
+    return held, args
+
+
+def repo_root():
+    """The main checkout's folder, the same from every worktree, or the current folder outside git."""
+    try:
+        out = subprocess.run(["git", "worktree", "list", "--porcelain"], capture_output=True, text=True, timeout=10)
+        first = out.stdout.partition("\n")[0]
+        if out.returncode == 0 and first.startswith("worktree "):
+            return os.path.realpath(first.removeprefix("worktree "))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return os.path.realpath(os.getcwd())
+
+
+def name_chat(name):
+    """Name this Orca chat after the record so the user finds it in the sidebar. Fails open."""
+    cli = os.environ.get("ORCA_CLI_COMMAND")
+    if not cli or os.environ.get("ORCA_STRUCTURED_SESSION") != "1":
+        return
+    try:
+        subprocess.run([cli, "chat", "rename", "--name", name, "--json"], capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def template(name, subject, held):
+    holding = f"Held by: {held}\n" if held else ""
     return (
-        f"# {name}\n\nPhase: grilling.\n\n"
+        f"# {name}\n\nPhase: grilling.\nRepository: {repo_root()}\n{holding}\n"
         f"## Principle\n\nNot proposed yet.\n\n"
         f"## What this is for\n\n{subject}\n\n"
         "## Example\n\n## What I checked\n\n## Terms\n\n## Decisions\n\n## Open\n\n## Set aside\n"
@@ -145,21 +214,24 @@ def run_check(path):
     return 0
 
 
-def run_start(name, subject, session):
-    if not plans.valid_name(name):
-        print(f'record.py: "{name}" does not fit: {plans.NAME_RULE}', file=sys.stderr)
+def run_start(name, subject, held):
+    if not valid_name(name):
+        print(f'record.py: "{name}" does not fit: use kebab-case (lowercase letters, digits and hyphens), '
+              f"at most {NAME_MAX} characters", file=sys.stderr)
         return 1
-    path = plans.plans_root() / name / "plan.md"
+    path = plans_root() / name / "plan.md"
     if not path.exists():
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(template(name, subject), encoding="utf-8")
-            plans.hold(plans.Plan(path), session)
-        except (OSError, plans.Unusable) as err:
-            print(f"record.py: cannot write {path}: {getattr(err, 'strerror', None) or err}", file=sys.stderr)
+            path.write_text(template(name, subject, held), encoding="utf-8")
+        except OSError as err:
+            print(f"record.py: cannot write {path}: {err.strerror}", file=sys.stderr)
             return 2
-        if session is None:
-            print(f"record.py: no session named ({plans.NAMING}), so the record is held by no session", file=sys.stderr)
+        if held:
+            name_chat(name)
+        else:
+            print("record.py: no session named (--agent with that agent's variable set, or --session <agent> <id>), "
+                  "so the record is held by no session", file=sys.stderr)
     rc = run_check(path)
     print(path)
     return rc
@@ -167,12 +239,12 @@ def run_start(name, subject, session):
 
 def main(argv):
     try:
-        session, args = plans.caller(argv[1:])
-    except plans.Unusable as err:
+        held, args = caller(argv[1:])
+    except Usage as err:
         print(f"record.py: {err}", file=sys.stderr)
         return 2
     if len(args) >= 3 and args[0] == "start" and args[1].strip():
-        return run_start(args[1], " ".join(args[2:]), session)
+        return run_start(args[1], " ".join(args[2:]), held)
     if len(args) == 2 and args[0] == "check":
         return run_check(Path(args[1]))
     print("usage: record.py start <name> <subject...> [--agent <agent> | --session <agent> <id>]\n"

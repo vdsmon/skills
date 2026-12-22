@@ -1,12 +1,12 @@
 ---
 name: feedback
-description: Files feedback about the crew itself (the chief engineer or lab lead role, a builder, a review, a plan or its page) in a local ledger, with the session, the piece concerned and what was wanted instead. Use when the user asks to file crew feedback, or says yes when asked.
+description: Files feedback about the crew itself (the architect role, a builder, a review or a grilling) in a local ledger, with the session, the piece concerned and what was wanted instead. Use when the user asks to file crew feedback, or says yes when asked.
 argument-hint: "[what you want changed in the crew]"
 ---
 
 # feedback
 
-The user wants something about the crew itself changed: how the chief engineer, the lab lead, a builder, a helper, a review, a plan or a page behaved. File it so it can be acted on later, from the repository where the crew is built. Fix nothing now.
+The user wants something about the crew itself changed: how the architect, a builder, a helper, a review or a grilling behaved. File it so it can be acted on later, from the repository where the crew is built. Fix nothing now.
 
 **His words:** $ARGUMENTS
 
@@ -14,7 +14,7 @@ The user wants something about the crew itself changed: how the chief engineer, 
 
 Take it from the conversation; you were there.
 
-- **Piece:** role text, builder, helper, reviewer, plan skill, page, brief, or other.
+- **Piece:** architect, builder, helper, review, grilling, brief, or other.
 - **What happened:** two or three sentences, with what was being done at that moment.
 - **His words:** quoted as he said them.
 - **What he wanted instead:** write it when the conversation makes it plain. When it does not, ask him one question. If he does not say, write your best guess and mark it "guess".

@@ -92,6 +92,18 @@ check "a name over 40 characters is refused" '[ "$rc" -eq 1 ]'
 CLAUDE_CODE_SESSION_ID= run start mug "Coffee."
 check "with no session the record is written, named for its repository and held by no session" '[ "$rc" -eq 0 ] && grep -qxF "Repository: $tmp/work" "$last" && ! grep -q "^Held by:" "$last" && printf "%s" "$err" | grep -q "held by no session"'
 
+echo "--- start: on its own, from a worktree, in an Orca chat"
+cp "$record" "$tmp/alone.py"
+python3 -I "$tmp/alone.py" start alone "Copied out of the repository." --session claude sess-x > "$tmp/stdout" 2>&1; rc=$?
+check "the script runs with nothing beside it, held by the --session given" '[ "$rc" -eq 0 ] && grep -qxF "Held by: claude sess-x" "$tmp/plans/alone/plan.md"'
+git init -q "$tmp/repo" && git -C "$tmp/repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m one && git -C "$tmp/repo" worktree add -q "$tmp/linked" 2>/dev/null
+(cd "$tmp/linked" && run start linked "From a worktree.")
+check "a record started in a worktree names the main checkout" 'grep -qxF "Repository: $tmp/repo" "$tmp/plans/linked/plan.md"'
+printf '#!/bin/sh\necho "$*" >> "%s/renames"\n' "$tmp" > "$tmp/orca"; chmod +x "$tmp/orca"
+ORCA_STRUCTURED_SESSION=1 ORCA_CLI_COMMAND="$tmp/orca" run start chatty "In an Orca chat."
+ORCA_STRUCTURED_SESSION=1 ORCA_CLI_COMMAND="$tmp/orca" run start chatty "In an Orca chat."
+check "an Orca chat is named after a fresh record, once" '[ "$(cat "$tmp/renames")" = "chat rename --name chatty --json" ]'
+
 echo "--- start: ~/.agents/plans without CREW_PLANS"
 CREW_PLANS= run start teapot "Pour."
 check "default plans folder is ~/.agents/plans" '[ "$rc" -eq 0 ] && [ "$last" = "$HOME/.agents/plans/teapot/plan.md" ] && [ -f "$last" ]'
@@ -116,7 +128,7 @@ The kettle boils water and nothing else.
 ## Decisions
 
 - **Q1. Colour.** Blue, by the user. Why: it matches the office.
-- **Q2. Power.** 2 kW, by the chief engineer.
+- **Q2. Power.** 2 kW, by the architect.
   Why: the office circuit takes no more.
 - **Handle.** Wood, by the user. Why: it stays cool.
 
@@ -219,8 +231,12 @@ check "fenced items and other sections pass" '[ "$rc" -eq 0 ] && printf "%s\n" "
 echo "--- usage"
 run check "$tmp/missing.md"
 check "an unreadable file exits 2" '[ "$rc" -eq 2 ]'
-CODEX_THREAD_ID=019a-cx python3 "$record" start --agent codex cup-codex "A Codex chief's record." > "$tmp/stdout" 2>&1
-check "a Codex chief's record is held by its Codex session" 'grep -qxF "Held by: codex 019a-cx" "$tmp/plans/cup-codex/plan.md"'
+CODEX_THREAD_ID=019a-cx python3 "$record" start --agent codex cup-codex "A record held from Codex." > "$tmp/stdout" 2>&1
+check "a record started from Codex is held by its Codex session" 'grep -qxF "Held by: codex 019a-cx" "$tmp/plans/cup-codex/plan.md"'
+python3 "$record" start both "Tea." --agent claude --session claude sess-x > /dev/null 2> "$tmp/stderr"; rc=$?
+check "naming the session twice exits 2 and creates nothing" '[ "$rc" -eq 2 ] && [ ! -e "$tmp/plans/both" ]'
+python3 "$record" start odd "Tea." --session claude "not an id" > /dev/null 2>&1; rc=$?
+check "a session id that does not fit exits 2 and creates nothing" '[ "$rc" -eq 2 ] && [ ! -e "$tmp/plans/odd" ]'
 run start onlyname
 check "start without a subject exits 2" '[ "$rc" -eq 2 ] && printf "%s" "$err" | grep -q "^usage:"'
 run

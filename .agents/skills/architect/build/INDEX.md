@@ -1,0 +1,28 @@
+# Build
+
+## Risk path
+
+Take the highest risk that applies and reassess when scope changes.
+
+- **Direct.** One to three files, local, reversible, clear behavior. Edit inline and run focused tests. Before pushing logic, scripts or hooks, run one combined `crew review diff` against a purpose file holding one sentence.
+- **Planned.** New architecture, persisted state or a migration, a shared contract, parallel writers, external or paid effects, or a second repair in one spot. Run `/grilling` first when the design is still open, then write the [plan](plan.md).
+
+## Execution
+
+- Follow the target repository's guide for branches, tests and delivery.
+- Split independent changes into disjoint vertical slices in child worktrees through [Workers](../workers/INDEX.md). Read every diff and run the combined checks yourself.
+- Each new test must catch a concrete regression or check an agreed rule, once.
+- Before deleting code, verify its history and dependents. Disclose the deletion under **Decided without asking**. Bring uncertain deletions to Victor.
+
+## Review before pushing
+
+Run `crew review diff <plan-or-purpose-file> <repo> <base> <head>` on the combined committed diff with a fresh reader from a family that wrote none of it. [Collect the answer](../../builder/orca.md#independent-review) when Orca wakes you.
+
+Weigh every blocker before touching code. Was the failure seen or only constructed? Where else does the mechanism live? Would a from-scratch design keep the fix? Then fix it, decline it, or bring it to Victor in the reviewer's words.
+
+**Record each declined finding with its reason under `Accepted trade-offs`** in the plan or purpose file before any re-review, so a fresh reader does not repeat settled calls. Stop before a second fix in one spot and rethink the design. A clean pass ends review.
+
+## Open when needed
+
+- [Plan and briefs](plan.md) for planned work.
+- [Expand and trim](../research/expand-and-trim.md) only for coupled extractions or migrations.
