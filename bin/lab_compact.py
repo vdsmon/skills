@@ -1,4 +1,4 @@
-"""Opt-in checkpoint and resume for structured Codex lab leads in Orca."""
+"""Opt-in checkpoint and resume for structured Codex architects in Orca."""
 
 import hashlib
 import json
@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 
 # The launcher runs with -I, which excludes even the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import astra
+import models
 import roles
 
 AUDIT_PERCENT = 90
@@ -24,11 +24,11 @@ HANDOFF_TOKENS = 40_000
 def skill_dir():
     crew = Path(__file__).resolve().with_name("crew")
     root = subprocess.check_output([crew, "root"], text=True).strip()
-    return Path(root) / ".agents/skills/lab-lead"
+    return Path(root) / ".agents/skills" / roles.SKILL
 
 
 def handoff_options():
-    model = os.environ.get("LAB_HANDOFF_MODEL") or astra.latest()
+    model = os.environ.get("LAB_HANDOFF_MODEL") or (models.resolve("gpt", "astra") or {}).get("id")
     if not model:
         return []
     return ["--model", model, "--effort", os.environ.get("LAB_HANDOFF_EFFORT") or "max"]
@@ -46,14 +46,14 @@ def bind(tid, path):
     session = str(UUID(os.environ.get("ORCA_AGENT_SESSION_ID", "")))
     if (os.environ.get("ORCA_STRUCTURED_SESSION") != "1"
             or tid != os.environ.get("CODEX_THREAD_ID") or str(UUID(tid)) != tid):
-        raise ValueError("bind only from the current structured Codex lead")
+        raise ValueError("bind only from the current structured Codex architect")
     notebook = Path(path).expanduser().resolve(strict=True)
     if not notebook.is_file() or notebook.name != "notebook.md":
         raise ValueError("expected the question's existing notebook.md")
     record = json.dumps([session, tid, str(Path.cwd()), str(notebook), uuid4().hex])
     # A verified successor supersedes one question, including in another workspace.
     roles.save(question(notebook) / "owner", record)
-    roles.select("codex", tid, "lab", record)
+    roles.select("codex", tid, roles.ROLE, record)
     return question(notebook) / tid
 
 
@@ -62,7 +62,7 @@ def current(session, tid):
         return None
     try:
         role, record = roles.read("codex", tid)
-        if role != "lab" or not record:
+        if role != roles.ROLE or not record:
             return None
         who, thread, cwd, name, *generation = json.loads(record)
         if (who, thread, cwd) == (session, tid, str(Path.cwd())):
@@ -246,9 +246,9 @@ class Audit:
         self.delivered = self.steered = False
         self.final = ""
         self.notice = (
-            f"[Lab lead · checkpoint · {AUDIT_PERCENT}% · {self.ticket}] Only valid as a steer during this turn before compaction. "
+            f"[Architect · checkpoint · {AUDIT_PERCENT}% · {self.ticket}] Only valid as a steer during this turn before compaction. "
             f"Ignore on a new turn or if {self.active} no longer contains {self.ticket}. "
-            f"Pause. Read the resume instructions in {self.notebook} and the Continuation section in {self.skill}/templates.md. "
+            f"Pause. Read the resume instructions in {self.notebook} and the Living state section in {self.skill}/research/notebook.md. "
             "Preserve the latest user intervention, decision and reason, budget remaining, worker IDs, gates and notices. "
             "Leave Git, workspaces and processes untouched. No commit, stash, cleanup, delegation or external action. "
             f"Save a short checkpoint in {self.path} with the notebook path, role and how to resume it, goal, "
@@ -327,7 +327,7 @@ class Audit:
             self.log("turn", self.tid, self.turn)
         if not tid or tid != self.tid:
             return
-        # The lead can register in the middle of its first turn.
+        # The architect can register in the middle of its first turn.
         if method in ("thread/tokenUsage/updated", "turn/completed") or (
             self.stage and kind in ("userMessage", "contextCompaction")
         ):
@@ -382,13 +382,13 @@ class Audit:
             if self.portable and over_limit:
                 self.schedule(
                     "handoff",
-                    f"[Lab lead · Codex · successor · {self.ticket}] Read {self.path} and {self.skill}/SKILL.md. "
+                    f"[Architect · Codex · successor · {self.ticket}] Read {self.path} and {self.skill}/SKILL.md. "
                     "Verify Run ownership and current instructions before taking over and recording succession. "
                     "Resume only the next authorized step. Never duplicate runs or extend permissions.",
                 )
                 return
             self.continuation = (
-                f"[Lab lead · resume · {self.ticket}] Audit complete. Ignore earlier automatic requests. "
+                f"[Architect · resume · {self.ticket}] Audit complete. Ignore earlier automatic requests. "
                 f"Read {self.path} and resume this chat's next authorized step. Honor newer interventions. "
                 "This message grants no permissions."
             )
@@ -396,7 +396,7 @@ class Audit:
                 self.continuation += (
                     f" Retained {self.retained} tokens. Record a pending handoff in the checkpoint. "
                     "Finish chat-bound work here. When the last tie clears, check the Run and interventions before new work. "
-                    "If safe and authorized work remains, hand off with a fresh checkpoint per the lab-lead skill."
+                    "If safe and authorized work remains, hand off with a fresh checkpoint per the architect skill."
                 )
             self.schedule("resume", self.continuation)
             return

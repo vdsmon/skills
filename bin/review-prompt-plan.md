@@ -17,4 +17,6 @@ Judge the plan against its principle. For each objection give a concrete failure
 
 Label each objection BLOCKER (built as written, something fails or the wrong thing gets built) or NOTE (worth knowing, but the build would still be right). If the plan holds no blocker, say so in the first line.
 
+Respect the plan's **Accepted trade-offs**: do not raise one again unless a concrete new failure mechanism invalidates its stated reason.
+
 Leave out style points and guards against things that cannot happen. Do not restate the plan, and do not be agreeable: a part that is sound needs no mention. At most 500 words. Do not modify any file.

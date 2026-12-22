@@ -16,4 +16,6 @@ Find what the people in the conversation cannot see. For each objection give som
 
 Label each objection MISSING (a question to ask), UNCHECKED (a fact to look up) or BREAKS (a case against a decision or the principle), and name the question number it bears on when there is one. If you find none, say so in the first line.
 
+Respect any **Accepted trade-offs** the record states: do not raise one again unless a concrete new failure mechanism invalidates its stated reason.
+
 Leave out style points, how the thing would be built, and guards against things that cannot happen. Do not restate the record, and do not be agreeable: what is sound needs no mention. At most 400 words. Do not modify any file.

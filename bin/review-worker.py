@@ -11,15 +11,7 @@ import re
 import subprocess
 import sys
 
-
-def cli():
-    if os.environ.get("ORCA_CLI_COMMAND"):
-        return os.environ["ORCA_CLI_COMMAND"]
-    if os.environ.get("ORCA_DEV_REPO_ROOT"):
-        return "orca-dev"
-    if sys.platform.startswith("linux") and not os.environ.get("ORCA_TERMINAL_HANDLE"):
-        return "orca-ide"
-    return "orca"
+from models import cli
 
 
 def orca(*args, receipt=None):
@@ -102,12 +94,22 @@ def look(dispatch, run):
 def start(family, folder, log, model):
     spec = log.with_suffix(".md")
     receipt = log.with_suffix(".receipt")
+    kind = folder.name.split("-")[0]
+    if kind == "premortem":
+        brief = (
+            f"Review the framing in {folder}/framing.md and inspect the primary artifacts it points to "
+            "(code, notebooks, run outputs) read-only. Leave all files untouched. "
+            f"This review's own files are in {folder}. "
+            "Return the full critique as the body of worker_done. "
+        )
+    else:
+        brief = (
+            f"Review the snapshot in {folder}. Resolve all relative paths below inside that folder. "
+            "Read only the supplied artifacts. Leave the checkout and the snapshot untouched. "
+            "Return the full review as the body of worker_done, including all blockers and notes. "
+        )
     spec.write_text(
-        f"Review the snapshot in {folder}. Resolve all relative paths below inside that folder. "
-        "Read only the supplied artifacts. Leave the checkout and the snapshot untouched. "
-        "Return the full review as the body of worker_done, including all blockers and notes. "
-        f"Make its subject: Review done, run crew review collect {folder}\n\n"
-        + sys.stdin.read()
+        brief + f"Make its subject: Review done, run crew review collect {folder}\n\n" + sys.stdin.read()
     )
     options = []
     if model:
@@ -116,7 +118,7 @@ def start(family, folder, log, model):
         options = ["--model", model, "--effort", effort]
     started = orca(
         "orchestration", "worker-start", "--spec-file", str(spec),
-        "--task-title", f"Crew {folder.name.split('-')[0]} review", "--worktree", "current",
+        "--task-title", f"Crew {kind} review", "--worktree", "current",
         "--agent", family, *options, *caller(), receipt=receipt,
     )
     print(started["dispatchId"], started["taskId"], started["runId"])

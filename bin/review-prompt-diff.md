@@ -13,4 +13,6 @@ Judge the change against its principle. For each objection give a concrete failu
 
 Label each objection BLOCKER (shipped as it is, something fails) or NOTE (worth knowing, but the result would still be right). If the change holds no blocker, say so in the first line.
 
+Respect the **Accepted trade-offs** in ./accepted-trade-offs.md, when that file is there: do not raise one again unless a concrete new failure mechanism invalidates its stated reason.
+
 Leave out style points and guards against things that cannot happen. Do not be agreeable: what is sound needs no mention. At most 400 words. Do not modify any file.

@@ -2,26 +2,33 @@
 # Ask a fresh Orca worker from a model family that wrote none of what it reads
 # for a review of a clean copy, without waiting for it.
 #
-#   crew review plan [--wrote <agent>]... <plan-file> [<out-dir>]
-#   crew review grilling [--wrote <agent>]... <plan-file> [<out-dir>]
-#   crew review diff [--wrote <agent>]... <plan-file|purpose-file> <repo> <base> <head> [<out-dir>]
-#   crew review <method|analysis> --wrote <agent> [--exclude <agent>] <comparison.md> <evidence-file> [<out-dir>]
+#   crew review plan [--wrote <family>]... <plan-file> [<out-dir>]
+#   crew review grilling [--wrote <family>]... <plan-file> [<out-dir>]
+#   crew review diff [--wrote <family>]... <plan-file|purpose-file> <repo> <base> <head> [<out-dir>]
+#   crew review <method|analysis> --wrote <family> [--exclude <family>] <comparison.md> <evidence-file> [<out-dir>]
+#   crew review premortem --wrote <family> [--exclude <family>] <framing-file> [<out-dir>]
 #   crew review follow-up <folder> <question-file>
 #   crew review collect <folder>
 #
 # A read is judged against the plan file's "## Principle" section. A grilling whose
 # principle is not proposed yet is read against "## What this is for", and a diff
-# with no plan takes a file that holds one sentence on what the change is for.
+# with no plan takes a file that holds one sentence on what the change is for. A diff
+# also carries that file's "## Accepted trade-offs" section, so settled calls stay settled.
+#
+# A family is claude, gpt or gemini; the agents' own names, codex and antigravity, work too.
 #
 # Who wrote what it reads: for a plan or a grilling, the agent in the plan file's
 # "Held by" line ("<agent> <id>"); for a diff, the "Agent:" trailer
 # of every commit in it, merges aside. --wrote adds a writer the file or the commits
 # do not show, and lets a diff hold commits with no trailer. The reviewer is the first
 # of codex, claude and antigravity that wrote none of it, is installed and is not out
-# of usage; codex reads as the newest Astra or $REVIEW_MODEL.
+# of usage. Each reads as the newest Astra, Opus or Neon that crew model resolves, or as
+# $REVIEW_CODEX_MODEL (also $REVIEW_MODEL), $REVIEW_CLAUDE_MODEL or $REVIEW_ANTIGRAVITY_MODEL.
 #
-# Lab reads copy only a neutral comparison and one raw evidence file. Declare every
-# writer with --wrote. --exclude also skips a family (e.g. the first blind reader).
+# Lab reads copy only a neutral comparison and one raw evidence file. A premortem copies
+# only the framing, and its reader, Claude first, opens the primary artifacts it points to.
+# Declare every writer of these with --wrote. --exclude also skips a family (e.g. the
+# first blind reader).
 # All initial reads make a fresh folder under <out-dir>, by default reviews/
 # beside their first file; follow-up asks again in one, the family that read it first
 # if it can. They start the reviewer and return at once, as Orca's orchestration guide
@@ -39,6 +46,8 @@ set -o pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 # The order a reviewer is picked in.
 FAMILIES="codex claude antigravity"
+PREMORTEM_FAMILIES="claude codex antigravity"
+FAMILY_NAMES="claude, gpt (codex) or gemini (antigravity)"
 # The line in a prompt template that the principle replaces.
 PRINCIPLE_TOKEN='{{PRINCIPLE}}'
 # What record.py writes under "## Principle" until the grilling proposes one.
@@ -49,15 +58,26 @@ excluded=""
 fail() { echo "crew review: $*" >&2; exit 4; }
 
 usage() {
-  sed -n '5,10p' "$0" | sed 's/^#  *//' >&2
+  sed -n '5,11p' "$0" | sed 's/^#  *//' >&2
   exit 4
 }
 
 has_word() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
 
-add_writer() { # <agent>
-  has_word "$1" "$FAMILIES" || fail "'$1' is not an agent: one of $FAMILIES"
-  has_word "$1" "$wrote" || wrote="${wrote:+$wrote }$1"
+# Prints the Orca agent of a family, under either of its names.
+agent_of() { # <family>
+  case $1 in
+    claude) echo claude ;;
+    gpt | codex) echo codex ;;
+    gemini | antigravity) echo antigravity ;;
+    *) fail "'$1' is not a model family: $FAMILY_NAMES" ;;
+  esac
+}
+
+add_writer() { # <family>
+  local agent
+  agent=$(agent_of "$1") || exit 4
+  has_word "$agent" "$wrote" || wrote="${wrote:+$wrote }$agent"
 }
 
 readable() { [ -f "$1" ] && [ -r "$1" ] || fail "cannot read $2: $1"; }
@@ -79,13 +99,23 @@ section() { # <file> <title>
   ' "$1"
 }
 
+# Prints a file without its "## Accepted trade-offs" section.
+without_tradeoffs() { # <file>
+  awk '
+    /^[[:space:]]*(```|~~~)/ { fenced = !fenced }
+    !fenced && /^## / { skip = ($0 ~ /^## Accepted trade-offs[[:space:]]*$/) }
+    !skip
+  ' "$1"
+}
+
 # Prints what a read is judged against: the principle of a plan file, or, for a
-# diff with no plan, the whole of a file that has no "## Principle" heading.
+# diff with no plan, the whole of a file that has no "## Principle" heading, less the
+# trade-offs, which are no part of it and grow between two reads of one change.
 principle_of() { # <plan|grilling|diff> <file>
   local kind=$1 file=$2 text
   if ! grep -q '^## Principle[[:space:]]*$' "$file"; then
     [ "$kind" = diff ] || fail "$file has no \"## Principle\" section"
-    cat "$file" || fail "cannot read $file"
+    without_tradeoffs "$file" || fail "cannot read $file"
     return
   fi
   text=$(section "$file" Principle)
@@ -102,12 +132,12 @@ holder_of() { # <plan-file>
   local v
   v=$(awk '/^## /{ exit } /^Held by:/{ sub(/^Held by:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit }' "$1")
   if [ -z "$v" ]; then
-    [ -n "$wrote" ] || fail "$1 names no holder, so who wrote it is unknown: pass --wrote <agent>"
+    [ -n "$wrote" ] || fail "$1 names no holder, so who wrote it is unknown: pass --wrote <family>"
     return
   fi
   case $v in
     *" "*) add_writer "${v%% *}" ;;
-    *) fail "$1 has \"Held by: $v\", not \"<agent> <id>\": pass --wrote <agent>, or hold the plan again with crew plans" ;;
+    *) fail "$1 has \"Held by: $v\", not \"<agent> <id>\": pass --wrote <family>" ;;
   esac
 }
 
@@ -123,7 +153,7 @@ commit_writers() { # <repo> <fork> <head>
   done <<< "$out"
   # A commit with no trailer has no known writer; only the caller can name one.
   [ -z "$bare" ] || [ -n "$given" ] \
-    || fail "commits with no \"Agent:\" trailer: $bare. Pass --wrote <agent> for whoever wrote them"
+    || fail "commits with no \"Agent:\" trailer: $bare. Pass --wrote <family> for whoever wrote them"
 }
 
 # Splits on the token instead of sed or ${//}: the principle may hold & / or \.
@@ -140,7 +170,7 @@ build_prompt() { # <template-name> <principle-file> <folder>
     || fail "cannot write $3/prompt.md"
 }
 
-# Closes an answer with the weighing the chief engineer owes each objection. It
+# Closes an answer with the weighing the architect owes each objection. It
 # goes here because this file is where a fix gets decided: the same rule, always in
 # view in the role text, was skipped at exactly this moment.
 add_reminder() { # <folder>
@@ -175,7 +205,7 @@ start_review() { # <folder> <answer-file> <log-base> <prompt-file> <order> <remi
   elif [ -f "$folder/excluded" ]; then
     excluded=$(cat "$folder/excluded") || fail "cannot read excluded families"
   fi
-  installed=$(python3 "$here/review-worker.py" installed) || exit 4
+  installed=$(python3 -B "$here/review-worker.py" installed) || exit 4
   rest=" $order "
   for fam in $order; do
     rest=${rest#*" $fam "}; rest=" $rest"
@@ -187,12 +217,12 @@ start_review() { # <folder> <answer-file> <log-base> <prompt-file> <order> <remi
     model=""
     case $fam in
       codex)
-        model=${REVIEW_MODEL:-$(python3 "$here/astra.py")}
+        model=${REVIEW_MODEL:-${REVIEW_CODEX_MODEL:-$(python3 "$here/models.py" gpt astra --id 2>/dev/null || true)}}
         if [ -z "$model" ]; then why="$why$fam has no listed Astra or REVIEW_MODEL. "; continue; fi ;;
-      claude) model=${REVIEW_CLAUDE_MODEL:-opus} ;;
-      antigravity) model=${REVIEW_ANTIGRAVITY_MODEL:-} ;;
+      claude) model=${REVIEW_CLAUDE_MODEL:-$(python3 "$here/models.py" claude opus --id 2>/dev/null || printf opus)} ;;
+      antigravity) model=${REVIEW_ANTIGRAVITY_MODEL:-$(python3 "$here/models.py" gemini neon --id 2>/dev/null || true)} ;;
     esac
-    if ! ids=$(python3 "$here/review-worker.py" start "$fam" "$folder" "$log" "$model" < "$prompt" 2> "$log"); then
+    if ! ids=$(python3 -B "$here/review-worker.py" start "$fam" "$folder" "$log" "$model" < "$prompt" 2> "$log"); then
       echo "crew review: $fam could not start. Log tail ($log):" >&2
       tail -n 30 "$log" >&2
       exit 4
@@ -229,7 +259,7 @@ cmd_collect() {
   [ -s "$folder/wrote" ] || fail "$folder does not record the writers"
   for w in $(cat "$folder/wrote"); do add_writer "$w"; done
   log="$logbase-$fam.log"
-  python3 "$here/review-worker.py" collect "$fam" "$answer" "$dispatch" "$task" "$run" 2>> "$log"; rc=$?
+  python3 -B "$here/review-worker.py" collect "$fam" "$answer" "$dispatch" "$task" "$run" 2>> "$log"; rc=$?
   case $rc in
     0)
       [ -e "$folder/reader" ] || printf '%s\n' "$fam" > "$folder/reader"
@@ -277,7 +307,7 @@ cmd_plan_file() { # <plan|grilling> <name-in-folder> <plan-file> [<out-dir>]
 
 cmd_lab() {
   { [ $# -ge 2 ] && [ $# -le 3 ]; } || usage
-  [ -n "$wrote" ] || fail "name every writer with --wrote <agent>"
+  [ -n "$wrote" ] || fail "name every writer with --wrote <family>"
   readable "$1" "comparison"
   readable "$2" "raw evidence"
   [ -s "$1" ] && [ -s "$2" ] || fail "provide the comparison and raw evidence"
@@ -289,11 +319,24 @@ cmd_lab() {
   start_review "$folder" "$folder/answer.md" "$folder/review" "$folder/prompt.md" "$FAMILIES" 0 0
 }
 
+cmd_premortem() {
+  { [ $# -ge 1 ] && [ $# -le 2 ]; } || usage
+  [ -n "$wrote" ] || fail "name who framed it with --wrote <family>"
+  readable "$1" "framing"
+  [ -s "$1" ] || fail "the framing is empty: $1"
+  local folder
+  folder=$(new_folder "${2:-$(dirname "$1")/reviews}" premortem) || exit 4
+  { cp "$1" "$folder/framing.md" && cp "$here/review-prompt-premortem.md" "$folder/prompt.md" &&
+    printf '%s\n' "$wrote" > "$folder/wrote"; } || fail "cannot copy into $folder"
+  start_review "$folder" "$folder/answer.md" "$folder/review" "$folder/prompt.md" "$PREMORTEM_FAMILIES" 0 0
+}
+
 cmd_diff() {
   { [ $# -ge 4 ] && [ $# -le 5 ]; } || usage
-  local repo=$2 base=$3 head=$4 out=${5:-$(dirname "$1")/reviews} principle base_sha head_sha fork_sha upstream up_fork folder
+  local repo=$2 base=$3 head=$4 out=${5:-$(dirname "$1")/reviews} principle tradeoffs base_sha head_sha fork_sha upstream up_fork folder
   readable "$1" "plan or purpose file"
   principle=$(principle_of diff "$1") || exit 4
+  tradeoffs=$(section "$1" 'Accepted trade-offs') || fail "cannot read $1"
   base_sha=$(git -C "$repo" rev-parse --verify --quiet "$base^{commit}") || fail "not a commit in $repo: $base"
   head_sha=$(git -C "$repo" rev-parse --verify --quiet "$head^{commit}") || fail "not a commit in $repo: $head"
   # Diff from where the branch left <base>, not from <base> as it is now: work
@@ -308,9 +351,11 @@ cmd_diff() {
     fi
   fi
   commit_writers "$repo" "$fork_sha" "$head_sha"
-  [ -n "$wrote" ] || fail "no diff writer found: check the revision range or pass --wrote <agent>"
+  [ -n "$wrote" ] || fail "no diff writer found: check the revision range or pass --wrote <family>"
   folder=$(new_folder "$out" diff) || exit 4
   { printf '%s\n' "$principle" > "$folder/principle.md" && printf '%s\n' "$wrote" > "$folder/wrote"; } \
+    || fail "cannot write into $folder"
+  [ -z "$tradeoffs" ] || printf '%s\n' "$tradeoffs" > "$folder/accepted-trade-offs.md" \
     || fail "cannot write into $folder"
   # Objects only, never the working tree: archive the commit, diff two commits, and
   # take .gitattributes from <head>, not from whatever the checkout holds.
@@ -355,11 +400,12 @@ args=()
 while [ $# -gt 0 ]; do
   if [ "$1" = --exclude ]; then
     case $cmd in follow-up | collect) fail "$cmd uses the recorded exclusions" ;; esac
-    [ $# -ge 2 ] && has_word "$2" "$FAMILIES" || fail "--exclude takes an agent: one of $FAMILIES"
-    excluded="${excluded:+$excluded }$2"; shift 2
+    [ $# -ge 2 ] || fail "--exclude takes a model family: $FAMILY_NAMES"
+    agent=$(agent_of "$2") || exit 4
+    excluded="${excluded:+$excluded }$agent"; shift 2
   elif [ "$1" = --wrote ]; then
     case $cmd in follow-up | collect) fail "$cmd takes no --wrote: the folder records who wrote what it reads" ;; esac
-    [ $# -ge 2 ] || fail "--wrote takes an agent: one of $FAMILIES"
+    [ $# -ge 2 ] || fail "--wrote takes a model family: $FAMILY_NAMES"
     add_writer "$2"; given=1; shift 2
   else
     args+=("$1"); shift
@@ -372,6 +418,7 @@ case $cmd in
   grilling) cmd_plan_file grilling record.md "$@" ;;
   diff) cmd_diff "$@" ;;
   method | analysis) cmd_lab "$@" ;;
+  premortem) cmd_premortem "$@" ;;
   follow-up) cmd_follow_up "$@" ;;
   collect) cmd_collect "$@" ;;
   *) usage ;;

@@ -9,12 +9,12 @@ tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/review-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1
-unset REVIEW_MODEL CODEX_HOME REVIEW_CLAUDE_MODEL REVIEW_ANTIGRAVITY_MODEL REVIEW_CODEX_EFFORT REVIEW_CLAUDE_EFFORT REVIEW_ANTIGRAVITY_EFFORT
+unset REVIEW_MODEL REVIEW_CODEX_MODEL CODEX_HOME REVIEW_CLAUDE_MODEL REVIEW_ANTIGRAVITY_MODEL REVIEW_CODEX_EFFORT REVIEW_CLAUDE_EFFORT REVIEW_ANTIGRAVITY_EFFORT
 mkdir -p "$tmp/.codex"
 printf '%s' '{"models":[{"slug":"gpt-6.2-sol","visibility":"list"},{"slug":"gpt-6.2-astra","visibility":"list"},{"slug":"gpt-6.10-astra","visibility":"hide"},{"slug":"gpt-6-astra","visibility":"list"}]}' > "$tmp/.codex/models_cache.json"
 
 mkdir -p "$tmp/bin" "$tmp/scripts" "$tmp/out"
-cp "$here/../bin/"{review.sh,review-worker.py,astra.py,review-prompt-method.md,review-prompt-analysis.md} "$tmp/scripts/"
+cp "$here/../bin/"{review.sh,review-worker.py,models.py,review-prompt-method.md,review-prompt-analysis.md,review-prompt-premortem.md} "$tmp/scripts/"
 review="$tmp/scripts/review.sh"
 printf 'Stand-in plan template: judge the plan.\n{{PRINCIPLE}}\nEnd of plan template.\n' > "$tmp/scripts/review-prompt-plan.md"
 printf 'Stand-in diff template: judge the diff.\n{{PRINCIPLE}}\nEnd of diff template.\n' > "$tmp/scripts/review-prompt-diff.md"
@@ -25,9 +25,20 @@ printf 'Principle: R&D first, paths like C:\\tmp\\n stay literal.\n' > "$tmp/pri
 # that file, held by a Claude session unless the third argument names another holder.
 plan_with() { { printf '# Plan\n\nHeld by: %s\n\n## Principle\n\n' "${3-claude 1111-aaaa}"; cat "$1"; printf '\n## Work\n\nBuild the thing.\n'; } > "$2"; }
 plan_with "$tmp/principle.md" "$tmp/plan.md"
+sed '/^Held by:/d' "$tmp/plan.md" > "$tmp/plan-unowned.md"
 printf 'stdin that must not reach codex\n' > "$tmp/stdin-feed"
 
-cp "$here/fixtures/review-orca.py" "$tmp/bin/orca"
+cp "$here/fixtures/review-orca.py" "$tmp/bin/orca-host"
+# Orca lists models only for a check that sets FAKE_MODELS; elsewhere GPT resolves from Codex's cache.
+cat > "$tmp/bin/orca" <<'SH'
+#!/bin/sh
+if [ "$1 $2" = "agent models" ]; then
+  [ -n "${FAKE_MODELS:-}" ] || exit 1
+  exec cat "$FAKE_MODELS"
+fi
+exec "$(dirname "$0")/orca-host" "$@"
+SH
+chmod +x "$tmp/bin/orca-host"
 chmod +x "$tmp/bin/orca"
 export ORCA_CLI_COMMAND="$tmp/bin/orca" ORCA_AGENT_SESSION_ID=test-coordinator
 
@@ -116,6 +127,8 @@ echo "--- REVIEW_MODEL from the environment"
 REVIEW_MODEL=other-model run ok plan "$tmp/plan.md" "$tmp/out"
 check "REVIEW_MODEL overrides the model" 'has_args "$call" --model other-model'
 check "the same principle again is read 2, with the stop" 'grep -q "^This is read 2 of this change\. A blocker on a spot you already fixed is a stop" "$last"'
+REVIEW_CODEX_MODEL=codex-model run ok plan "$tmp/plan.md" "$tmp/out"
+check "REVIEW_CODEX_MODEL does too" 'has_args "$call" --model codex-model'
 cp "$tmp/.codex/models_cache.json" "$tmp/cache.bak"
 printf '%s' '{"models":[{"slug":"gpt-6.2-astra","visibility":"list"},{"slug":"gpt-6.10-astra","visibility":"list"}]}' > "$tmp/.codex/models_cache.json"
 run ok plan "$tmp/plan.md" "$tmp/out"
@@ -126,6 +139,21 @@ check "no model list skips Codex and the writer" '[ "$rc" -eq 0 ] && [ "$(who 1)
 FAKE_INSTALLED=codex run ok plan "$tmp/plan.md" "$tmp/out"
 check "no listed model or alternative leaves review blocked" '[ "$rc" -eq 3 ] && grep -q "no listed Astra" "$tmp/stderr"'
 mv "$tmp/cache.bak" "$tmp/.codex/models_cache.json"
+python3 - > "$tmp/models.json" <<'PY'
+import json
+listed = {"claude": ["claude-opus-7-9", "claude-opus-7-10", "opus"], "codex": ["gpt-8-astra"],
+          "antigravity": ["gemini-9-neon", "claude-opus-8-0"]}
+print(json.dumps({"ok": True, "result": [
+    {"agent": agent, "models": [{"id": name, "efforts": [{"value": "high"}]} for name in names]}
+    for agent, names in listed.items()]}))
+PY
+export FAKE_MODELS="$tmp/models.json"
+FAKE_CLAUDE=usage run usage plan "$tmp/plan-unowned.md" "$tmp/out" --wrote codex
+check "Claude reads as the newest listed Opus" 'has_args "$call" --model claude-opus-7-10'
+check "and Antigravity as the newest listed Neon" '[ "$(who 2)" = antigravity ] && has_args "$FAKE_ARGS/2" --model gemini-9-neon'
+run ok plan "$tmp/plan.md" "$tmp/out"
+check "Orca's catalog wins over Codex's own cache" 'has_args "$call" --model gpt-8-astra'
+unset FAKE_MODELS
 
 echo "--- follow-up: same folder, model and reading brief again"
 printf 'Why is step 2 risky?\n' > "$tmp/q.md"
@@ -204,8 +232,13 @@ run ok plan "$tmp/plan-unheld.md" "$tmp/out"
 check "a plan with no holder exits 4 before any reader, asking for --wrote" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && printf "%s" "$err" | grep -q "pass --wrote"'
 run ok plan "$tmp/plan-unheld.md" "$tmp/out" --wrote antigravity
 check "and --wrote, anywhere on the line, names its writer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = codex ] && [ "$(cat "$(dirname "$last")/wrote")" = antigravity ]'
-run ok plan --wrote gemini "$tmp/plan.md" "$tmp/out"
-check "--wrote takes only an agent the crew knows" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ]'
+run ok plan --wrote mistral "$tmp/plan.md" "$tmp/out"
+check "--wrote takes only a family the crew knows" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && grep -q "not a model family" "$tmp/stderr"'
+run ok plan --wrote gemini --wrote gpt "$tmp/plan-unowned.md" "$tmp/out"
+check "--wrote gemini and gpt exclude the agents that run them" '[ "$rc" -eq 0 ] && [ "$(who 1)" = claude ] && [ "$(cat "$(dirname "$last")/wrote")" = "antigravity codex" ]'
+plan_with "$tmp/principle.md" "$tmp/plan-gpt.md" "gpt 0199-bbbb"
+run ok plan --exclude claude "$tmp/plan-gpt.md" "$tmp/out"
+check "a Held by naming gpt is Codex's" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && [ "$(cat "$(dirname "$last")/wrote")" = codex ]'
 FAKE_INSTALLED=codex run ok plan "$tmp/plan-codex.md" "$tmp/out"
 check "a family whose CLI is not installed is passed over, and with none left it exits 3" '[ "$rc" -eq 3 ] && [ "$(who 1)" = none ] && grep -qF "codex wrote some of it. claude is not installed. antigravity is not installed." "$tmp/stderr"'
 sed 's/{{PRINCIPLE}}/nothing/' "$tmp/scripts/review-prompt-plan.md" > "$tmp/notoken.md" && cp "$tmp/scripts/review-prompt-plan.md" "$tmp/keep.md" && cp "$tmp/notoken.md" "$tmp/scripts/review-prompt-plan.md"
@@ -236,12 +269,31 @@ run usage analysis --wrote claude --wrote antigravity "$tmp/comparison.md" "$tmp
 check "analysis never falls back to a writer" '[ "$rc" -eq 3 ] && [ "$(who 2)" = none ]'
 run uncertain-stop analysis --wrote claude "$tmp/comparison.md" "$tmp/raw"
 check "uncertain stop prevents a duplicate analysis" '[ "$rc" -eq 4 ] && [ "$(who 2)" = none ]'
-run usage analysis --wrote claude --exclude antigravity "$tmp/comparison.md" "$tmp/raw"
+run usage analysis --wrote claude --exclude gemini "$tmp/comparison.md" "$tmp/raw"
 check "fallback retains exclusions after wake" '[ "$rc" -eq 3 ] && [ "$(who 2)" = none ]'
 
+echo "--- premortem: primary artifacts, Claude first"
+printf 'Thesis: the cache is the bottleneck. See src/cache.py.\n' > "$tmp/framing.md"
+run ok premortem "$tmp/framing.md" "$tmp/out"
+check "a premortem needs to know who framed it" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && grep -q -- "--wrote" "$tmp/stderr"'
+run ok premortem --wrote gemini "$tmp/framing.md"
+pfolder=$(dirname "$last")
+check "Claude reads it first, from a premortem folder beside the framing" '[ "$rc" -eq 0 ] && [ "$(who 1)" = claude ] && [ "$(dirname "$pfolder")" = "$tmp/reviews" ] && case $(basename "$pfolder") in premortem-*) true ;; *) false ;; esac'
+check "the folder holds the framing, the prompt and who framed it" 'cmp -s "$tmp/framing.md" "$pfolder/framing.md" && cmp -s "$here/../bin/review-prompt-premortem.md" "$pfolder/prompt.md" && [ "$(cat "$pfolder/wrote")" = antigravity ]'
+check "the reader is sent to the primary artifacts, not held to the snapshot" 'grep -qF "Review the framing in $pfolder/framing.md and inspect the primary artifacts" "$call/spec" && ! grep -q "Read only the supplied artifacts" "$call/spec" && grep -q "Leave all files untouched" "$call/spec" && grep -qF "run crew review collect $pfolder" "$call/spec"'
+check "its answer carries no fix reminder" 'head -n 1 "$last" | grep -qx "The review." && ! grep -q "From the review script" "$last"'
+run ok premortem --wrote claude "$tmp/framing.md" "$tmp/out"
+check "a framing by Claude goes to Codex" '[ "$rc" -eq 0 ] && [ "$(who 1)" = codex ]'
+run ok premortem --wrote claude --exclude gpt "$tmp/framing.md" "$tmp/out"
+check "--exclude takes a family name" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ]'
+
 echo "--- grilling: the record alone, its own reminder"
-# The record as record.py starts it, so the two scripts agree on a principle not proposed yet.
-record=$(CREW_PLANS="$tmp/plans" python3 "$here/../.agents/skills/grilling/scripts/record.py" start kettle "Tea for the office, R&D first." --session claude 2222-cccc | tail -n 1)
+# A record as record.py starts one, with the placeholder the two scripts must agree on.
+unproposed=$(sed -n "s/^NO_PRINCIPLE='\(.*\)'$/\1/p" "$review")
+check "record.py and review.sh share the placeholder of a principle not proposed yet" '[ -n "$unproposed" ] && grep -qF "## Principle\n\n$unproposed\n" "$here/../.agents/skills/grilling/scripts/record.py"'
+mkdir -p "$tmp/plans/kettle"
+record="$tmp/plans/kettle/plan.md"
+printf '# kettle\n\nPhase: grilling.\nHeld by: claude 2222-cccc\n\n## Principle\n\n%s\n\n## What this is for\n\nTea for the office, R&D first.\n\n## Decisions\n' "$unproposed" > "$record"
 printf 'Tea for the office, R&D first.\n' > "$tmp/purpose.md"
 grilling_reminder="From the review script, not the reviewer. Weigh each objection before it reaches Victor: one that a fact settles gets one line naming the fact; the rest go to him as questions, in the reviewer's own words."
 run ok grilling "$record" "$tmp/out"
@@ -264,7 +316,7 @@ check "follow-up works in a grilling folder" '[ "$rc" -eq 0 ] && [ "$last" = "$g
 FAKE_ANTIGRAVITY=usage run usage grilling "$record" "$tmp/out"
 check "a grilling read with every free family out of usage exits 3" '[ "$rc" -eq 3 ]'
 run ok grilling
-check "grilling with no argument exits 4, prints the grilling usage line, never calls codex" '[ "$rc" -eq 4 ] && [ ! -e "$call" ] && printf "%s" "$err" | grep -qxF "crew review grilling [--wrote <agent>]... <plan-file> [<out-dir>]"'
+check "grilling with no argument exits 4, prints the grilling usage line, never calls codex" '[ "$rc" -eq 4 ] && [ ! -e "$call" ] && printf "%s" "$err" | grep -qxF "crew review grilling [--wrote <family>]... <plan-file> [<out-dir>]"'
 run ok grilling "$tmp/no-record.md" "$tmp/out"
 check "a missing record exits 4 before codex" '[ "$rc" -eq 4 ] && [ ! -e "$call" ]'
 
@@ -294,6 +346,14 @@ check "a diff's writers come from its commits' Agent: trailers" '[ "$(cat "$dfol
 plan_with "$tmp/kettle-principle.md" "$tmp/plans/kettle/plan-built.md"
 run ok diff "$tmp/plans/kettle/plan-built.md" "$repo" "$base" "$head"
 check "a diff given the plan file is read against its principle, into reviews/ beside it" '[ "$rc" -eq 0 ] && cmp -s "$(dirname "$last")/principle.md" "$tmp/kettle-principle.md" && [ "$(dirname "$(dirname "$last")")" = "$tmp/plans/kettle/reviews" ]'
+check "with no accepted trade-offs the folder names none" '[ ! -e "$dfolder/accepted-trade-offs.md" ]'
+settled='- The write race. Why: one installer runs at a time.'
+{ cat "$tmp/plans/kettle/plan-built.md"; printf '\n## Accepted trade-offs\n\n%s\n' "$settled"; } > "$tmp/plan-settled.md"
+run ok diff "$tmp/plan-settled.md" "$repo" "$base" "$head" "$tmp/out"
+check "a plan's accepted trade-offs reach the diff reader, beside its principle" '[ "$rc" -eq 0 ] && [ "$(cat "$(dirname "$last")/accepted-trade-offs.md")" = "$settled" ] && cmp -s "$(dirname "$last")/principle.md" "$tmp/kettle-principle.md"'
+{ cat "$tmp/principle.md"; printf '\n## Accepted trade-offs\n\n%s\n' "$settled"; } > "$tmp/purpose-settled.md"
+run ok diff "$tmp/purpose-settled.md" "$repo" "$base" "$head" "$tmp/out"
+check "a purpose file's trade-offs do too, and recording them does not restart the count of reads" '[ "$(cat "$(dirname "$last")/accepted-trade-offs.md")" = "$settled" ] && cmp -s "$(dirname "$last")/principle.md" "$tmp/principle.md" && grep -q "^This is read" "$last"'
 run ok diff "$tmp/principle.md" "$repo" "$base" "$base" "$tmp/out"
 check "an empty range cannot start an uncollectable review" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ]'
 run ok diff "$tmp/principle.md" "$repo" "$base" no-such-rev "$tmp/out"
@@ -344,9 +404,14 @@ run ok diff "$tmp/principle.md" "$w" "$wbase" work "$tmp/out"
 check "a commit with no trailer exits 4, naming it, before any reader" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && printf "%s" "$err" | grep -q "$nosha" && printf "%s" "$err" | grep -q -- "--wrote"'
 run ok diff --wrote claude "$tmp/principle.md" "$w" "$wbase" work "$tmp/out"
 check "--wrote names who wrote the commits with no trailer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ]'
-git -C "$w" commit -q --allow-empty -m "odd" -m "Agent: gemini"
-run ok diff --wrote claude "$tmp/principle.md" "$w" "$wbase" work "$tmp/out"
-check "a trailer naming no known agent exits 4" '[ "$rc" -eq 4 ] && printf "%s" "$err" | grep -q gemini'
+git -C "$w" checkout -q -b families "$wbase"
+git -C "$w" commit -q --allow-empty -m "by family" -m "Agent: gemini"
+git -C "$w" commit -q --allow-empty -m "by the other name" -m "Agent: gpt"
+run ok diff "$tmp/principle.md" "$w" "$wbase" families "$tmp/out"
+check "trailers may name the model family" '[ "$rc" -eq 0 ] && [ "$(who 1)" = claude ] && [ "$(cat "$(dirname "$last")/wrote")" = "codex antigravity" ]'
+git -C "$w" commit -q --allow-empty -m "odd" -m "Agent: mistral"
+run ok diff --wrote claude "$tmp/principle.md" "$w" "$wbase" families "$tmp/out"
+check "a trailer naming no known family exits 4" '[ "$rc" -eq 4 ] && printf "%s" "$err" | grep -q mistral'
 run ok follow-up "$dfolder" "$tmp/q.md" --wrote codex
 check "follow-up takes no --wrote" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ]'
 

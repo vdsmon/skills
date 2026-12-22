@@ -1,4 +1,12 @@
-"""One explicit crew role per host session. Hooks and checkpoints use the same reader."""
+#!/usr/bin/env python3
+"""Mark this session as the crew's architect. Hooks and checkpoints use the same reader.
+
+  crew role set [--agent <harness> | --session <harness> <id>] [--notebook <path>]
+  crew role status [--agent <harness> | --session <harness> <id>]
+  crew role clear [--agent <harness> | --session <harness> <id>]
+
+With neither flag the harness comes from the session variable it sets. A harness without crew hooks is generic.
+"""
 
 import os
 import re
@@ -6,7 +14,14 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-SKILLS = {"chief": "chief-engineer", "lab": "lab-lead"}
+ROLE = SKILL = "architect"
+# The harnesses with crew hooks, and the variable each one names its session in.
+HARNESSES = {"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID", "antigravity": "ANTIGRAVITY_CONVERSATION_ID"}
+GENERIC = "generic"
+
+
+class Unusable(Exception):
+    """A command line or environment that names no single session."""
 
 
 def crew_home():
@@ -25,51 +40,135 @@ def save(path, text):
         temp.unlink(missing_ok=True)
 
 
-def marker(agent, sid):
-    return crew_home() / "roles" / f"{agent}-{sid}"
+def valid_session(sid):
+    return re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", sid) is not None
 
 
-def select(agent, sid, role, binding=""):
-    path = marker(agent, sid)
+def marker(harness, sid):
+    return crew_home() / "roles" / f"{harness}-{sid}"
+
+
+def select(harness, sid, role, binding=""):
+    path = marker(harness, sid)
     save(path, role + "\n" + binding)
-    # Older launchers must not restore a superseded role.
-    for directory in ("chiefs", "labs"):
-        legacy = crew_home() / directory / path.name
-        try:
-            legacy.unlink(missing_ok=True)
-        except OSError as err:
-            print(f"Ignoring obsolete marker {legacy}: {err}", file=sys.stderr)
     return path
 
 
-def read(agent, sid):
-    """An ambiguous legacy pair has no reliable ordering. Wait for an explicit choice."""
-    path = marker(agent, sid)
+def read(harness, sid):
+    """(role, checkpoint binding), or (None, "") for a session without the role."""
     try:
-        text = path.read_text()
+        role, _, binding = marker(harness, sid).read_text().partition("\n")
     except FileNotFoundError:
-        old = [role for role in SKILLS if (crew_home() / (role + "s") / path.name).is_file()]
-        if len(old) != 1:
-            return None, ""
-        thread = crew_home() / "lab-compact" / "threads" / sid
-        if agent == "codex" and old[0] == "lab" and thread.is_file():
-            return "lab", thread.read_text()
-        return old[0], ""
-    role, _, binding = text.partition("\n")
-    if role not in SKILLS or (role != "lab" and binding):
         return None, ""
-    return role, binding
+    return (role, binding) if role == ROLE else (None, "")
+
+
+def lookup(sid):
+    """For the hooks: the one harness on which this session has the role."""
+    if not valid_session(sid):
+        return 1
+    try:
+        matches = [harness for harness in HARNESSES if read(harness, sid)[0]]
+    except (OSError, UnicodeError):
+        return 1
+    if len(matches) != 1:
+        return 1
+    print(matches[0], SKILL)
+    return 0
+
+
+def find_session(agent, session):
+    """(harness, session id), with no id for a generic harness."""
+    if session:
+        harness, sid = session
+        if harness not in HARNESSES:
+            raise Unusable(f"--session takes one of {', '.join(HARNESSES)}, not '{harness}'")
+    else:
+        harness = agent
+        if not harness:
+            present = [name for name, variable in HARNESSES.items() if os.environ.get(variable)]
+            if len(present) > 1:
+                raise Unusable(f"this shell carries sessions of {' and '.join(present)}: name yours with --agent")
+            harness = present[0] if present else GENERIC
+        if harness == GENERIC:
+            return GENERIC, None
+        sid = os.environ.get(HARNESSES[harness], "").strip()
+        if not sid:
+            raise Unusable(f"{HARNESSES[harness]} is not set, so this is not a {harness} session")
+    if not valid_session(sid):
+        raise Unusable(f"'{sid}' is not a session id (letters, digits and hyphens)")
+    return harness, sid
+
+
+def set_role(harness, sid, notebook):
+    folder = None
+    if notebook is not None:
+        if harness != "codex":
+            raise Unusable(f"--notebook binds checkpoints for codex only, not {harness}")
+        from lab_compact import bind
+        try:
+            folder = bind(sid, notebook)
+        except (ValueError, OSError) as err:
+            raise Unusable(f"cannot bind checkpoints: {err}")
+    elif harness != GENERIC:
+        select(harness, sid, ROLE)
+    if harness == GENERIC:
+        print(f"Role set: {ROLE} ({GENERIC})")
+        print("Host guide: none (no host hooks installed; keep state in artifacts on disk)")
+        return
+    root = Path(__file__).resolve().parent.parent
+    print(f"Role set: {ROLE} ({harness} {sid})")
+    print(f"Host guide: {root}/.agents/skills/{SKILL}/hosts/{harness}.md")
+    if folder:
+        print(f"Checkpoint dir: {folder}")
+
+
+def show_role(harness, sid):
+    if harness == GENERIC:
+        print(f"Role not tracked ({GENERIC}: no host hooks installed)")
+    elif read(harness, sid)[0]:
+        print(f"Role active: {ROLE} ({harness} {sid})")
+    else:
+        print(f"Role not set ({harness} {sid})")
+
+
+def clear_role(harness, sid):
+    if harness == GENERIC:
+        print(f"Nothing to clear ({GENERIC}: no host hooks installed)")
+        return
+    marker(harness, sid).unlink(missing_ok=True)
+    print(f"Role cleared ({harness} {sid})")
+
+
+def main(args):
+    if len(args) == 1 and args[0] not in ("set", "status", "clear") and not args[0].startswith("-"):
+        return lookup(args[0])
+
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="crew role", usage=__doc__.split("\n\n")[1].strip(), allow_abbrev=False)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("set", "status", "clear"):
+        command = commands.add_parser(name, prog=f"crew role {name}", allow_abbrev=False)
+        named = command.add_mutually_exclusive_group()
+        named.add_argument("--agent", choices=[*HARNESSES, GENERIC])
+        named.add_argument("--session", nargs=2, metavar=("HARNESS", "ID"))
+        if name == "set":
+            command.add_argument("--notebook", metavar="PATH")
+    given = parser.parse_args(args)
+    try:
+        harness, sid = find_session(given.agent, given.session)
+        if given.command == "set":
+            set_role(harness, sid, given.notebook)
+        elif given.command == "status":
+            show_role(harness, sid)
+        else:
+            clear_role(harness, sid)
+    except (Unusable, OSError, UnicodeError) as err:
+        print(f"crew role: {err}", file=sys.stderr)
+        return 2
+    return 0
 
 
 if __name__ == "__main__":
-    sid = sys.argv[1]
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", sid):
-        sys.exit(1)
-    try:
-        matches = [(agent, SKILLS[role]) for agent in ("claude", "codex", "antigravity")
-                   if (role := read(agent, sid)[0])]
-    except (OSError, UnicodeError):
-        sys.exit(1)
-    if len(matches) != 1:
-        sys.exit(1)
-    print(*matches[0])
+    sys.exit(main(sys.argv[1:]))

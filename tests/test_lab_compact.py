@@ -42,8 +42,8 @@ class Replay(unittest.TestCase):
         self.messages.append((stage, text))
 
     def bind(self, book=None):
-        subprocess.run([BIN / "crew", "plans", "lab", "--agent", "codex", "--notebook",
-                        book or self.notebook], check=True, capture_output=True)
+        return subprocess.run([BIN / "crew", "role", "set", "--agent", "codex", "--notebook",
+                        book or self.notebook], check=True, capture_output=True, text=True).stdout
 
     def send(self, method, **params):
         self.audit.incoming({"method": method, "params": {"threadId": self.tid, **params}})
@@ -100,7 +100,7 @@ class Replay(unittest.TestCase):
 
     def test_unmarked_or_role_only(self):
         self.usage(244000)
-        subprocess.run([BIN / "crew", "plans", "lab", "--agent", "codex"], check=True, capture_output=True)
+        self.select()
         self.usage(244000)
         self.assertFalse(self.messages)
         self.assertFalse(lab.state().exists())
@@ -142,15 +142,20 @@ class Replay(unittest.TestCase):
         self.assertIsNone(self.audit.stage)
         self.assertEqual(len(self.messages), 1)
 
-    def select(self, role):
-        subprocess.run([BIN / "crew", "plans", role, "--agent", "codex"], check=True, capture_output=True)
+    def select(self):
+        subprocess.run([BIN / "crew", "role", "set", "--agent", "codex"], check=True, capture_output=True)
 
-    def test_switch_discards_authority(self):
-        self.select("chief")
+    def test_binding_marks_the_role_and_names_its_folder(self):
+        lines = self.bind().splitlines()
+        self.assertEqual(lines[0], f"Role set: architect (codex {self.tid})")
+        self.assertEqual(lines[2], f"Checkpoint dir: {lab.question(self.notebook) / self.tid}")
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(lab.roles.read("codex", self.tid)[0], "architect")
+
+    def test_plain_role_discards_authority(self):
         self.request()
-        self.select("chief")
+        self.select()
         self.assertFalse(self.audit.bound())
-        self.select("lab")
         self.assertIsNone(lab.current(self.session, self.tid))
         self.bind()
         self.finish()
@@ -158,21 +163,10 @@ class Replay(unittest.TestCase):
         self.assertTrue(self.audit.bound())
 
     def test_invalid_binding_preserves_role(self):
-        self.select("chief")
+        self.select()
         with self.assertRaises(subprocess.CalledProcessError):
             self.bind(self.root / "missing")
-        self.assertEqual(lab.roles.read("codex", self.tid), ("chief", ""))
-
-    def test_legacy_binding_never_returns_after_switch(self):
-        tid = self.tid
-        record = json.dumps([self.session, tid, str(Path.cwd()), str(self.notebook)])
-        lab.roles.save(self.root / "labs" / f"codex-{tid}", "")
-        lab.roles.save(lab.state() / "threads" / tid, record)
-        lab.roles.save(lab.question(self.notebook) / "owner", record)
-        self.assertTrue(lab.current(self.session, tid))
-        self.select("chief")
-        self.select("lab")
-        self.assertIsNone(lab.current(self.session, tid))
+        self.assertEqual(lab.roles.read("codex", self.tid), ("architect", ""))
 
     def test_interrupt(self):
         self.request()
@@ -230,10 +224,14 @@ class Replay(unittest.TestCase):
         self.compact(40001)
         self.assertEqual(self.messages[-1][0], "handoff")
         self.assertIn(str(lab.skill_dir() / "SKILL.md"), self.messages[-1][1])
-        template = lab.skill_dir() / "templates.md"
-        self.assertIn(str(template), self.audit.notice)
-        heading = re.search(r"and the (.+?) section in ", self.audit.notice)[1]
-        self.assertIn("## " + heading, template.read_text().splitlines())
+
+    def test_notice_points_at_a_section_of_the_skill(self):
+        self.request()
+        heading, path = re.search(r"and the (.+?) section in (\S+\.md)", self.audit.notice).groups()
+        self.assertEqual(Path(path).parents[1], lab.skill_dir())
+        if not lab.skill_dir().is_dir():
+            self.skipTest("the architect skill is not in this checkout")
+        self.assertIn("## " + heading, Path(path).read_text().splitlines())
         self.assertTrue((lab.skill_dir() / "SKILL.md").is_file())
 
     def test_tied_work(self):
