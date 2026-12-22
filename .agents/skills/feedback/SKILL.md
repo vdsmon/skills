@@ -1,35 +1,76 @@
 ---
 name: feedback
-description: Files feedback about the crew itself (the architect role, a builder, a review or a grilling) in a local ledger, with the session, the piece concerned and what was wanted instead. Use when the user asks to file crew feedback, or says yes when asked.
+description: Applies Victor's feedback about the crew itself (the architect role, a builder, a review, a grilling, a skill or a crew script) directly to the skills repository, from any session. An Opus worker makes the change, another model family reviews it, and a clean review ships it. Use when Victor gives crew feedback, or says yes to applying it.
 argument-hint: "[what you want changed in the crew]"
 ---
 
-# feedback
+# Feedback
 
-The user wants something about the crew itself changed: how the architect, a builder, a helper, a review or a grilling behaved. File it so it can be acted on later, from the repository where the crew is built. Fix nothing now.
+Victor wants the crew itself to behave differently. Turn what just happened into one change to the `skills` repository and ship it. A clean review is the only gate: do not ask him to confirm the merge.
 
 **His words:** $ARGUMENTS
 
-## 1. Work out the entry
+## 1. Find the cause
 
-Take it from the conversation; you were there.
+You were there, so take it from the conversation:
 
-- **Piece:** architect, builder, helper, review, grilling, brief, or other.
-- **What happened:** two or three sentences, with what was being done at that moment.
-- **His words:** quoted as he said them.
-- **What he wanted instead:** write it when the conversation makes it plain. When it does not, ask him one question. If he does not say, write your best guess and mark it "guess".
-- **Your reading of the cause:** one line, marked as yours.
+- **What happened,** in two or three sentences, with what was being done at that moment.
+- **His exact words,** quoted.
+- **What he wanted instead.** Ask him one question only when his intent is genuinely unclear.
 
-## 2. File it
+Then read the crew's current text or script on `main` and settle the change:
 
-Write the entry to a file with your file tool, then pass that file, as Orca's guide asks for any multiline text: a heredoc can hang an agent's shell.
+- **Cause.** One line, checked against that text. Several complaints can share one cause, and one cause gets one change. When a rule already covers the case and did not hold, find out why instead of saying it again.
+- **From-scratch test.** Would the text we would write today carry this, and where? Put it there, replacing what it corrects, never as a patch at the end. Prefer a script or a check over prose when one can hold the rule.
+- **Home.** A rule that holds in any session belongs in Victor's global instructions, not in the crew. Show him the exact text and write it there only on his yes. The rest of this skill does not apply to it.
 
-```bash
-crew feedback file "<piece>" "<agent> <session id>" < <entry-file>
+When no change passes the test, tell him why and stop.
+
+## 2. Dispatch the worker
+
+The main checkout is the first path in `git -C "$(crew root)" worktree list`. Fetch there, then follow the [shared Orca guide](../builder/orca.md#dispatch) to start one worker in its own top-level worktree, from `origin/main`:
+
+```text
+orca orchestration worker-start --worktree new-top-level --repo path:<main checkout> --base-branch origin/main --name <short-name> --agent claude --model <id from `crew model claude opus --id`> --effort high --spec-file <brief>
 ```
 
-`<agent>` is the agent you run as (`claude`, `codex` or `antigravity`), and the session id is the value of its variable: `$CLAUDE_CODE_SESSION_ID`, `$CODEX_THREAD_ID` or `$ANTIGRAVITY_CONVERSATION_ID`. The script adds the time and the repository, and writes the entry as its own file under `~/.agents/.crew/feedback/open/`.
+Write the brief to a scratch file with your file tool. It holds what you found in step 1 and asks the worker to:
 
-## 3. Say so and go on
+- read `AGENTS.md`, then make the change once, where the cause lives
+- add a row to `evals/crew-cases.md` when the case is a real crew failure worth replaying
+- run `mise run test`, and `mise run test:all` when a script, a hook or a shell suite changed
+- commit on its branch with the trailer `Agent: claude`, and push nothing
+- report the commit, the test output and its judgment calls
 
-Tell him in one line that it is filed, then carry on with the work in hand. It is discussed and acted on later, in `/apply-feedback`.
+The repository is public. Keep project, client and personal details out of the change, the eval row and the commit message.
+
+End your turn, or carry on with the work in hand. Orca wakes you.
+
+## 3. Review
+
+Read the diff yourself. Then write a purpose file outside the checkout, with one sentence on what the change is for, and run:
+
+```bash
+crew review diff <purpose-file> <worktree> origin/main <commit>
+```
+
+The trailer already excludes Claude. Add `--wrote <your family>` when you are another family and your brief dictated the wording. [Collect the answer](../builder/orca.md#independent-review) on the wake.
+
+- **No blockers:** ship.
+- **A clear defect:** send it to the same worker and review again. [Weigh it first](../architect/build/INDEX.md#review-before-pushing).
+- **A question of direction:** bring Victor only that decision, with your recommendation, and hold the change until he answers.
+
+## 4. Ship
+
+From a clean main checkout on `main`:
+
+```bash
+git pull --ff-only
+git merge --ff-only <branch>
+git push origin main
+./install
+```
+
+If `main` moved, have the worker rebase and run the tests again. Repeat the review when the rebase had conflicts or the new commits touch the same rule. Follow any steps `./install` prints.
+
+Once the commit is on `origin/main`, release the worker and [remove its worktree and branch](../builder/orca.md#workspaces). Tell Victor in one line what shipped: the commit and what changed. Then go back to the work in hand.

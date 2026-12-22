@@ -19,24 +19,17 @@ git -C "$tmp/main" worktree add -q --detach "$tmp/branch"
 ln -s "$tmp/main/bin/crew" "$HOME/.local/bin/crew"
 export PATH="$HOME/.local/bin:$PATH"
 mkdir "$tmp/branch/nested"
-mv "$tmp/branch/bin/crew" "$tmp/branch/bin/shipped"
-cat > "$tmp/branch/bin/crew" <<'BRANCH'
-#!/bin/sh
-if [ "$1" = feedback ]; then echo 'branch feedback'; exit 0; fi
-exec "$(dirname "$0")/shipped" "$@"
-BRANCH
-chmod +x "$tmp/branch/bin/crew"
 cd "$tmp/branch/nested"
-test "$(crew feedback open)" = 'branch feedback'
+test "$(crew root)" = "$tmp/branch"
 echo 'ok   installed launcher runs the linked branch copy'
 cd "$tmp/old branch"
-test "$(crew feedback open)" = 'No open entries; 0 closed.'
+test "$(crew root)" = "$tmp/main"
 echo 'ok   worktree from before crew runs the installed command'
 git init -q "$tmp/unrelated"
 mkdir "$tmp/unrelated/bin"
 cp "$tmp/branch/bin/crew" "$tmp/unrelated/bin/crew"
 cd "$tmp/unrelated"
-test "$(crew feedback open)" = 'No open entries; 0 closed.'
+test "$(crew root)" = "$tmp/main"
 echo 'ok   unrelated repository uses the installed command'
 
 echo 'Role from the branch.' >> "$tmp/branch/$role"

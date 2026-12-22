@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / ".agents/skills"
 HOST_SYNTAX = re.compile(r"(?:^|\s)!`[^`]+`|^```!|\$\{?CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\b", re.M)
-DIRECT_SCRIPT = re.compile(r"\b(?:review\.sh|feedback\.sh)\b")
+DIRECT_SCRIPT = re.compile(r"\breview\.sh\b")
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
 ARCHITECT_LIMIT = 3500
 
