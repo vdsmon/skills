@@ -165,7 +165,7 @@ write(codex, prior_codex)
 codex.chmod(0o640)
 orca_agy = {"enabled": True, "PreInvocation": [command("/orca/agy")], "Stop": [command("/orca/stop")]}
 mixed = {"matcher": "*", "hooks": [command(stale), command("/foreign")]}
-write(agy, {"orca-status": orca_agy, "shared": {"PreToolUse": [mixed]}, "crew-chief-reminder": {"PreInvocation": [command(checkout_command("remind-chief.sh"), timeout=10)]}})
+write(agy, {"orca-status": orca_agy, "shared": {"PreToolUse": [mixed]}, "crew-retired-reminder": {"PreInvocation": [command(checkout_command("remind-retired.sh"), timeout=10)]}})
 foreign_link = skill_homes[-1] / "foreign"
 foreign_link.symlink_to(home / "foreign-source")
 claude_before = claude.read_bytes(), claude.stat().st_mtime_ns

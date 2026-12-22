@@ -3,7 +3,7 @@
 # Claude Code re-attaches invoked skills after a compaction, but only as context "where still relevant", and newest first
 # within a 25k-token budget, so the role typed at the start of a long session is the first one dropped. It delivers on
 # SessionStart with source compact.
-# Codex re-attaches none. Its /compact fires PostCompact, which cannot add context, and no SessionStart (Rung 2, 0.172.0),
+# Codex re-attaches none. Its /compact fires PostCompact, which cannot add context, and no SessionStart (seen on 0.172.0),
 # so for a Codex session PostCompact leaves a mark and the next UserPromptSubmit delivers once and clears it.
 # SessionStart with source compact delivers for Codex too, in case a compaction ever fires it, and clears the mark.
 # A session has the role when crew role set marked it.

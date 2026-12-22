@@ -418,9 +418,9 @@ printf 'a\n' > "$w/a.txt" && git -C "$w" add a.txt && git -C "$w" commit -q -m r
 wbase=$(git -C "$w" rev-parse HEAD)
 git -C "$w" checkout -q -b work
 printf 'b\n' > "$w/b.txt" && git -C "$w" add b.txt && git -C "$w" commit -q -m "built" -m "Agent: codex"
-printf 'c\n' > "$w/c.txt" && git -C "$w" add c.txt && git -C "$w" commit -q -m "fixed by the chief" -m "Agent: claude"
+printf 'c\n' > "$w/c.txt" && git -C "$w" add c.txt && git -C "$w" commit -q -m "fixed by the architect" -m "Agent: claude"
 run ok diff "$tmp/principle.md" "$w" "$wbase" work "$tmp/out"
-check "a builder's and a chief's commits leave antigravity" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && [ "$(who 2)" = none ] && [ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by claude codex)." ]'
+check "a builder's and an architect's commits leave antigravity" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && [ "$(who 2)" = none ] && [ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by claude codex)." ]'
 git -C "$w" checkout -q -b side "$wbase"
 printf 's\n' > "$w/s.txt" && git -C "$w" add s.txt && git -C "$w" commit -q -m side -m "Agent: codex"
 git -C "$w" checkout -q work && git -C "$w" merge -q --no-edit side

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Offline tests for the crew's hooks, on each agent's input from hook-input/:
 # claude-session-start.json was captured from Claude Code 2.1.332 on 2026-11-30 (a startup; compact differs only in source);
-# codex-post-compact.json is the input Rung 2 recorded from Codex 0.172.0 on a manual /compact (ids made generic);
+# codex-post-compact.json was captured from Codex 0.172.0 on a manual /compact (ids made generic);
 # codex-session-start.json and codex-user-prompt-submit.json follow the input schemas in that binary, not captures;
 # antigravity-pre-invocation.json was captured from agy 1.5.20 on 2026-11-30, its paths made generic.
 set -u
@@ -150,10 +150,10 @@ check "a second host's marker for the same id silences Claude" test -z "$(claude
 check "and Antigravity" test "$(agy switch)" = '{}'
 
 echo "--- marker"
-printf 'Rung 2 marker\n' > "$CREW_HOME/hook-marker"
-check "Claude reminder ends with the marker" test "$(claude s-typed "$tmp/plain.jsonl" | tail -1)" = "Rung 2 marker"
-check "Codex context ends with the marker" test "$(codex 019a-cx | context | tail -1)" = "Rung 2 marker"
-check "Antigravity reminder ends with the marker" test "$(agy c2cb-ag | reminder | tail -1)" = "Rung 2 marker"
+printf 'live marker\n' > "$CREW_HOME/hook-marker"
+check "Claude reminder ends with the marker" test "$(claude s-typed "$tmp/plain.jsonl" | tail -1)" = "live marker"
+check "Codex context ends with the marker" test "$(codex 019a-cx | context | tail -1)" = "live marker"
+check "Antigravity reminder ends with the marker" test "$(agy c2cb-ag | reminder | tail -1)" = "live marker"
 
 echo "--- declarations"
 check "each agent declares its delivery events, matchers and executable hooks" python3 - "$hooks" <<'PYTEST'

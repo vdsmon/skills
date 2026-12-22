@@ -1,7 +1,7 @@
 .DS_Store
 *.swp
 
-# Claude Code project-local state (commit settings.json, skills/, commands/, agents/, rules/)
+# Claude Code project-local state
 .claude/settings.local.json
 .claude/scheduled_tasks.*
 .claude/worktrees/
