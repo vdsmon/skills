@@ -28,10 +28,9 @@ def skill_dir():
 
 
 def handoff_options():
-    model = os.environ.get("LAB_HANDOFF_MODEL") or (models.resolve("gpt", "astra") or {}).get("id")
-    if not model:
-        return []
-    return ["--model", model, "--effort", os.environ.get("LAB_HANDOFF_EFFORT") or "max"]
+    model, effort = models.choose("gpt", "astra", "max", os.environ.get("LAB_HANDOFF_MODEL"),
+                                  os.environ.get("LAB_HANDOFF_EFFORT"))
+    return [*(["--model", model] if model else []), *(["--effort", effort] if effort else [])]
 
 
 def state():

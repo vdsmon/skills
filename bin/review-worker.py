@@ -11,7 +11,10 @@ import re
 import subprocess
 import sys
 
-from models import cli
+from models import choose, cli, model_agent
+
+# Each reader's tier and preferred effort.
+READERS = {"codex": ("astra", "high"), "claude": ("opus", "xhigh"), "antigravity": ("neon", "high")}
 
 
 def orca(*args, receipt=None):
@@ -91,7 +94,16 @@ def look(dispatch, run):
     return READING
 
 
-def start(family, folder, log, model):
+def reader(family):
+    """(model, the agent of the family that made it, effort) for a reader, each "" when unknown or not needed."""
+    model = os.environ.get(f"REVIEW_{family.upper()}_MODEL")
+    if family == "codex":
+        model = os.environ.get("REVIEW_MODEL") or model
+    model, effort = choose(family, *READERS[family], model, os.environ.get(f"REVIEW_{family.upper()}_EFFORT"))
+    return model, model_agent(model) or "", effort
+
+
+def start(family, folder, log, model, effort):
     spec = log.with_suffix(".md")
     receipt = log.with_suffix(".receipt")
     kind = folder.name.split("-")[0]
@@ -111,11 +123,7 @@ def start(family, folder, log, model):
     spec.write_text(
         brief + f"Make its subject: Review done, run crew review collect {folder}\n\n" + sys.stdin.read()
     )
-    options = []
-    if model:
-        default = "xhigh" if family == "claude" else "high"
-        effort = os.environ.get(f"REVIEW_{family.upper()}_EFFORT") or default
-        options = ["--model", model, "--effort", effort]
+    options = ["--model", model, *(["--effort", effort] if effort else [])]
     started = orca(
         "orchestration", "worker-start", "--spec-file", str(spec),
         "--task-title", f"Crew {kind} review", "--worktree", "current",
@@ -155,9 +163,11 @@ if __name__ == "__main__":
         if command == "installed":
             for agent in orca("agent", "installed")["agents"]:
                 print(agent["id"])
+        elif command == "reader":
+            print(*reader(*rest), sep="\n")
         elif command == "start":
-            family, folder, log, model = rest
-            sys.exit(start(family, Path(folder), Path(log), model))
+            family, folder, log, model, effort = rest
+            sys.exit(start(family, Path(folder), Path(log), model, effort))
         elif command == "collect":
             family, answer, dispatch, task, run = rest
             sys.exit(collect(family, Path(answer), dispatch, task, run))

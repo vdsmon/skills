@@ -24,6 +24,9 @@
 # of codex, claude and antigravity that wrote none of it, is installed and is not out
 # of usage. Each reads as the newest Astra, Opus or Neon that crew model resolves, or as
 # $REVIEW_CODEX_MODEL (also $REVIEW_MODEL), $REVIEW_CLAUDE_MODEL or $REVIEW_ANTIGRAVITY_MODEL.
+# With neither it is passed over, and so is one whose model a writer's or excluded family made.
+# Claude reads at xhigh and the others at high, or at the closest effort the model lists;
+# $REVIEW_<AGENT>_EFFORT overrides that.
 #
 # Lab reads copy only a neutral comparison and one raw evidence file. A premortem copies
 # only the framing, and its reader, Claude first, opens the primary artifacts it points to.
@@ -200,7 +203,7 @@ add_reminder() { # <folder>
 # A sixth argument of 1 gives a good answer the reminder.
 start_review() { # <folder> <answer-file> <log-base> <prompt-file> <order> <remind> <started> [<skipped> [<why>]]
   local folder=$1 answer=$2 logbase=$3 prompt=$4 order=$5 remind=$6 started=$7 skipped=${8:-} why=${9:-}
-  local installed fam rest log model ids
+  local installed fam rest log choice model maker effort ids
   if [ -n "$excluded" ]; then
     printf '%s\n' "$excluded" > "$folder/excluded" || fail "cannot save excluded families"
   elif [ -f "$folder/excluded" ]; then
@@ -213,17 +216,23 @@ start_review() { # <folder> <answer-file> <log-base> <prompt-file> <order> <remi
     if has_word "$fam" "$excluded"; then why="$why$fam excluded. "; continue; fi
     if has_word "$fam" "$wrote"; then why="$why$fam wrote some of it. "; continue; fi
     if ! grep -qxF "$fam" <<< "$installed"; then why="$why$fam is not installed. "; continue; fi
+    choice=$(python3 -B "$here/review-worker.py" reader "$fam") || exit 4
+    { read -r model; read -r maker; read -r effort; } <<< "$choice"
+    if [ -z "$model" ]; then
+      case $fam in
+        codex) why="$why$fam has no listed Astra or REVIEW_MODEL. " ;;
+        claude) why="$why$fam has no listed Opus or REVIEW_CLAUDE_MODEL. " ;;
+        antigravity) why="$why$fam has no listed Neon or REVIEW_ANTIGRAVITY_MODEL. " ;;
+      esac
+      continue
+    fi
+    # An agent can run another family's model, so the model's maker must be independent too.
+    if [ -n "$maker" ] && has_word "$maker" "$wrote $excluded"; then
+      why="$why$fam model $model belongs to excluded/writer family $maker. "; continue
+    fi
     log="$logbase-$fam.log"
     rm -f "$answer"
-    model=""
-    case $fam in
-      codex)
-        model=${REVIEW_MODEL:-${REVIEW_CODEX_MODEL:-$(python3 "$here/models.py" gpt astra --id 2>/dev/null || true)}}
-        if [ -z "$model" ]; then why="$why$fam has no listed Astra or REVIEW_MODEL. "; continue; fi ;;
-      claude) model=${REVIEW_CLAUDE_MODEL:-$(python3 "$here/models.py" claude opus --id 2>/dev/null || printf opus)} ;;
-      antigravity) model=${REVIEW_ANTIGRAVITY_MODEL:-$(python3 "$here/models.py" gemini neon --id 2>/dev/null || true)} ;;
-    esac
-    if ! ids=$(python3 -B "$here/review-worker.py" start "$fam" "$folder" "$log" "$model" < "$prompt" 2> "$log"); then
+    if ! ids=$(python3 -B "$here/review-worker.py" start "$fam" "$folder" "$log" "$model" "$effort" < "$prompt" 2> "$log"); then
       echo "crew review: $fam could not start. Log tail ($log):" >&2
       tail -n 30 "$log" >&2
       exit 4

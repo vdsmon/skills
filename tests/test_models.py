@@ -76,6 +76,29 @@ class Models(unittest.TestCase):
         self.assertIsNone(models.resolve("claude", "astra", CATALOG))
         self.assertIsNone(models.resolve("luna", catalog=CATALOG))
 
+    def test_model_agent_reads_the_maker_not_the_host(self):
+        for name, agent in (("claude-opus-9-9", "claude"), ("fable", "claude"), ("gpt-6.2-astra", "codex"), ("sol", "codex"),
+                            ("gemini-pro-orchestrator", "antigravity"), ("neon", "antigravity"), ("custom", None), ("", None)):
+            self.assertEqual(models.model_agent(name), agent, name)
+
+    def test_effort_is_clamped_to_what_the_model_lists(self):
+        for efforts, preferred, wanted in (
+            (["low", "high", "max"], "high", "high"), (["high", "low", "medium"], "xhigh", "high"),
+            (["low", "medium", "high", "xhigh", "ultra"], "max", "xhigh"), (["max", "xhigh"], "high", "xhigh"),
+            (["unheard-of", "low"], "high", "low"), ([], "high", ""),
+        ):
+            self.assertEqual(models.choose_effort(efforts, preferred), wanted, (efforts, preferred))
+
+    def test_choose_a_model_and_effort_to_launch(self):
+        self.assertEqual(models.choose("claude", "opus", "xhigh"), ("claude-opus-5-10", "high"))
+        self.assertEqual(models.choose("claude", "opus", "xhigh", effort="max"), ("claude-opus-5-10", "max"))
+        self.assertEqual(models.choose("antigravity", "neon", "max", "claude-opus-9-9"), ("claude-opus-9-9", "high"))
+        # Antigravity lists this ID, Claude does not: another agent's list says nothing about it.
+        self.assertEqual(models.choose("claude", "opus", "xhigh", "claude-opus-9-9"), ("claude-opus-9-9", "xhigh"))
+        self.assertEqual(models.choose("gpt", "luna", "high", effort="low"), ("", ""))
+        self.answer({"ok": True, "result": [entry("codex", "gpt-7-astra", efforts=())]})
+        self.assertEqual(models.choose("gpt", "astra", "max"), ("gpt-7-astra", ""))
+
     def test_one_tier(self):
         self.assertEqual(self.run_cli("opus")[:2], (0, "claude claude-opus-5-10 efforts: low, high"))
         self.assertEqual(self.run_cli("gemini", "neon", "--id")[:2], (0, "gemini-4-neon"))

@@ -212,13 +212,21 @@ class Replay(unittest.TestCase):
     def test_handoff_model(self):
         with patch.dict(os.environ, CODEX_HOME=str(self.root), LAB_HANDOFF_MODEL="", LAB_HANDOFF_EFFORT=""):
             self.assertEqual(lab.handoff_options(), [])
-            (self.root / "models_cache.json").write_text(json.dumps({"models": [
-                {"slug": "gpt-8-astra", "visibility": "list"},
-                {"slug": "gpt-9-astra", "visibility": "hide"},
-            ]}))
-            self.assertEqual(lab.handoff_options(), ["--model", "gpt-8-astra", "--effort", "max"])
-            with patch.dict(os.environ, LAB_HANDOFF_MODEL="custom", LAB_HANDOFF_EFFORT="high"):
-                self.assertEqual(lab.handoff_options(), ["--model", "custom", "--effort", "high"])
+            for efforts, options in ((["high", "max", "ultra"], ["--effort", "max"]), (["high"], ["--effort", "high"]), ([], [])):
+                (self.root / "models_cache.json").write_text(json.dumps({"models": [
+                    {"slug": "gpt-8-astra", "visibility": "list",
+                     "supported_reasoning_levels": [{"effort": effort} for effort in efforts]},
+                    {"slug": "gpt-9-astra", "visibility": "hide"},
+                ]}))
+                self.assertEqual(lab.handoff_options(), ["--model", "gpt-8-astra", *options])
+                with patch.dict(os.environ, LAB_HANDOFF_MODEL="gpt-8-astra"):
+                    self.assertEqual(lab.handoff_options(), ["--model", "gpt-8-astra", *options])
+                with patch.dict(os.environ, LAB_HANDOFF_EFFORT="low"):
+                    self.assertEqual(lab.handoff_options(), ["--model", "gpt-8-astra", "--effort", "low"])
+            with patch.dict(os.environ, LAB_HANDOFF_MODEL="custom"):
+                self.assertEqual(lab.handoff_options(), ["--model", "custom", "--effort", "max"])
+                with patch.dict(os.environ, LAB_HANDOFF_EFFORT="high"):
+                    self.assertEqual(lab.handoff_options(), ["--model", "custom", "--effort", "high"])
 
     def test_handoff_cancelled_while_models_are_listed(self):
         launched = self.root / "launched"

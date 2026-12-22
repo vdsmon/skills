@@ -29,7 +29,7 @@ sed '/^Held by:/d' "$tmp/plan.md" > "$tmp/plan-unowned.md"
 printf 'stdin that must not reach codex\n' > "$tmp/stdin-feed"
 
 cp "$here/fixtures/review-orca.py" "$tmp/bin/orca-host"
-# Orca lists models only for a check that sets FAKE_MODELS; elsewhere GPT resolves from Codex's cache.
+# Orca lists the models in FAKE_MODELS. With it empty Orca cannot answer, so only GPT resolves, from Codex's cache.
 cat > "$tmp/bin/orca" <<'SH'
 #!/bin/sh
 if [ "$1 $2" = "agent models" ]; then
@@ -41,6 +41,20 @@ SH
 chmod +x "$tmp/bin/orca-host"
 chmod +x "$tmp/bin/orca"
 export ORCA_CLI_COMMAND="$tmp/bin/orca" ORCA_AGENT_SESSION_ID=test-coordinator
+# catalog <file> <{agent: {model: "effort ..."}}>: what Orca answers when asked for models.
+catalog() {
+  python3 - "$2" > "$1" <<'PY'
+import json, sys
+print(json.dumps({"ok": True, "result": [
+    {"agent": agent, "models": [{"id": name, "efforts": [{"value": e} for e in efforts.split()]} for name, efforts in listed.items()]}
+    for agent, listed in json.loads(sys.argv[1]).items()]}))
+PY
+}
+catalog "$tmp/models.json" '{
+  "claude": {"claude-opus-7-9": "low medium high xhigh max", "claude-opus-7-10": "low medium high xhigh max", "opus": "low medium high xhigh max"},
+  "codex": {"gpt-8-astra": "low medium high xhigh max"},
+  "antigravity": {"gemini-9-neon": "low medium high xhigh", "claude-opus-8-0": "low medium high"}}'
+export FAKE_MODELS="$tmp/models.json"
 
 # run <codex outcome> <args...>: sets rc, last (stdout's last line), err, call (the first
 # call's args dir). FAKE_CLAUDE and FAKE_ANTIGRAVITY are set per call, ok by default.
@@ -97,7 +111,7 @@ check "folder holds the plan and the principle read from it" 'cmp -s "$folder/pr
 check "prompt carries the principle verbatim" 'prompt_of "$call" | grep -qF "R&D first, paths like C:\\tmp\\n stay literal."'
 check "prompt carries the template text" 'prompt_of "$call" | grep -q "^Stand-in plan template: judge the plan.$" && prompt_of "$call" | grep -q "^End of plan template.$"'
 check "token is gone from the prompt" '! prompt_of "$call" | grep -qF "{{PRINCIPLE}}"'
-check "model is the newest listed Astra" 'has_args "$call" --model gpt-6.2-astra'
+check "model is the newest Astra Orca lists, ahead of Codex's own cache" 'has_args "$call" --model gpt-8-astra'
 check "the reviewer gets the absolute snapshot, a reading brief and a handback channel" 'grep -qF "$folder" "$call/spec" && grep -q "Leave the checkout and the snapshot untouched" "$call/spec" && grep -q "body of worker_done" "$call/spec"'
 check "reasoning effort high" 'has_args "$call" --effort high'
 check "the dispatch receipt survives collection" 'grep -q dispatchId "$folder/review-codex.receipt"'
@@ -129,37 +143,57 @@ check "REVIEW_MODEL overrides the model" 'has_args "$call" --model other-model'
 check "the same principle again is read 2, with the stop" 'grep -q "^This is read 2 of this change\. A blocker on a spot you already fixed is a stop" "$last"'
 REVIEW_CODEX_MODEL=codex-model run ok plan "$tmp/plan.md" "$tmp/out"
 check "REVIEW_CODEX_MODEL does too" 'has_args "$call" --model codex-model'
+export FAKE_MODELS=
+run ok plan "$tmp/plan.md" "$tmp/out"
+check "without Orca's list Codex reads as the newest Astra its cache shows" 'has_args "$call" --model gpt-6.2-astra'
 cp "$tmp/.codex/models_cache.json" "$tmp/cache.bak"
 printf '%s' '{"models":[{"slug":"gpt-6.2-astra","visibility":"list"},{"slug":"gpt-6.10-astra","visibility":"list"}]}' > "$tmp/.codex/models_cache.json"
 run ok plan "$tmp/plan.md" "$tmp/out"
 check "versions compare as numbers" 'has_args "$call" --model gpt-6.10-astra'
 rm "$tmp/.codex/models_cache.json"
+catalog "$tmp/only-neon.json" '{"antigravity": {"gemini-9-neon": "low medium high xhigh"}}'
+FAKE_MODELS="$tmp/only-neon.json" run ok plan "$tmp/plan.md" "$tmp/out"
+check "no listed Astra skips Codex and the writer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && has_args "$call" --model gemini-9-neon'
 run ok plan "$tmp/plan.md" "$tmp/out"
-check "no model list skips Codex and the writer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ]'
+check "no listed Neon or override never launches Antigravity" '[ "$rc" -eq 3 ] && [ "$(who 1)" = none ] && grep -qF "antigravity has no listed Neon or REVIEW_ANTIGRAVITY_MODEL." "$tmp/stderr"'
+run ok plan --exclude antigravity "$tmp/plan-unowned.md" "$tmp/out" --wrote codex
+check "nor Claude with no listed Opus" '[ "$rc" -eq 3 ] && [ "$(who 1)" = none ] && grep -qF "claude has no listed Opus or REVIEW_CLAUDE_MODEL." "$tmp/stderr"'
 FAKE_INSTALLED=codex run ok plan "$tmp/plan.md" "$tmp/out"
 check "no listed model or alternative leaves review blocked" '[ "$rc" -eq 3 ] && grep -q "no listed Astra" "$tmp/stderr"'
 mv "$tmp/cache.bak" "$tmp/.codex/models_cache.json"
-python3 - > "$tmp/models.json" <<'PY'
-import json
-listed = {"claude": ["claude-opus-7-9", "claude-opus-7-10", "opus"], "codex": ["gpt-8-astra"],
-          "antigravity": ["gemini-9-neon", "claude-opus-8-0"]}
-print(json.dumps({"ok": True, "result": [
-    {"agent": agent, "models": [{"id": name, "efforts": [{"value": "high"}]} for name in names]}
-    for agent, names in listed.items()]}))
-PY
 export FAKE_MODELS="$tmp/models.json"
 FAKE_CLAUDE=usage run usage plan "$tmp/plan-unowned.md" "$tmp/out" --wrote codex
 check "Claude reads as the newest listed Opus" 'has_args "$call" --model claude-opus-7-10'
 check "and Antigravity as the newest listed Neon" '[ "$(who 2)" = antigravity ] && has_args "$FAKE_ARGS/2" --model gemini-9-neon'
+REVIEW_ANTIGRAVITY_MODEL=claude-opus-8-0 run usage plan "$tmp/plan.md" "$tmp/out"
+check "an override to the writer's family is passed over, also after a fallback" '[ "$rc" -eq 3 ] && [ "$(who 1)" = codex ] && [ "$(who 2)" = none ] && [ ! -e "$last/answer.md" ] && grep -qF "antigravity model claude-opus-8-0 belongs to excluded/writer family claude." "$tmp/stderr"'
+REVIEW_MODEL=opus run ok plan "$tmp/plan.md" "$tmp/out"
+check "so is a bare alias of it, and the next family reads" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && [ "$(who 2)" = none ]'
+REVIEW_ANTIGRAVITY_MODEL=claude-opus-8-0 run ok plan "$tmp/plan-unowned.md" "$tmp/out" --wrote codex --exclude claude
+check "and an override to an excluded family" '[ "$rc" -eq 3 ] && [ "$(who 1)" = none ]'
+REVIEW_ANTIGRAVITY_MODEL=claude-opus-8-0 run ok plan "$tmp/plan-unowned.md" "$tmp/out" --wrote codex --wrote gemini --exclude claude
+check "an agent that wrote some of it stays out whatever model it is given" '[ "$rc" -eq 3 ] && [ "$(who 1)" = none ]'
+
+echo "--- effort: what the model lists"
+no_effort() { ! grep -qxF -- --effort "$1"/[0-9]*; }
+catalog "$tmp/only-high.json" '{"claude": {"claude-opus-7-10": "high"}, "codex": {"gpt-8-astra": "low medium"}, "antigravity": {"gemini-9-neon": ""}}'
+export FAKE_MODELS="$tmp/only-high.json"
+FAKE_CLAUDE=usage run ok plan "$tmp/plan-unowned.md" "$tmp/out" --wrote codex
+check "Claude drops from xhigh to the high its model lists" '[ "$(who 1)" = claude ] && has_args "$call" --effort high'
+check "a model that lists no effort gets no --effort" '[ "$(who 2)" = antigravity ] && has_args "$FAKE_ARGS/2" --model gemini-9-neon && no_effort "$FAKE_ARGS/2"'
 run ok plan "$tmp/plan.md" "$tmp/out"
-check "Orca's catalog wins over Codex's own cache" 'has_args "$call" --model gpt-8-astra'
-unset FAKE_MODELS
+check "Codex drops from high to medium" '[ "$(who 1)" = codex ] && has_args "$call" --effort medium'
+REVIEW_CODEX_EFFORT=xhigh run ok plan "$tmp/plan.md" "$tmp/out"
+check "an effort set by hand is kept" 'has_args "$call" --effort xhigh'
+REVIEW_MODEL=other-model run ok plan "$tmp/plan.md" "$tmp/out"
+check "a model Orca does not list keeps the default effort" 'has_args "$call" --model other-model && has_args "$call" --effort high'
+export FAKE_MODELS="$tmp/models.json"
 
 echo "--- follow-up: same folder, model and reading brief again"
 printf 'Why is step 2 risky?\n' > "$tmp/q.md"
 run ok follow-up "$folder" "$tmp/q.md"
 check "follow-up exits 0 with answer-2.md" '[ "$rc" -eq 0 ] && [ "$last" = "$folder/answer-2.md" ] && [ -s "$last" ]'
-check "follow-up has the model" 'has_args "$call" --model gpt-6.2-astra'
+check "follow-up has the model" 'has_args "$call" --model gpt-8-astra'
 check "a follow-up answer carries no reminder" '! grep -q "From the review script" "$last"'
 check "a follow-up still names its reader" '[ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ]'
 check "follow-up starts a fresh worker on the same snapshot" 'has_args "$call" --worktree current && grep -qF "$folder" "$call/spec" && grep -q "untouched" "$call/spec"'
@@ -207,7 +241,7 @@ plan_with "$tmp/principle.md" "$tmp/plan-codex.md" "codex 0199-bbbb"
 run ok plan "$tmp/plan-codex.md" "$tmp/out"
 cfolder=$(dirname "$last")
 check "a plan held by codex is read by claude, never by codex" '[ "$rc" -eq 0 ] && [ "$(who 1)" = claude ] && [ "$(who 2)" = none ]'
-check "Claude receives its Opus model, effort and snapshot" 'has_args "$call" --model opus && has_args "$call" --effort xhigh && grep -qF "$cfolder" "$call/spec"'
+check "Claude receives its Opus model, effort and snapshot" 'has_args "$call" --model claude-opus-7-10 && has_args "$call" --effort xhigh && grep -qF "$cfolder" "$call/spec"'
 check "claude's printed answer becomes the answer file, with the reminder and its reader" 'head -n 1 "$last" | grep -qx "The review." && grep -q "^From the review script" "$last" && [ "$(tail -n 1 "$last")" = "Read by claude, a family that wrote none of it (written by codex)." ]'
 check "a review that quotes the usage words is still an answer" 'grep -q "hit your limit" "$last"'
 FAKE_CLAUDE=usage run ok plan "$tmp/plan-codex.md" "$tmp/out"
@@ -305,7 +339,7 @@ check "grilling exits 0 with answer.md last" '[ "$rc" -eq 0 ] && [ "$(basename "
 check "a fresh grilling-* folder" 'case $(basename "$gfolder") in grilling-*) true ;; *) false ;; esac'
 check "a record fresh from record.py is read against what the subject is for" 'cmp -s "$gfolder/principle.md" "$tmp/purpose.md" && cmp -s "$gfolder/record.md" "$record"'
 check "prompt is the grilling template with that sentence verbatim" 'prompt_of "$call" | grep -q "^Stand-in grilling template: judge the record.$" && prompt_of "$call" | grep -qxF "Tea for the office, R&D first." && ! prompt_of "$call" | grep -qF "{{PRINCIPLE}}"'
-check "grilling is read-only in its folder with the model" 'grep -qF "$gfolder" "$call/spec" && grep -q "untouched" "$call/spec" && has_args "$call" --model gpt-6.2-astra'
+check "grilling is read-only in its folder with the model" 'grep -qF "$gfolder" "$call/spec" && grep -q "untouched" "$call/spec" && has_args "$call" --model gpt-8-astra'
 check "answer keeps the review and ends with the grilling reminder, word for word, then its reader" 'head -n 1 "$last" | grep -qx "The review." && [ "$(body "$last" | sed "/^$/d" | tail -n 1)" = "$grilling_reminder" ] && [ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ]'
 check "no plan or diff reminder in a grilling answer" '! grep -q "Before you fix anything above" "$last"'
 sed 's/^Not proposed yet\.$/The kettle boils water and nothing else./' "$record" > "$tmp/record-closed.md"

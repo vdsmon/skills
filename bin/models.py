@@ -24,6 +24,7 @@ FAMILIES = {
     "gpt": ("codex", GPT, ("astra", "sol", "terra", "luna")),
     "gemini": ("antigravity", GEMINI, ("neon", "carbon", "helium", "hydrogen")),
 }
+EFFORTS = ("low", "medium", "high", "xhigh", "max", "ultra", "persistent")
 
 
 def normalize_agent(name):
@@ -36,6 +37,12 @@ def normalize_agent(name):
 
 def family_of(name):
     return next((family for family, (agent, _, _) in FAMILIES.items() if name in (family, agent)), None)
+
+
+def model_agent(model_id):
+    """The Orca agent of the family that made a model, whichever agent runs it, or None for an unknown ID."""
+    return next((agent for family, (agent, _, tiers) in FAMILIES.items()
+                 if model_id.startswith(family + "-") or model_id in tiers), None)
 
 
 def cli():
@@ -85,6 +92,10 @@ def rank(version):
     return tuple(parts), date is None, date or 0
 
 
+def efforts_of(model):
+    return [effort["value"] for effort in model.get("efforts") or []]
+
+
 def resolve(family_or_alias, alias=None, catalog=None):
     """The newest model of a tier as {family, agent, alias, id, efforts}, or None."""
     if alias is None:
@@ -104,7 +115,33 @@ def resolve(family_or_alias, alias=None, catalog=None):
         return None
     model = max(found, key=lambda pair: pair[0])[1]
     return {"family": family, "agent": agent, "alias": alias, "id": model["id"],
-            "efforts": [effort["value"] for effort in model.get("efforts") or []]}
+            "efforts": efforts_of(model)}
+
+
+def choose_effort(efforts, preferred):
+    """The preferred effort, else the closest listed one below it, else the lowest listed; "" when none is listed."""
+    listed = sorted(EFFORTS.index(effort) for effort in efforts if effort in EFFORTS)
+    if not listed:
+        return ""
+    return EFFORTS[max((level for level in listed if level <= EFFORTS.index(preferred)), default=listed[0])]
+
+
+def choose(family, alias, preferred, model="", effort=""):
+    """The (model ID, effort) to launch a family's agent with. A model or effort passed in wins. ("", "") when the
+    tier does not resolve. An effort of "" means the model takes none; a model its agent does not list keeps the
+    preferred one, since nothing says what it takes."""
+    if model and effort:
+        return model, effort
+    catalog = load_catalog()
+    if not model:
+        found = resolve(family, alias, catalog)
+        if not found:
+            return "", ""
+        model = found["id"]
+    agent = normalize_agent(family)
+    listed = next((entry for group in catalog if group.get("agent") == agent
+                   for entry in group.get("models") or [] if entry["id"] == model), None)
+    return model, effort or (choose_effort(efforts_of(listed), preferred) if listed else preferred)
 
 
 def line(model):
