@@ -17,7 +17,7 @@ A PR description has one reader: a teammate with a minute to spare. They want to
 ## 1. Check the branch
 
 1. Stop on the default branch or a shared one (`main`, `master`, `dev`, `develop`). A PR needs its own branch.
-2. Find the base: the existing PR's base (`gh pr view --json baseRefName`), else the remote's default branch. Run `git fetch`, then read `git log --oneline <base>..HEAD` and `git diff --stat <base>...HEAD`.
+2. Find the base: the existing PR's base (`gh pr view --json baseRefName`), else the parent PR's branch when this one stacks on another open PR, else the remote's default branch. Every later step uses this `<base>`. Run `git fetch`, then read `git log --oneline origin/<base>..HEAD` and `git diff --stat origin/<base>...HEAD`.
 3. Find the repo's check command in `AGENTS.md` or `CLAUDE.md`, else in `.github/workflows/`. Run it. If it fails, stop and report: a good description does not fix red code.
 4. Updating a PR (a number was given, or the branch already has one): read the current body with `gh pr view <n> --json body`. A section between `<!-- NAME -->` and `<!-- /NAME -->` markers belongs to a bot, such as a review summary. Keep it byte for byte at the end of the new body.
 
@@ -36,7 +36,7 @@ Read `references/pr-template.md` (under this skill's base directory) and follow 
 ## 4. Run the check
 
 ```bash
-python3 "<skill-base-dir>/scripts/pr_body_check.py" <body-file> --base <base>
+python3 "<skill-base-dir>/scripts/pr_body_check.py" <body-file> --base origin/<base>
 ```
 
 `<skill-base-dir>` is this skill's base directory. Run it from the repo. Fix every FAIL and run it again until it passes. Read each WARN and fix the ones that are right. A WARN can be wrong, for example a path that exists only at run time.
@@ -51,9 +51,9 @@ python3 "<skill-base-dir>/scripts/pr_body_check.py" <body-file> --base <base>
 
 For a writing request alone, return the checked title and body. When the task includes opening or updating a PR, publish directly after the checks. Skip the confirmation round.
 
-- Open new PRs ready for review by default. Run `git push -u origin <branch>`, then `gh pr create --title "<title>" --body-file <file>`. Add `--draft` only when the user explicitly requests a draft.
+- Open new PRs ready for review by default. Run `git push -u origin <branch>`, then `gh pr create --base <base> --title "<title>" --body-file <file>`. Add `--draft` only when the user explicitly requests a draft.
 - For an existing PR, run `gh pr edit <n> --body-file <file>`, plus `--title` if it changed. Push commits only when the task includes shipping those changes.
-- When the PR stacks on another open PR, create it with `--base <parent-branch>`, then link both into a GitHub Stack: `gh stack link --base <trunk> <bottom-pr> <top-pr>`, or `gh stack link <stack-number> <new-pr>` if the parent is already in one. The base alone does not create the stack. If `gh stack` is not installed, say so in the report.
+- When the PR stacks on another open PR, link both into a GitHub Stack after creating it: `gh stack link --base <trunk> <bottom-pr> <top-pr>`, or `gh stack link <stack-number> <new-pr>` if the parent is already in one. The base alone does not create the stack. If `gh stack` is not installed, say so in the report.
 
 Report the PR URL in one line.
 
