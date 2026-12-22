@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run every offline test suite: tests/test-*.sh. Suites named live-*.sh spend
-# tokens and never run here. Runs all suites even when one fails, then exits 1 if any did.
+# Run every offline check: scripts/check.py, the Python tests and tests/test-*.sh. Suites named
+# live-*.sh spend tokens and never run here. Runs all of them even when one fails, then exits 1 if any did.
 #
 # Usage: scripts/test-offline.sh
 set -u
@@ -16,18 +16,21 @@ export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 unset CODEX_HOME CREW_HOME CREW_PLANS ORCA_CLI_COMMAND ORCA_STRUCTURED_SESSION
 failed=""
 ran=0
-for suite in tests/test-*.sh; do
-  [ -f "$suite" ] || continue
+suite() { # <name> <command...>
+  local name=$1
+  shift
   ran=$((ran + 1))
-  echo "=== $suite"
-  bash "$suite" || failed="$failed $suite"
+  echo "=== $name"
+  "$@" || failed="$failed $name"
   echo
+}
+
+suite scripts/check.py python3 scripts/check.py
+suite unittest python3 -B -m unittest discover -s tests
+for file in tests/test-*.sh; do
+  suite "$file" bash "$file"
 done
 
-if [ "$ran" -eq 0 ]; then
-  echo "no offline suites found" >&2
-  exit 1
-fi
 if [ -n "$failed" ]; then
   echo "FAILED:$failed" >&2
   exit 1
