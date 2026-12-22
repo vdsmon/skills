@@ -15,6 +15,7 @@ Exits 0 when it wrote briefs or when the plan has no builder item (it says so),
 """
 import re
 import sys
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
 REQUIRED = ("Principle", "The ladder", "Work", "Every brief")
@@ -24,6 +25,7 @@ FIELD_RE = re.compile(r"^- ([A-Z][^:]*?):\s*(.*)$")
 RUNG_RE = re.compile(r"^[-*+]\s+Rung\s+(\d+)\b")
 RUNG_REF_RE = re.compile(r"\bRung (\d+)\b")
 DONE_RE = re.compile(r"^Done means:\s*Rung\s+(\d+)\.?\s*$")
+ITEM_REF_RE = re.compile(r"\bWork item (\d+)\b")
 NONE_RE = re.compile(r"^None, because\s+\w.*$")
 
 
@@ -119,8 +121,29 @@ def check_items(items, rungs, done, problems):
         named |= whens
         if it["builder"] and rungs and not whens & rungs:
             problems.append(f"{it['label']}: '- Done when:' names no rung of the ladder")
+    check_order(items, problems)
     if done is not None and done not in named:
         problems.append(f"'Done means: Rung {done}.' but no work item's '- Done when:' names Rung {done}")
+
+
+def check_order(items, problems):
+    """Items wait on and run with other items of the plan, and none waits on itself through others."""
+    numbers = {it["n"] for it in items}
+    after = {}
+    for it in items:
+        for field in ("After", "Runs with"):
+            refs = {int(n) for _, _, text in it["fields"].get(field, []) for n in ITEM_REF_RE.findall(text)}
+            others = refs & (numbers - {it["n"]})
+            problems += [f"{it['label']}: '- {field}:' names Work item {n}, which is not another item of this plan"
+                         for n in sorted(refs - others)]
+            if field == "After":
+                after.setdefault(it["n"], set()).update(others)
+    try:
+        TopologicalSorter(after).prepare()
+    except CycleError as error:
+        # graphlib lists each item before the one that waits on it.
+        circle = " -> ".join(f"Work item {n}" for n in reversed(error.args[1]))
+        problems.append(f"'- After:' fields wait in a circle: {circle}")
 
 
 def cut(plan_text):

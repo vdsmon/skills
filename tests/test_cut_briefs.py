@@ -181,6 +181,27 @@ class CutBriefs(unittest.TestCase):
                 self.assertIn(reason, run.stderr)
                 self.assertFalse(self.out.exists())
 
+    def test_order_between_items(self):
+        def plan(one, two, field="After"):
+            return (PLAN.replace("- You own: `heater/`.\n", f"- You own: `heater/`.\n- {field}: {one}.\n")
+                    .replace("- You own: `whistle/`.\n", f"- You own: `whistle/`.\n- {field}: {two}.\n"))
+
+        self.assertEqual(self.cut(plan("nothing", "Work item 1")).returncode, 0)
+        self.assertEqual(self.cut(plan("Work item 2", "Work item 1", "Runs with")).returncode, 0)
+        self.assertEqual(self.briefs(), ["work-item-1.md", "work-item-2.md"])
+        other = "which is not another item of this plan"
+        for text, reason in (
+            (plan("nothing", "Work item 1 and Work item 99"), f"Work item 2 Whistle: '- After:' names Work item 99, {other}"),
+            (plan("Work item 1", "nothing"), f"Work item 1 Heater: '- After:' names Work item 1, {other}"),
+            (plan("Work item 99", "nothing", "Runs with"), f"Work item 1 Heater: '- Runs with:' names Work item 99, {other}"),
+            (plan("Work item 2", "Work item 1"), "wait in a circle: Work item 1 -> Work item 2 -> Work item 1"),
+        ):
+            with self.subTest(reason):
+                run = self.cut(text)
+                self.assertEqual(run.returncode, 1)
+                self.assertEqual(run.stderr.count("\n"), 2, run.stderr)
+                self.assertIn(reason, run.stderr)
+
     def test_never_overwrites_the_plan(self):
         run = self.cut(PLAN, plan="work-item-1.md", out=self.root)
         self.assertEqual(run.returncode, 1)
