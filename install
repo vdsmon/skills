@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
@@ -16,6 +17,7 @@ HOME = Path.home()
 SKILLS = ROOT / ".agents/skills"
 HOOKS = ROOT / "hooks"
 CODEX = HOME / ".codex/hooks.json"
+RETIRED_PANEL = "local.crew-plans"
 
 
 def main_checkout():
@@ -215,6 +217,16 @@ def trust_codex(desired):
             server.terminate()
 
 
+def retire_panel():
+    """Uninstall the retired crew plans panel, only where this checkout is what registered it."""
+    if not shutil.which("orca"):
+        return
+    plugins = json.loads(subprocess.check_output(["orca", "plugin", "list", "--json"]))["result"]["plugins"]
+    if any(p["pluginKey"] == RETIRED_PANEL and p["source"].get("reference") == str(ROOT / "orca") for p in plugins):
+        subprocess.check_output(["orca", "plugin", "uninstall", RETIRED_PANEL])
+        print(f"Removed {RETIRED_PANEL}")
+
+
 def install():
     main_checkout()
     additions, removals = link_changes()
@@ -230,6 +242,7 @@ def install():
     merge_config(CODEX, codex, codex=True)
     merge_config(HOME / ".gemini/config/hooks.json", fragment("antigravity"))
     trust_codex(codex)
+    retire_panel()
 
 
 if __name__ == "__main__":
