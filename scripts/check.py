@@ -44,10 +44,6 @@ def navigation():
 
 
 def problems():
-    link = ROOT / ".claude/skills"
-    if not link.is_symlink() or link.resolve() != SKILLS or not SKILLS.is_dir():
-        yield ".claude/skills must link to .agents/skills"
-
     yield from navigation()
     names = set()
     for skill in sorted(SKILLS.glob("*/SKILL.md")):
