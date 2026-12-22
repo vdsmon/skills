@@ -12,7 +12,6 @@ DIRECT_SCRIPT = re.compile(r"\b(?:review\.sh|feedback\.sh)\b")
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
 
 
-CREW = ("apply-feedback", "architect", "builder", "feedback", "grilling", "trellis-audit")
 ARCHITECT_LIMIT = 3500
 
 
@@ -21,8 +20,8 @@ def prose(path):
 
 
 def navigation():
-    for name in CREW:
-        for doc in sorted((SKILLS / name).rglob("*.md")):
+    for skill in sorted(SKILLS.glob("*/SKILL.md")):
+        for doc in sorted(skill.parent.rglob("*.md")):
             body = prose(doc)
             for link in re.findall(r"\]\(([^)]+)\)", body):
                 if re.match(r"\w+:", link):
@@ -35,9 +34,9 @@ def navigation():
                     headings = re.findall(r"^#+ (.+)$", prose(target), re.M)
                     if anchor not in [re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings]:
                         yield f"{doc.relative_to(ROOT)}: missing heading {link}"
-            for script in re.findall(r"<skill-base-dir>/((?:[\w.-]+/)*scripts/[\w.-]+)", body):
-                if not (SKILLS / name / script).is_file():
-                    yield f"{doc.relative_to(ROOT)}: missing script {script}"
+            for path in re.findall(r"<skill-base-dir>/([\w./-]+)", doc.read_text()):
+                if not (skill.parent / path).is_file():
+                    yield f"{doc.relative_to(ROOT)}: missing file {path}"
 
     for entry in ("SKILL.md", "build/INDEX.md", "research/INDEX.md", "workers/INDEX.md"):
         if (SKILLS / "architect" / entry).stat().st_size > ARCHITECT_LIMIT:

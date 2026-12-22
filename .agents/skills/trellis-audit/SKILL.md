@@ -9,10 +9,10 @@ Weigh the Trellis layers in order. **Codebase and architecture** shape the next 
 
 ## 1. Measure before dispatch
 
-Record the repo, target, current branch, HEAD and working-tree status in scratch. Read the target's working guide. Find its corresponding tests, external callers, generated trees and vendored copies. Record exclusions and why they apply. Run the scanner with Python 3.11+ before starting any worker. Resolve `<skill-dir>` from this skill's own location.
+Record the repo, target, current branch, HEAD and working-tree status in scratch. Read the target's working guide. Find its corresponding tests, external callers, generated trees and vendored copies. Record exclusions and why they apply. Run the scanner with Python 3.11+ before starting any worker. Resolve `<skill-base-dir>` from this skill's own location.
 
 ```sh
-python3 "<skill-dir>/scripts/trellis_scan.py" --repo "<repo>" --target "<target>" --json-out "<scratch>/scan.json" --md-out "<scratch>/scan.md"
+python3 "<skill-base-dir>/scripts/trellis_scan.py" --repo "<repo>" --target "<target>" --json-out "<scratch>/scan.json" --md-out "<scratch>/scan.md"
 ```
 
 Pass `--tests` and repeat `--extra-scan` for callers outside the target. Input directories and exclusion globs are repo-relative. Use `--exclude` for known out-of-scope trees, `--env-prefix` for undeclared namespaces, `--legacy-pattern` for project-specific retired names and `--max-lines` for the project's ceiling (comparison default 600). Give workers the map and exact evidence paths. Reuse its counts. For other languages, inventory their source and native gates separately before sizing.
