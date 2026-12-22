@@ -7,11 +7,11 @@
 # so for a Codex session PostCompact leaves a mark and the next UserPromptSubmit delivers once and clears it.
 # SessionStart with source compact delivers for Codex too, in case a compaction ever fires it, and clears the mark.
 # A session has the role when crew role set marked it.
-# Off switch: CREW_KEEP_ARCHITECT=0, or CREW_KEEP_CHIEF=0 from before the rename.
+# Off switch: CREW_KEEP_ARCHITECT=0.
 # Fails open toward silence: any missing input prints nothing, because a wrong role is worse than a missing one.
 set -u
 
-if [ "${CREW_KEEP_ARCHITECT:-1}" = 0 ] || [ "${CREW_KEEP_CHIEF:-1}" = 0 ]; then exit 0; fi
+if [ "${CREW_KEEP_ARCHITECT:-1}" = 0 ]; then exit 0; fi
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/common.sh"
 input=$(cat)

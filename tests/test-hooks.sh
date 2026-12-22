@@ -12,7 +12,7 @@ trap 'rm -rf "$tmp"' EXIT
 fails=0
 # The hooks read the markers and write the log under the crew's home: keep them off the machine's real one.
 export HOME=$tmp/home CREW_HOME=$tmp/crew
-unset CREW_KEEP_ARCHITECT CREW_KEEP_CHIEF ORCA_CLI_COMMAND
+unset CREW_KEEP_ARCHITECT ORCA_CLI_COMMAND
 log=$CREW_HOME/hooks.log
 
 check() { # name, condition...
@@ -54,13 +54,8 @@ check "the role typed in a transcript with no marker gets nothing: only markers 
 check "silent in a session without the role" test -z "$(claude s-plain "$tmp/plain.jsonl")"
 mark codex s-other
 check "another session's marker does not count" test -z "$(claude s-plain "$tmp/plain.jsonl")"
-mkdir -p "$CREW_HOME/chiefs" "$CREW_HOME/labs"
-: >"$CREW_HOME/chiefs/claude-s-chief"
-: >"$CREW_HOME/labs/claude-s-lab"
-check "markers of the retired roles do not count" test -z "$(claude s-chief "$tmp/plain.jsonl")$(claude s-lab "$tmp/plain.jsonl")"
 check "silent on a start that is not a compaction" test -z "$(claude s-typed "$tmp/plain.jsonl" startup)"
 check "silent with the off switch" test -z "$(CREW_KEEP_ARCHITECT=0 claude s-typed "$tmp/plain.jsonl")"
-check "silent with the off switch's former name" test -z "$(CREW_KEEP_CHIEF=0 claude s-typed "$tmp/plain.jsonl")"
 check "exits 0 without input" bash -c "bash '$hooks/keep-architect.sh' </dev/null"
 mkdir -p "$CREW_HOME/roles/claude-a"
 check "a session id that could leave the markers' folder is not looked up" test -z "$(claude 'a/../claude-s-typed' "$tmp/plain.jsonl")"
@@ -131,7 +126,6 @@ check "a later model call in the same turn gets {}" test "$(agy c2cb-ag 1)" = '{
 check "an unmarked conversation gets {}" test "$(agy c2cb-other)" = '{}'
 check "a Codex architect's conversation id gets {}: only Antigravity's marker counts" test "$(agy 019a-cx)" = '{}'
 check "the off switch gives {}" test "$(CREW_KEEP_ARCHITECT=0 agy c2cb-ag)" = '{}'
-check "so does the off switch's former name" test "$(CREW_KEEP_CHIEF=0 agy c2cb-ag)" = '{}'
 check "no input gives {}" test "$(bash "$hooks/remind-architect.sh" </dev/null)" = '{}'
 check "the log holds one delivery" test "$(grep -c ' remind-architect ' "$log")" = 1
 

@@ -33,7 +33,7 @@ One entry can be enough for a change: the discussion with him is the check.
 
 ## 3. Discuss
 
-Bring him every group in one reply: his words as the entries quote them, the cause, your recommendation and what it would change. Then discuss, and push back with facts. He rules on each group: change, move, wait or decline. When he gives no reason, ask once, and record each ruling with its why where the project keeps its decisions.
+Bring him every group in one reply: his words as the entries quote them, the cause, your recommendation and what it would change. Then discuss, and push back with facts. He rules on each group: change, move, wait or decline. When he gives no reason, ask once, and record each ruling with its why in the commit that applies it, or in the ledger outcome when there is no commit.
 
 Change nothing before his ruling on that group.
 

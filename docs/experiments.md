@@ -1,6 +1,6 @@
 # Measurements
 
-Findings verified with data, mostly about the Claude Code harness. Paths under `plugins/`, `scripts/` and `evals/cc-crew/` are from when this repository held Claude plugins; those files are gone and git history has them.
+Findings verified with data, mostly about the Claude Code harness. Paths under `plugins/`, `scripts/`, `evals/cc-crew/` and `docs/specs/` are from when this repository held Claude plugins; those files are gone and git history has them.
 
 
 | # | Hypothesis | Result | Data |

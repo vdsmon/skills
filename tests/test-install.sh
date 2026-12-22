@@ -56,23 +56,7 @@ for line in sys.stdin:
     print(json.dumps({"id": req["id"], "result": result}), flush=True)
 PY
 
-cat > "$tmp/tools/orca" <<'PY'
-#!/usr/bin/env python3
-import json
-import sys
-from pathlib import Path
-
-state = Path.home() / "plugins.json"
-plugins = json.loads(state.read_text()) if state.exists() else []
-if sys.argv[1:] == ["plugin", "list", "--json"]:
-    print(json.dumps({"ok": True, "result": {"plugins": plugins}}))
-else:
-    assert sys.argv[1:3] == ["plugin", "uninstall"], sys.argv
-    kept = [p for p in plugins if [p["pluginKey"]] != sys.argv[3:]]
-    assert len(kept) == len(plugins) - 1, sys.argv
-    state.write_text(json.dumps(kept))
-PY
-chmod +x "$tmp/tools/codex" "$tmp/tools/orca"
+chmod +x "$tmp/tools/codex"
 
 python3 - "$root" "$tmp" <<'PY'
 import json
@@ -240,30 +224,4 @@ install(error="without shifting a later hook")
 assert read(codex) == mixed_codex
 write(codex, {**mixed_codex, "hooks": after})
 print("ok   interleaved handlers in one Codex matcher stop before a foreign trust key can move")
-
-plugins = home / "plugins.json"
-bundled = {"pluginKey": "stablyai.theme", "source": {"kind": "bundled", "reference": "bundled:stablyai.theme"}}
-
-
-def panel(folder):
-    return {"pluginKey": "local.crew-plans", "source": {"kind": "local-path", "reference": str(folder)}}
-
-
-write(plugins, [bundled, panel(tmp / "elsewhere/orca")])
-unchanged = snapshot()
-assert install() == "" and snapshot() == unchanged
-write(plugins, [bundled, panel(repo / "orca")])
-unchanged = snapshot()
-tools = tmp / "without orca"
-tools.mkdir()
-for name, target in [("codex", tmp / "tools/codex"), ("git", shutil.which("git")), ("python3", sys.executable)]:
-    (tools / name).symlink_to(target)
-path = os.environ["PATH"]
-os.environ["PATH"] = str(tools)
-assert install() == "" and snapshot() == unchanged
-os.environ["PATH"] = path
-assert install() == "Removed local.crew-plans\n" and read(plugins) == [bundled]
-unchanged = snapshot()
-assert install() == "" and snapshot() == unchanged
-print("ok   the retired panel goes once, only when this checkout registered it, and Orca is optional")
 PY

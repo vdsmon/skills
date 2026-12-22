@@ -21,7 +21,7 @@ class Crew(unittest.TestCase):
         # The session's own identity must not leak into a selection that names another harness.
         self.env = {name: value for name, value in os.environ.items()
                     if name not in {"CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID",
-                                    "CREW_KEEP_ARCHITECT", "CREW_KEEP_CHIEF"}}
+                                    "CREW_KEEP_ARCHITECT"}}
         self.env.update(CREW_HOME=str(self.home), ORCA_STRUCTURED_SESSION="", ORCA_CLI_COMMAND="")
 
     def run_text(self, *command, **options):
