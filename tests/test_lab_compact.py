@@ -220,6 +220,34 @@ class Replay(unittest.TestCase):
             with patch.dict(os.environ, LAB_HANDOFF_MODEL="custom", LAB_HANDOFF_EFFORT="high"):
                 self.assertEqual(lab.handoff_options(), ["--model", "custom", "--effort", "high"])
 
+    def test_handoff_cancelled_while_models_are_listed(self):
+        launched = self.root / "launched"
+        orca = self.root / "orca"
+        orca.write_text(f'#!/bin/sh\necho "$@" >> "{launched}"\n')
+        orca.chmod(0o700)
+        self.compact(40001)
+        stage, text = self.messages[-1]
+        ticket = self.audit.ticket
+
+        def interrupted(event):
+            def options():
+                event()
+                return []
+            return options
+
+        with patch.dict(os.environ, ORCA_CLI_COMMAND=str(orca)):
+            for event in (lambda: self.send("turn/start"), lambda: self.send("turn/interrupt"), self.select):
+                self.audit.stage, self.audit.ticket = stage, ticket
+                with patch.object(lab, "handoff_options", interrupted(event)):
+                    self.audit.send(text, stage, ticket)
+                self.assertFalse(launched.exists())
+            self.bind()
+            self.audit.attach()
+            self.audit.stage, self.audit.ticket = stage, ticket
+            with patch.object(lab, "handoff_options", list):
+                self.audit.send(text, stage, ticket)
+        self.assertIn("agent launch --agent codex", launched.read_text())
+
     def test_successor(self):
         self.compact(40001)
         self.assertEqual(self.messages[-1][0], "handoff")

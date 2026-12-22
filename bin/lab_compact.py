@@ -168,10 +168,6 @@ class Audit:
         return bool(items) and len(items) == 1 and items[0].get("text") == self.notice
 
     def send(self, text, stage, ticket):
-        # CLI calls can wait for events on this very connection.
-        with self.lock:
-            if self.stage != stage or self.ticket != ticket or not self.bound():
-                return
         cmd = [os.environ["ORCA_CLI_COMMAND"], "agent"]
         if stage == "handoff":
             cmd.extend(["launch", "--agent", "codex", "--surface", "chat"])
@@ -184,12 +180,17 @@ class Audit:
         cmd.append("--json")
         process = None
         try:
-            process = subprocess.Popen(
-                cmd,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-            )
+            # Listing models for a handoff can take a minute, so the request is checked here, as it starts.
+            # The lock ends with the start: CLI calls can wait for events on this very connection.
+            with self.lock:
+                if self.stage != stage or self.ticket != ticket or not self.bound():
+                    return
+                process = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                )
             with process:
                 try:
                     stdout, _ = process.communicate(timeout=15)
