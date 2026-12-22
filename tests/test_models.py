@@ -129,10 +129,27 @@ class Models(unittest.TestCase):
         self.assertEqual(self.run_cli("astra")[0], 1)
         for break_orca in (lambda: self.answer({"ok": False, "error": {"code": "selector_not_found"}}, 1), self.orca.unlink):
             break_orca()
-            code, text, err = self.run_cli("astra")
-            self.assertEqual((code, text), (0, "codex gpt-8-astra efforts: max"))
-            self.assertIn("Orca listed no models", err)
-            self.assertEqual(self.run_cli("opus")[0], 1)
+            clean = {k: v for k, v in os.environ.items() if k not in models.STALE_WORKSPACE_VARS}
+            with patch.dict(os.environ, clean, clear=True):
+                code, text, err = self.run_cli("astra")
+                self.assertEqual((code, text), (0, "codex gpt-8-astra efforts: max"))
+                self.assertIn("Orca listed no models", err)
+                self.assertEqual(self.run_cli("opus")[0], 1)
+
+    def test_stale_workspace_env_retries_local_host_catalog(self):
+        (self.root / "catalog.json").write_text(json.dumps({"ok": True, "result": CATALOG}))
+        self.orca.write_text(
+            '#!/bin/sh\n'
+            'if [ -n "${ORCA_WORKTREE_ID:-}" ]; then\n'
+            '  echo \'{"ok":false,"error":{"code":"selector_not_found"}}\'\n'
+            '  exit 1\n'
+            'fi\n'
+            f'cat "{self.root}/catalog.json"\n'
+        )
+        self.orca.chmod(0o700)
+        with patch.dict(os.environ, ORCA_WORKTREE_ID="deleted-worktree"):
+            code, text, err = self.run_cli("opus", "--id")
+        self.assertEqual((code, text, err), (0, "claude-opus-5-10", ""))
 
 
 if __name__ == "__main__":

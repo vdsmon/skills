@@ -69,16 +69,30 @@ def codex_cache():
         return []
 
 
+STALE_WORKSPACE_VARS = ("ORCA_WORKTREE_ID", "ORCA_WORKSPACE_ID", "ORCA_TERMINAL_HANDLE", "ORCA_PANE_ID")
+
+
+def _query_orca(env=None):
+    # Orca can wait for a provider to list its models on the first query.
+    proc = subprocess.run([cli(), "agent", "models", "--environment", "local", "--json"], stdin=subprocess.DEVNULL,
+                          capture_output=True, text=True, timeout=60, env=env)
+    return proc.returncode, json.loads(proc.stdout)
+
+
 def load_catalog():
     """Orca's [{agent, models}] list. Only when Orca cannot answer, GPT alone from Codex's own cache."""
     try:
-        # Orca can wait for a provider to list its models on the first query.
-        proc = subprocess.run([cli(), "agent", "models", "--environment", "local", "--json"], stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=60)
-        response = json.loads(proc.stdout)
-        if proc.returncode == 0 and response["ok"] and isinstance(response["result"], list):
+        rc, response = _query_orca()
+        error = response.get("error") if isinstance(response, dict) else None
+        if ((rc != 0 or not response.get("ok")) and isinstance(error, dict)
+                and error.get("code") == "selector_not_found"
+                and any(var in os.environ for var in STALE_WORKSPACE_VARS)):
+            # A shell can inherit a deleted workspace selector; retry against the local host catalog.
+            clean = {k: v for k, v in os.environ.items() if k not in STALE_WORKSPACE_VARS}
+            rc, response = _query_orca(env=clean)
+        if rc == 0 and response["ok"] and isinstance(response["result"], list):
             return response["result"]
-        reason = response.get("error") or f"exit {proc.returncode}"
+        reason = response.get("error") or f"exit {rc}"
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as err:
         reason = err
     print(f"crew model: Orca listed no models ({reason}); only GPT can resolve, from Codex's cache", file=sys.stderr)
