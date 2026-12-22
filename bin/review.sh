@@ -226,9 +226,9 @@ start_review() { # <folder> <answer-file> <log-base> <prompt-file> <order> <remi
       esac
       continue
     fi
-    # An agent can run another family's model, so the model's maker must be independent too.
-    if [ -n "$maker" ] && has_word "$maker" "$wrote $excluded"; then
-      why="$why$fam model $model belongs to excluded/writer family $maker. "; continue
+    # Each reviewer family runs only its own models, so reader identity and exclusions stay exact.
+    if [ -n "$maker" ] && [ "$maker" != "$fam" ]; then
+      why="$why$fam model $model belongs to family $maker. "; continue
     fi
     log="$logbase-$fam.log"
     rm -f "$answer"

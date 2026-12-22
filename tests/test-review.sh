@@ -166,11 +166,13 @@ FAKE_CLAUDE=usage run usage plan "$tmp/plan-unowned.md" "$tmp/out" --wrote codex
 check "Claude reads as the newest listed Opus" 'has_args "$call" --model claude-opus-7-10'
 check "and Antigravity as the newest listed Neon" '[ "$(who 2)" = antigravity ] && has_args "$FAKE_ARGS/2" --model gemini-9-neon'
 REVIEW_ANTIGRAVITY_MODEL=claude-opus-8-0 run usage plan "$tmp/plan.md" "$tmp/out"
-check "an override to the writer's family is passed over, also after a fallback" '[ "$rc" -eq 3 ] && [ "$(who 1)" = codex ] && [ "$(who 2)" = none ] && [ ! -e "$last/answer.md" ] && grep -qF "antigravity model claude-opus-8-0 belongs to excluded/writer family claude." "$tmp/stderr"'
+check "an override to another family's model is passed over, also after a fallback" '[ "$rc" -eq 3 ] && [ "$(who 1)" = codex ] && [ "$(who 2)" = none ] && [ ! -e "$last/answer.md" ] && grep -qF "antigravity model claude-opus-8-0 belongs to family claude." "$tmp/stderr"'
 REVIEW_MODEL=opus run ok plan "$tmp/plan.md" "$tmp/out"
 check "so is a bare alias of it, and the next family reads" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ] && [ "$(who 2)" = none ]'
 REVIEW_ANTIGRAVITY_MODEL=claude-opus-8-0 run ok plan "$tmp/plan-unowned.md" "$tmp/out" --wrote codex --exclude claude
 check "and an override to an excluded family" '[ "$rc" -eq 3 ] && [ "$(who 1)" = none ]'
+FAKE_CLAUDE=usage REVIEW_ANTIGRAVITY_MODEL=claude-opus-8-0 run usage plan "$tmp/plan-unowned.md" "$tmp/out" --wrote codex
+check "an override to Claude under Antigravity is never recorded as an Antigravity read" '[ "$rc" -eq 3 ] && [ "$(who 1)" = claude ] && [ "$(who 2)" = none ]'
 REVIEW_ANTIGRAVITY_MODEL=claude-opus-8-0 run ok plan "$tmp/plan-unowned.md" "$tmp/out" --wrote codex --wrote gemini --exclude claude
 check "an agent that wrote some of it stays out whatever model it is given" '[ "$rc" -eq 3 ] && [ "$(who 1)" = none ]'
 

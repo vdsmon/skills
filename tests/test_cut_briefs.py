@@ -195,6 +195,8 @@ class CutBriefs(unittest.TestCase):
             (plan("Work item 1", "nothing"), f"Work item 1 Heater: '- After:' names Work item 1, {other}"),
             (plan("Work item 99", "nothing", "Runs with"), f"Work item 1 Heater: '- Runs with:' names Work item 99, {other}"),
             (plan("Work item 2", "Work item 1"), "wait in a circle: Work item 1 -> Work item 2 -> Work item 1"),
+            (PLAN.replace("- You own: `whistle/`.\n", "- You own: `whistle/`.\n- After: Work item 1.\n- Runs with: Work item 1.\n"),
+             "Work item 2 Whistle both waits for and runs with Work item 1"),
         ):
             with self.subTest(reason):
                 run = self.cut(text)

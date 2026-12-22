@@ -131,13 +131,17 @@ def check_order(items, problems):
     numbers = {it["n"] for it in items}
     after = {}
     for it in items:
+        seen = {}
         for field in ("After", "Runs with"):
             refs = {int(n) for _, _, text in it["fields"].get(field, []) for n in ITEM_REF_RE.findall(text)}
             others = refs & (numbers - {it["n"]})
             problems += [f"{it['label']}: '- {field}:' names Work item {n}, which is not another item of this plan"
                          for n in sorted(refs - others)]
+            seen[field] = others
             if field == "After":
                 after.setdefault(it["n"], set()).update(others)
+        problems += [f"{it['label']} both waits for and runs with Work item {n}"
+                     for n in sorted(seen["After"] & seen["Runs with"])]
     try:
         TopologicalSorter(after).prepare()
     except CycleError as error:
