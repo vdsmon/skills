@@ -9,6 +9,7 @@ Run the caller's baseline command in the working directory. If it is refused, us
 - List background jobs, monitors, watches, crons, loops, wake-ups and reminders. Read finished jobs' unread output. Mark an item stale only when you can verify its purpose is complete, for example when the PR it watches has merged or a reminder's time has passed. If in doubt, leave the item open.
 - Check the task list for finished items still open, items no longer wanted and real open work. Identify unanswered messages from other sessions and what was asked.
 - Identify what only the conversation holds, even when Git is clean. Include decisions and their reasons, rejected approaches and what failed, user preferences, debug findings, numbers and deadlines.
+- Ask what a fresh agent would get wrong from the saved files alone. Look first at what the user corrected, which limits are temporary and what would reverse a decision. A missing reason is a better finding than a second copy of a rule.
 
 ## Save and tidy
 
