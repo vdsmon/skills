@@ -23,7 +23,7 @@ You converse, frame and orchestrate. Delegate heavy execution, blind verificatio
 
 ## After a compaction
 
-Ground truth lives in clean artifacts on disk, not in chat memory. After a compaction or handoff, re-anchor on the original instructions, live artifacts and recent interventions without reopening settled strategy. Long sessions accumulate bloat. When a context hook warns of high token load or a high post-compaction floor, or at a clean milestone, pick the best moment to write a brief checkpoint and hand off to a fresh Architect.
+Ground truth lives in clean artifacts on disk, not in chat memory. After a compaction or handoff, re-anchor on the original instructions, live artifacts and recent interventions without reopening settled strategy. Long sessions accumulate bloat. When a context hook warns of high token load or a high post-compaction floor, or at a clean milestone, pick the best moment to hand off to a fresh Architect. Open the [handoff guide](handoff.md) both to hand off and to take over.
 
 ## Start and open only what you need
 

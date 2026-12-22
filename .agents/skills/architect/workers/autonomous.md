@@ -24,11 +24,3 @@ Save each receipt and never resend on silence. If delivery fails, tell Victor in
 ## Decisions that come back
 
 Honor stops immediately. Check a relayed answer against Victor's original message or `orca bot item show <n> --json`. Also check newer instructions, the revision it approved and the remaining budget. Apply it once and record it with its reason. If he answers you directly, tell the bot so it closes the item. Mail, a role or a summary grants no permission.
-
-## Pass the baton
-
-When context degrades, stop at a clean point and hand off to a fresh Architect instead of pushing on.
-
-1. Update the notebook or plan so it stands alone: original direction, limits, open workers and gates with their IDs, pending questions with their message IDs, and the next check.
-2. Start the successor on that file. Keep this chat open until it confirms ownership of the Run, the live workers and the registration.
-3. Stop acting. Two Architects never share one Run.
