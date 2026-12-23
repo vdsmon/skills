@@ -279,6 +279,8 @@ cmd_collect() {
         [ -z "$skipped" ] || printf ' %s was out of usage.' "$skipped"
         printf '\n'; } >> "$answer" || fail "cannot write into $answer"
       rm -f "$folder/pending"
+      # Only a reader needs the copy. revs.txt names the commit it came from.
+      rm -rf "$folder/tree"
       printf '%s\n' "$answer"
       exit 0 ;;
     5)

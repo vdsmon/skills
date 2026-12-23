@@ -153,6 +153,13 @@ check "the tree is that commit, named in revs.txt" 'same && grep -q "^head .* $h
 git -C exact checkout -q "$base"; git -C exact apply "$folder/diff.patch"
 check "and the patch leads to it from the base" same
 check "the purpose is the principle, less its accepted trade-offs, which the reader gets beside it" 'asked diff "$principle" && [ "$(cat "$folder/accepted-trade-offs.md")" = "- The write race." ]'
+crew review collect "$folder"
+check "the tree outlives a fallback" '[ "$rc" -eq 5 ] && [ "$(who 2)" = antigravity ] && same'
+FAKE_ANTIGRAVITY=reading crew review collect "$folder"; reading_rc=$rc
+FAKE_ANTIGRAVITY=fail crew review collect "$folder"
+check "a reader still at work, and a failed one" '[ "$reading_rc $rc" = "5 4" ] && same'
+crew review collect "$folder"
+check "and goes once the answer is saved" '[ "$rc" -eq 0 ] && [ -s "$folder/answer.md" ] && [ ! -e "$folder/tree" ] && [ -s "$folder/diff.patch" ]'
 check "an empty range is refused" 'refused "no diff writer found" diff purpose.md repo "$base" "$base" out'
 check "so is a revision that is not there" 'refused "not a commit" diff purpose.md repo "$base" no-such-rev out'
 git clone -q repo behind; commit repo landed.txt; git -C behind fetch -q
