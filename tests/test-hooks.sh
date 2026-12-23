@@ -19,29 +19,26 @@ check() { # name, condition...
   local name=$1; shift
   if "$@" >/dev/null 2>&1; then echo "ok   $name"; else echo "FAIL $name"; fails=$((fails + 1)); fi
 }
-# A recorded input with its placeholders filled: @SESSION@, @TRANSCRIPT@, @CWD@, and @SOURCE@ or @INVOCATION@.
-input() { # file, session, transcript, cwd, source or invocation number
-  sed -e "s|@SESSION@|$2|g" -e "s|@TRANSCRIPT@|$3|g" -e "s|@CWD@|$4|g" -e "s|@SOURCE@|${5:-compact}|g" -e "s|@INVOCATION@|${5:-0}|g" "$here/hook-input/$1"
+# A recorded input with its placeholders filled: @SESSION@, @CWD@, and @SOURCE@ or @INVOCATION@.
+input() { # file, session, cwd, source or invocation number
+  sed -e "s|@SESSION@|$2|g" -e "s|@CWD@|$3|g" -e "s|@SOURCE@|${4:-compact}|g" -e "s|@INVOCATION@|${4:-0}|g" "$here/hook-input/$1"
 }
 mark() { "$here/../bin/crew" role set --session "$1" "$2" >/dev/null || exit 1; } # harness, session
 skill=$(cd "$here/.." && pwd)/.agents/skills/architect/SKILL.md
 role_body=$(python3 -c 'import sys; print(open(sys.argv[1]).read().split("---", 2)[2].strip())' "$skill")
 has_role() { [[ -n $role_body && $1 == "<crew-architect>"*"$role_body"$'\n'"</crew-architect>" ]]; }
 
-typed='{"type":"user","message":{"role":"user","content":"<command-message>architect</command-message>\n<command-name>/architect</command-name>"}}'
-printf '%s\n' "$typed" >"$tmp/typed.jsonl"
-printf '{"type":"user","message":{"role":"user","content":"hi"}}\n' >"$tmp/plain.jsonl"
 mkdir -p "$tmp/home" "$tmp/work"
 work=$(cd "$tmp/work" && pwd -P)
 
 echo "--- keep-architect, Claude Code"
-claude() { # session, transcript, [source]
-  input claude-session-start.json "$1" "$2" "$work" "${3:-compact}" | bash "$hooks/keep-architect.sh"
+claude() { # session, [source]
+  input claude-session-start.json "$1" "$work" "${2:-compact}" | bash "$hooks/keep-architect.sh"
 }
 mark claude s-typed
 check "the marker names the role" test "$(head -n 1 "$CREW_HOME/roles/claude-s-typed")" = architect
 rm -f "$log"
-out=$(claude s-typed "$tmp/plain.jsonl")
+out=$(claude s-typed)
 check "re-states the whole role after a compaction" has_role "$out"
 check "the resume section the header names is in the text" grep -qx '## After a compaction' <<<"$out"
 check "leaves out the frontmatter" bash -c "! grep -q '^name: architect' <<<\"\$1\"" _ "$out"
@@ -50,32 +47,30 @@ check "the header names the role's file to read it whole" grep -qF "read it whol
 check "a delivery is logged with the hook, the agent and the session" grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z keep-architect claude s-typed$' "$log"
 check "the log names the role's file, not its text" bash -c 'grep -qF "the role from $2" "$1" && ! grep -q "After a compaction" "$1"' _ "$log" "$skill"
 rm -f "$log"
-check "the role typed in a transcript with no marker gets nothing: only markers count" test -z "$(claude s-unmarked "$tmp/typed.jsonl")"
-check "silent in a session without the role" test -z "$(claude s-plain "$tmp/plain.jsonl")"
+check "silent in a session without the role" test -z "$(claude s-plain)"
 mark codex s-other
-check "another session's marker does not count" test -z "$(claude s-plain "$tmp/plain.jsonl")"
-check "silent on a start that is not a compaction" test -z "$(claude s-typed "$tmp/plain.jsonl" startup)"
-check "silent with the off switch" test -z "$(CREW_KEEP_ARCHITECT=0 claude s-typed "$tmp/plain.jsonl")"
-check "a fork hears that no role follows it" grep -q 'fork with a new ID.*crew role set' <<<"$(claude s-fork "$tmp/absent.jsonl" fork)"
+check "another session's marker does not count" test -z "$(claude s-plain)"
+check "silent on a start that is not a compaction" test -z "$(claude s-typed startup)"
+check "silent with the off switch" test -z "$(CREW_KEEP_ARCHITECT=0 claude s-typed)"
+check "a fork hears that no role follows it" grep -q 'fork with a new ID.*crew role set' <<<"$(claude s-fork fork)"
 check "and is not given one" test ! -e "$CREW_HOME/roles/claude-s-fork"
 check "the notice is logged" grep -qE ' keep-architect claude s-fork$' "$log"
 rm -f "$log"
 check "exits 0 without input" bash -c "bash '$hooks/keep-architect.sh' </dev/null"
 mkdir -p "$CREW_HOME/roles/claude-a"
-check "a session id that could leave the markers' folder is not looked up" test -z "$(claude 'a/../claude-s-typed' "$tmp/plain.jsonl")"
+check "a session id that could leave the markers' folder is not looked up" test -z "$(claude 'a/../claude-s-typed')"
 check "nothing delivered, nothing logged" test ! -e "$log"
 
 echo "--- keep-architect, Codex"
 codex() { # session, [source]
-  input codex-session-start.json "$1" "$tmp/rollout.jsonl" "$work" "${2:-compact}" | bash "$hooks/keep-architect.sh"
+  input codex-session-start.json "$1" "$work" "${2:-compact}" | bash "$hooks/keep-architect.sh"
 }
 context() { # [event]
   python3 -c 'import json, sys; o = json.load(sys.stdin)["hookSpecificOutput"]; assert o["hookEventName"] == sys.argv[1]; print(o["additionalContext"])' "${1:-SessionStart}"
 }
-postcompact() { input codex-post-compact.json "$1" "$tmp/rollout.jsonl" "$work" | bash "$hooks/keep-architect.sh"; }
-prompt() { input codex-user-prompt-submit.json "$1" "$tmp/rollout.jsonl" "$work" | bash "$hooks/keep-architect.sh"; }
+postcompact() { input codex-post-compact.json "$1" "$work" | bash "$hooks/keep-architect.sh"; }
+prompt() { input codex-user-prompt-submit.json "$1" "$work" | bash "$hooks/keep-architect.sh"; }
 compacted=$CREW_HOME/compacted/codex-019a-cx
-: >"$tmp/rollout.jsonl"
 mark codex 019a-cx
 rm -f "$log"
 out=$(codex 019a-cx | context)
@@ -104,20 +99,20 @@ check "a SessionStart on compact clears the mark" test ! -e "$compacted"
 check "so no second copy follows on the prompt" test -z "$(prompt 019a-cx)"
 
 echo "--- no second copy for Claude Code, which runs the same events"
-cpost() { printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"PostCompact","trigger":"manual"}' "$1" "$2" "$work" | bash "$hooks/keep-architect.sh"; }
-cprompt() { printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"UserPromptSubmit","prompt":"hi"}' "$1" "$2" "$work" | bash "$hooks/keep-architect.sh"; }
-check "PostCompact in a marked Claude architect prints nothing" test -z "$(cpost s-typed "$tmp/plain.jsonl")"
+cpost() { printf '{"session_id":"%s","cwd":"%s","hook_event_name":"PostCompact","trigger":"manual"}' "$1" "$work" | bash "$hooks/keep-architect.sh"; }
+cprompt() { printf '{"session_id":"%s","cwd":"%s","hook_event_name":"UserPromptSubmit","prompt":"hi"}' "$1" "$work" | bash "$hooks/keep-architect.sh"; }
+check "PostCompact in a marked Claude architect prints nothing" test -z "$(cpost s-typed)"
 check "and marks nothing" test ! -e "$CREW_HOME/compacted/codex-s-typed"
-check "the next prompt in it gets nothing" test -z "$(cprompt s-typed "$tmp/plain.jsonl")"
+check "the next prompt in it gets nothing" test -z "$(cprompt s-typed)"
 
 echo "--- remind-architect, Antigravity"
 agy() { # conversation, [invocation number]
-  input antigravity-pre-invocation.json "$1" "" "$work" "${2:-0}" | bash "$hooks/remind-architect.sh"
+  input antigravity-pre-invocation.json "$1" "$work" "${2:-0}" | bash "$hooks/remind-architect.sh"
 }
 reminder() { python3 -c 'import json, sys; sys.stdout.write(json.load(sys.stdin)["injectSteps"][0]["systemMessage"]["systemMessage"])'; }
 line="You are the architect on Victor's crew; if the role text is no longer in front of you, re-read it: $skill"
 mark antigravity c2cb-ag
-check "compact events never restore an Antigravity conversation" test -z "$(claude c2cb-ag "$tmp/plain.jsonl")"
+check "compact events never restore an Antigravity conversation" test -z "$(claude c2cb-ag)"
 rm -f "$log"
 check "a marked Antigravity architect gets the one-line reminder as a system message" test "$(agy c2cb-ag | reminder)" = "<crew-architect>$line</crew-architect>"
 check "the reminder names a role file that exists" test -r "$skill"
@@ -132,14 +127,14 @@ check "the log holds one delivery" test "$(grep -c ' remind-architect ' "$log")"
 
 echo "--- one session id on two hosts"
 mark claude switch
-check "one host's marker delivers" has_role "$(claude switch "$tmp/plain.jsonl")"
+check "one host's marker delivers" has_role "$(claude switch)"
 mark antigravity switch
-check "a second host's marker for the same id silences Claude" test -z "$(claude switch "$tmp/plain.jsonl")"
+check "a second host's marker for the same id silences Claude" test -z "$(claude switch)"
 check "and Antigravity" test "$(agy switch)" = '{}'
 
 echo "--- marker"
 printf 'live marker\n' > "$CREW_HOME/hook-marker"
-check "Claude reminder ends with the marker" test "$(claude s-typed "$tmp/plain.jsonl" | tail -1)" = "live marker"
+check "Claude reminder ends with the marker" test "$(claude s-typed | tail -1)" = "live marker"
 check "Codex context ends with the marker" test "$(codex 019a-cx | context | tail -1)" = "live marker"
 check "Antigravity reminder ends with the marker" test "$(agy c2cb-ag | reminder | tail -1)" = "live marker"
 
