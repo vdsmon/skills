@@ -21,7 +21,7 @@ suite() { # <name>
     *) set -- "$1" bash "$1" ;;
   esac
   home=$(mktemp -d "$work/XXXXXX")
-  # The slowest suite takes about three minutes on a busy machine. A hung one has to fail, not hold the run.
+  # The slowest suite takes about half a minute, more on a busy machine. A hung one has to fail, not hold the run.
   HOME=$home timeout -k 10s 10m "${@:2}" >"$home.log" 2>&1 </dev/null
   status=$?
   if [ $status = 0 ]; then
