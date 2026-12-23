@@ -21,7 +21,7 @@ Interpret the map within its scope. Cycles are groups of explicitly imported mod
 
 ## 2. Choose the audit
 
-Dispatch through Orca, following the crew's [delegation rules](../architect/workers/INDEX.md#delegation) and [worker lifecycle](../builder/orca.md). Resolve each model below with `crew model`. Put the revision, owned scope, caller boundaries, scratch output path, read-only rules and evidence standard in each brief. Each worker owns a distinct report.
+Dispatch through Orca, following the crew's [delegation rules](../crew/workers.md#delegation) and [worker lifecycle](../crew/orca.md). Resolve each model below with `crew model`. Put the revision, owned scope, caller boundaries, scratch output path, read-only rules and evidence standard in each brief. Each worker owns a distinct report.
 
 **Focused dual lens.** Use for one subsystem around 25k LOC or less, or around 120 Python files or fewer when LOC is unavailable. Count extensionless tools in the LOC budget. Start two independent readers together in the current workspace.
 
@@ -46,4 +46,4 @@ Group items into dependency-ordered waves. Give each one an ID, priority, timing
 - **P2** Strictness, clarity, duplication or API friction with a concrete consequence.
 - **P3** Narrow cleanup or documentation drift.
 
-Include **Checked & intentionally left alone** with verified-clean areas, trade-offs and the evidence for keeping them. Name unverified areas separately. Close with the backlog's absolute path and an explicit handoff, such as “Give wave 1 and its acceptance tests to /architect, in dependency order.” Implementation starts with a separate request.
+Include **Checked & intentionally left alone** with verified-clean areas, trade-offs and the evidence for keeping them. Name unverified areas separately. Close with the backlog's absolute path and an explicit handoff, such as “Give wave 1 and its acceptance tests to /crew, in dependency order.” Implementation starts with a separate request.

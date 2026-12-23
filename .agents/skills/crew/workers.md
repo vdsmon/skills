@@ -8,7 +8,7 @@
 - **Premortem.** `crew review premortem` attacks the premise from primary artifacts (code, notebooks, run outputs) before a big cycle or an open strategic question. It picks `claude opus` first, or `gpt astra` when `--wrote` names Claude.
 - **Blind review.** `crew review diff|plan|grilling|method|analysis` with `--wrote <claude|gpt|gemini>` for each author. Only a non-author family reads.
 - **Bulk checks, quick probes.** `claude haiku`, `gpt luna` or `gemini hydrogen`.
-- **Waits, monitoring, health, heartbeats.** An [operational helper](../../builder/orca.md#operational-helpers).
+- **Waits, monitoring, health, heartbeats.** An [operational helper](orca.md#operational-helpers).
 
 ## Effort
 
@@ -18,7 +18,7 @@
 
 ## Delegation
 
-- Delegate only through Orca. Before the first dispatch, read the [shared rules](../../builder/orca.md) on quota and spending, workspaces and their names, waiting, and stopping or replacing a worker.
+- Delegate only through Orca. Before the first dispatch, read the [shared rules](orca.md) on quota and spending, workspaces and their names, waiting, and stopping or replacing a worker.
 - Say in each builder's dispatch that it may start operational helpers. Orca's preamble forbids helpers the task does not allow.
 - Architect is unique per line of work. Workers are builders, reviewers or adversaries, so name child worktrees after the slice or task, never "Architect".
 

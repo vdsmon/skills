@@ -19,7 +19,7 @@ id=$(field conversationId)
 marked=$(marked_role "$id") || silent
 [ "${marked% *}" = antigravity ] && [ "${marked#* }" = architect ] || silent
 use_workspace || silent
-text="You are the architect on Victor's crew; if the role text is no longer in front of you, re-read it: $root/.agents/skills/architect/SKILL.md"
+text="You are the architect on Victor's crew; if the role text is no longer in front of you, re-read it: $root/.agents/skills/crew/architect.md"
 log_delivery remind-architect antigravity "$id" "$text"
 printf '%s' "<crew-architect>$text</crew-architect>" |
   python3 -c 'import json, sys; json.dump({"injectSteps": [{"systemMessage": {"systemMessage": sys.stdin.read()}}]}, sys.stdout)'

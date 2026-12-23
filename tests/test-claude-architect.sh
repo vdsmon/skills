@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the installed Claude Code through the architect role: the skill is found, only an explicit call appoints the
-# session, crew role set marks it, a compaction restores the role, and a fork hears that no role follows it. Also checks
+# session, through the file the skill names, crew role set marks it, a compaction restores the role, and a fork hears that no role follows it. Also checks
 # which Orca identity a session's commands carry. The home is temporary and a local server stands in for the API, so no
 # real session, setting or paid call is involved.
 set -u
@@ -19,6 +19,7 @@ from pathlib import Path
 
 root = Path(sys.argv[1])
 session = "11111111-2222-4333-8444-555555555555"
+pointer = "Read [architect.md](architect.md) whole"
 appointment = "On explicit appointment only, run `crew role set`"
 requests, fails = [], 0
 
@@ -30,8 +31,8 @@ def check(name, passed):
 
 
 class Api(http.server.BaseHTTPRequestHandler):
-    """Answers with text, except that the first turn that brings the appointment instruction obeys it, and that
-    "whose terminal <n>", the n-th such prompt of a session, runs a command that tells."""
+    """Answers with text, except that a turn that brings the skill reads the role file it names and obeys the
+    appointment instruction in there, and that "whose terminal <n>", the n-th such prompt of a session, runs a command that tells."""
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *args):
@@ -58,7 +59,10 @@ class Api(http.server.BaseHTTPRequestHandler):
         results = seen.count('"type": "tool_result"')
         asked = re.findall(r"whose terminal (\d)", seen)
         command = None
-        if appointment in seen and not results:
+        base = re.search(r"Base directory for this skill: ([^\\\s]+)", seen)
+        if base and pointer in seen and not results:
+            command = f"cat {base[1]}/architect.md"
+        elif appointment in seen and results == 1:
             command = "crew role set"
         elif asked and results < int(asked[-1]):
             command = 'echo "runs as ${ORCA_TERMINAL_HANDLE:-nobody} in ${ORCA_PANE_KEY:-no pane}"'
@@ -90,7 +94,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     for folder in (".claude/skills", "bin", "work"):
         (home / folder).mkdir(parents=True)
     # What ./install and the Claude settings provide.
-    (home / ".claude/skills/architect").symlink_to(root / ".agents/skills/architect")
+    (home / ".claude/skills/crew").symlink_to(root / ".agents/skills/crew")
     (home / "bin/crew").symlink_to(root / "bin/crew")
     settings = json.loads((root / "hooks/claude.json").read_text())
     for groups in settings["hooks"].values():
@@ -113,17 +117,19 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         return [json.dumps(request) for request in requests[before:]] or [""]
 
     first = turn("--session-id", session, "hello")[0]
-    check("Claude Code lists the skill", "architect: Appoints this session" in first)
+    check("Claude Code lists the skill", "crew: Victor's crew" in first)
     check("a session that only lists it has no role", "## Mission command" not in first and not marker.exists())
-    appointed = turn("--resume", session, "--allowedTools", "Bash(crew role set)", "--", "/architect check the build")
-    check("/architect loads the common role with the request", "## Mission command" in appointed[0] and "check the build" in appointed[0])
-    check("and the instruction to appoint the session", appointment in appointed[0])
+    appointed = turn("--resume", session, "--allowedTools", "Bash", "--", "/crew check the build")
+    check("/crew loads the skill with the request, not yet the role", pointer in appointed[0] and "check the build" in appointed[0]
+          and "## Mission command" not in appointed[0])
+    check("the file it names holds the role and the instruction to appoint the session",
+          "## Mission command" in appointed[-1] and appointment in appointed[-1])
     check("crew role set marks the session Claude Code runs", marker.is_file())
-    check("and returns the Claude host guide", f"{root}/.agents/skills/architect/hosts/claude.md" in appointed[-1])
+    check("and returns the Claude host guide", f"{root}/.agents/skills/crew/hosts/claude-code.md" in appointed[-1])
     turn("--resume", session, "/compact")
     restored = turn("--resume", session, "next")[0]
     check("a compaction restores the role once", restored.count("<crew-architect>") == 1)
-    check("whole, not as a preview", "[Workers and scrutiny](workers/INDEX.md)" in restored and "</crew-architect>" in restored)
+    check("whole, not as a preview", "[Workers and scrutiny](workers.md)" in restored and "</crew-architect>" in restored)
     notice = "This session is a fork with a new ID"
     check("a normal start and a resume hear nothing of forks", not any(notice in json.dumps(request) for request in requests))
     fork = "66666666-7777-4888-8999-aaaaaaaaaaaa"

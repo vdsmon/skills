@@ -23,8 +23,8 @@ input() { # file, session, cwd, source or invocation number
   sed -e "s|@SESSION@|$2|g" -e "s|@CWD@|$3|g" -e "s|@SOURCE@|${4:-compact}|g" -e "s|@INVOCATION@|${4:-0}|g" "$here/hook-input/$1"
 }
 mark() { "$here/../bin/crew" role set --session "$1" "$2" >/dev/null || exit 1; } # harness, session
-skill=$(cd "$here/.." && pwd)/.agents/skills/architect/SKILL.md
-role_body=$(python3 -c 'import sys; print(open(sys.argv[1]).read().split("---", 2)[2].strip())' "$skill")
+skill=$(cd "$here/.." && pwd)/.agents/skills/crew/architect.md
+role_body=$(python3 -c 'import sys; print(open(sys.argv[1]).read().strip())' "$skill")
 has_role() { [[ -n $role_body && $1 == "<crew-architect>"*"$role_body"$'\n'"</crew-architect>" ]]; }
 
 mkdir -p "$tmp/home" "$tmp/work"
@@ -40,7 +40,6 @@ rm -f "$log"
 out=$(claude s-typed)
 check "re-states the whole role after a compaction" has_role "$out"
 check "the resume section the header names is in the text" grep -qx '## After a compaction' <<<"$out"
-check "leaves out the frontmatter" bash -c "! grep -q '^name: architect' <<<\"\$1\"" _ "$out"
 check "stays under the 10,000 characters above which Claude shows only a preview" test "${#out}" -lt 10000
 check "the header names the role's file to read it whole" grep -qF "read it whole from $skill" <<<"$out"
 check "a delivery is logged with the hook, the agent and the session" grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z keep-architect claude s-typed$' "$log"

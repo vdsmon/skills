@@ -8,8 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-CUT = ROOT / ".agents/skills/architect/build/scripts/cut_briefs.py"
-GUIDE = ROOT / ".agents/skills/architect/build/plan.md"
+CUT = ROOT / ".agents/skills/crew/build/scripts/cut_briefs.py"
+GUIDE = ROOT / ".agents/skills/crew/build/plan.md"
 
 PLAN = """\
 # toy-kettle

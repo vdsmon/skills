@@ -61,14 +61,14 @@ When no run beyond the tests helps, the ladder is the single line `None, because
 
 Victor sees a plan only once its review is settled, because the review can change what he would approve. Until then do not present, summarize or announce it. If he asks something else meanwhile, answer that and leave the plan out. If he asks about the plan, say it is under review.
 
-1. Run `crew review plan <plan.md>`, adding `--wrote <family>` for every other author, and end the turn. [Collect the answer](../workers/review.md) when Orca wakes you.
+1. Run `crew review plan <plan.md>`, adding `--wrote <family>` for every other author, and end the turn. [Collect the answer](../review.md) when Orca wakes you.
 2. [Weigh its blockers](INDEX.md#review-before-pushing) and correct the plan. A blocker only Victor can settle goes to him as its own question, without the rest of the plan. Review again when a correction changes what he would approve.
 3. Show Victor what is new and what he must decide, never the pasted file: the principle, the changes, the deciding check and exactly what approval starts and excludes. When a picture would align you faster, use Orca's native Inline visuals.
 4. Record his approval in his words under **Decisions**. A scope change goes back to step 1.
 
 ## Cut the briefs
 
-Run `python3 "<skill-base-dir>/build/scripts/cut_briefs.py" <plan.md> <out-dir>`, where `<skill-base-dir>` is the architect skill's folder. It writes one brief per builder item and refuses a plan it cannot cut, naming why. Point each worker at its brief and the [builder skill](../../builder/SKILL.md), and dispatch through [Workers](../workers/INDEX.md#delegation). If the plan was wrong, correct it and cut again before the item goes back to its builder.
+Run `python3 "<skill-base-dir>/build/scripts/cut_briefs.py" <plan.md> <out-dir>`, where `<skill-base-dir>` is the crew skill's folder. It writes one brief per builder item and refuses a plan it cannot cut, naming why. Point each worker at its brief and the [builder guide](../builder.md), and dispatch through [Workers](../workers.md#delegation). If the plan was wrong, correct it and cut again before the item goes back to its builder.
 
 ## Close
 

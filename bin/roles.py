@@ -5,7 +5,7 @@
   crew role status [--agent <harness> | --session <harness> <id>]
   crew role clear [--agent <harness> | --session <harness> <id>]
 
-With neither flag the harness comes from the session variable it sets. A harness without crew hooks is generic.
+With neither flag the harness comes from the session variable it sets. A harness without role hooks is generic.
 """
 
 import os
@@ -14,8 +14,9 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-ROLE = SKILL = "architect"
-# The harnesses with crew hooks, and the variable each one names its session in.
+ROLE = "architect"
+SKILL = Path(__file__).resolve().parent.parent / ".agents/skills/crew"
+# The harnesses with role hooks, and the variable each one names its session in.
 HARNESSES = {"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID", "antigravity": "ANTIGRAVITY_CONVERSATION_ID"}
 GENERIC = "generic"
 
@@ -66,7 +67,7 @@ def lookup(sid):
         return 1
     if len(matches) != 1:
         return 1
-    print(matches[0], SKILL)
+    print(matches[0], ROLE)
     return 0
 
 
@@ -96,12 +97,15 @@ def find_session(agent, session):
 def set_role(harness, sid):
     if harness == GENERIC:
         print(f"Role set: {ROLE} ({GENERIC})")
+        print(f"Role file: {SKILL}/{ROLE}.md")
         print("Host guide: none (no host hooks installed; keep state in artifacts on disk)")
         return
     save(marker(harness, sid), ROLE + "\n")
-    root = Path(__file__).resolve().parent.parent
     print(f"Role set: {ROLE} ({harness} {sid})")
-    print(f"Host guide: {root}/.agents/skills/{SKILL}/hosts/{harness}.md")
+    print(f"Role file: {SKILL}/{ROLE}.md")
+    # On macOS a claude.md also answers as CLAUDE.md, which Claude Code loads by itself.
+    guide = "claude-code" if harness == "claude" else harness
+    print(f"Host guide: {SKILL}/hosts/{guide}.md")
 
 
 def show_role(harness, sid):

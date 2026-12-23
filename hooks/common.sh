@@ -1,4 +1,4 @@
-# Sourced by the crew's hooks: reading their JSON input, telling an architect's session apart, and the delivery log.
+# Sourced by the role hooks: reading their JSON input, telling an architect's session apart, and the delivery log.
 # <crew home> is $CREW_HOME or ~/.agents/.crew, as in bin/roles.py.
 
 crew_home=${CREW_HOME:-$HOME/.agents/.crew}

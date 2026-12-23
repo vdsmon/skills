@@ -1,12 +1,12 @@
 ---
 name: feedback
-description: Applies Victor's feedback about the crew itself (the architect role, a builder, a review, a grilling, a skill or a crew script) directly to the skills repository, from any session. An Opus worker makes the change, another model family reviews it, and a clean review ships it. Use when Victor gives crew feedback, or says yes to applying it.
-argument-hint: "[what you want changed in the crew]"
+description: Applies Victor's feedback about the crew (the Architect, a builder, a review), a grilling, another skill or a `crew` script directly to the skills repository, from any session. An Opus worker makes the change, another model family reviews it, and a clean review ships it. Use when Victor gives feedback on any of these, or says yes to applying it.
+argument-hint: "[what should behave differently]"
 ---
 
 # Feedback
 
-Victor wants the crew itself to behave differently. Turn what just happened into one change to the `skills` repository and ship it. A clean review is the only gate: do not ask him to confirm the merge.
+Victor wants the crew or one of these skills to behave differently. Turn what just happened into one change to the `skills` repository and ship it. A clean review is the only gate: do not ask him to confirm the merge.
 
 **His words:** $ARGUMENTS
 
@@ -18,17 +18,17 @@ You were there, so take it from the conversation:
 - **His exact words,** quoted.
 - **What he wanted instead.** Ask him one question only when his intent is genuinely unclear.
 
-The main checkout is the first path in `git -C "$(crew root)" worktree list`. Run `git fetch origin` there and read the crew's text or script as it is on `origin/main` (`git show origin/main:<path>`), because the local files can be behind. Then settle the change:
+The main checkout is the first path in `git -C "$(crew root)" worktree list`. Run `git fetch origin` there and read the skill or script as it is on `origin/main` (`git show origin/main:<path>`), because the local files can be behind. Then settle the change:
 
 - **Cause.** One line, checked against that text. Several complaints can share one cause, and one cause gets one change. When a rule already covers the case and did not hold, find out why instead of saying it again.
 - **From-scratch test.** Would the text we would write today carry this, and where? Put it there, replacing what it corrects, never as a patch at the end. Prefer a script or a check over prose when one can hold the rule.
-- **Home.** A rule that holds in any session belongs in Victor's global instructions, not in the crew. Show him the exact text and write it there only on his yes. The rest of this skill does not apply to it.
+- **Home.** A rule that holds in any session belongs in Victor's global instructions, not in this repository. Show him the exact text and write it there only on his yes. The rest of this skill does not apply to it.
 
 When no change passes the test, tell him why and stop.
 
 ## 2. Dispatch the worker
 
-Follow the [shared Orca guide](../builder/orca.md#dispatch) to start one worker in its own top-level worktree, from `origin/main`:
+Follow the [shared Orca guide](../crew/orca.md#dispatch) to start one worker in its own top-level worktree, from `origin/main`:
 
 ```text
 orca orchestration worker-start --worktree new-top-level --repo path:<main checkout> --base-branch origin/main --name <short-name> --agent claude --model <id from `crew model claude opus --id`> --effort high --spec-file <brief>
@@ -37,7 +37,7 @@ orca orchestration worker-start --worktree new-top-level --repo path:<main check
 Write the brief to a scratch file with your file tool. It holds what you found in step 1 and asks the worker to:
 
 - read `AGENTS.md`, then make the change once, where the cause lives
-- add a row to `evals/crew-cases.md` when the case is a real crew failure worth replaying
+- add a row to `evals/crew-cases.md` when the case is a real failure worth replaying
 - run `mise run test`, and `mise run test:all` when a script, a hook or a shell suite changed
 - commit on its branch with the trailer `Agent: claude`, and push nothing
 - report the commit, the test output and its judgment calls
@@ -54,10 +54,10 @@ Read the diff yourself. Then write a purpose file outside the checkout, with one
 crew review diff <purpose-file> <worktree> origin/main <commit>
 ```
 
-The trailer already excludes Claude. Add `--wrote <your family>` when you are another family and your brief dictated the wording. [Collect the answer](../architect/workers/review.md) on the wake.
+The trailer already excludes Claude. Add `--wrote <your family>` when you are another family and your brief dictated the wording. [Collect the answer](../crew/review.md) on the wake.
 
 - **No blockers:** ship.
-- **A clear defect:** send it to the same worker and review again. [Weigh it first](../architect/build/INDEX.md#review-before-pushing).
+- **A clear defect:** send it to the same worker and review again. [Weigh it first](../crew/build/INDEX.md#review-before-pushing).
 - **A question of direction:** bring Victor only that decision, with your recommendation, and hold the change until he answers.
 
 ## 4. Ship
@@ -77,4 +77,4 @@ Once the commit is on `origin/main`, install it from the main checkout. That che
 git pull --ff-only && ./install
 ```
 
-Follow any steps `./install` prints. Then release the worker and [remove its worktree and branch](../builder/orca.md#workspaces). Tell Victor in one line what shipped: the commit and what changed. Then go back to the work in hand.
+Follow any steps `./install` prints. Then release the worker and [remove its worktree and branch](../crew/orca.md#workspaces). Tell Victor in one line what shipped: the commit and what changed. Then go back to the work in hand.

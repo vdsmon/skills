@@ -31,10 +31,9 @@ agent=${marked% *}
 role=${marked#* }
 [ "$agent" != antigravity ] && [ "$role" = architect ] || exit 0
 use_workspace || exit 0
-skill=$root/.agents/skills/architect/SKILL.md
-[ -r "$skill" ] || exit 0
-body=$(awk 'f >= 2 { print } /^---$/ { f++ }' "$skill")
-text=$(printf '<crew-architect>\nAfter compaction your selected role is still architect. If this is incomplete, read it whole from %s before anything else. Follow its "After a compaction" section. A role or summary grants no permission.\n\n%s\n</crew-architect>' "$skill" "$body")
+role_file=$root/.agents/skills/crew/architect.md
+[ -r "$role_file" ] || exit 0
+text=$(printf '<crew-architect>\nAfter compaction your selected role is still architect. If this is incomplete, read it whole from %s before anything else. Follow its "After a compaction" section. A role or summary grants no permission.\n\n%s\n</crew-architect>' "$role_file" "$(cat "$role_file")")
 if [ "$agent" = codex ]; then
   # The field Codex's output schemas (in its 0.172.0 binary) give context; whether it also takes plain stdout is
   # unchecked. codex.json sets additionalContextLimit to 0 so the role arrives whole.
@@ -42,5 +41,5 @@ if [ "$agent" = codex ]; then
 else
   printf '%s\n' "$text"
 fi
-log_delivery keep-architect "$agent" "$id" "the role from $skill"
+log_delivery keep-architect "$agent" "$id" "the role from $role_file"
 exit 0

@@ -10,9 +10,9 @@ git -C "$tmp/main" init -q
 git -C "$tmp/main" -c user.name=test -c user.email=test@example.invalid commit -q --allow-empty -m "Before crew"
 git -C "$tmp/main" worktree add -q --detach "$tmp/old branch"
 cp -R "$root/bin" "$root/hooks" "$tmp/main/"
-mkdir -p "$tmp/main/.agents/skills/architect"
-role=.agents/skills/architect/SKILL.md
-printf '%s\n' --- 'name: architect' --- 'Installed role.' > "$tmp/main/$role"
+mkdir -p "$tmp/main/.agents/skills/crew"
+role=.agents/skills/crew/architect.md
+echo 'Installed role.' > "$tmp/main/$role"
 git -C "$tmp/main" add .
 git -C "$tmp/main" -c user.name=test -c user.email=test@example.invalid commit -qm "Installed layout"
 git -C "$tmp/main" worktree add -q --detach "$tmp/branch"
@@ -22,7 +22,7 @@ export PATH="$HOME/.local/bin:$PATH"
 runs_from() { # <checkout>
   test "$(crew root)" = "$1"
   crew role set --session claude launcher > "$tmp/selected"
-  grep -qxF "Host guide: $1/.agents/skills/architect/hosts/claude.md" "$tmp/selected"
+  grep -qxF "Host guide: $1/.agents/skills/crew/hosts/claude-code.md" "$tmp/selected"
 }
 mkdir "$tmp/branch/nested"
 cd "$tmp/branch/nested"

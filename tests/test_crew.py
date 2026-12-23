@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHITECT = ROOT / ".agents/skills/architect"
+CREW = ROOT / ".agents/skills/crew"
 
 
 class Crew(unittest.TestCase):
@@ -35,25 +35,27 @@ class Crew(unittest.TestCase):
             {"session_id": session, "source": "compact", "hook_event_name": "SessionStart", "cwd": str(self.root)}))
 
     def test_role_set_marks_a_hooked_session_and_names_its_guide(self):
-        for harness in ("claude", "codex", "antigravity"):
+        for harness, guide in (("claude", "claude-code"), ("codex", "codex"), ("antigravity", "antigravity")):
             with self.subTest(harness=harness):
                 self.assertEqual(self.role_set("--session", harness, f"test-{harness}"), [
                     f"Role set: architect ({harness} test-{harness})",
-                    f"Host guide: {ARCHITECT}/hosts/{harness}.md",
+                    f"Role file: {CREW}/architect.md",
+                    f"Host guide: {CREW}/hosts/{guide}.md",
                 ])
-                self.assertTrue((ARCHITECT / f"hosts/{harness}.md").is_file())
+                self.assertTrue((CREW / f"hosts/{guide}.md").is_file())
                 self.assertEqual((self.home / f"roles/{harness}-test-{harness}").read_text().splitlines()[0], "architect")
 
     def test_generic_agent_takes_the_role_without_a_marker(self):
-        """OpenCode and other hosts without crew hooks."""
+        """OpenCode and other hosts without role hooks."""
         self.assertEqual(self.role_set("--agent", "generic"), [
             "Role set: architect (generic)",
+            f"Role file: {CREW}/architect.md",
             "Host guide: none (no host hooks installed; keep state in artifacts on disk)",
         ])
         self.assertEqual(list(self.home.glob("roles/*")), [])
 
     def test_delivered_role_is_whole_and_resumable(self):
-        path = ARCHITECT / "SKILL.md"
+        path = CREW / "architect.md"
         for harness in ("claude", "codex"):
             with self.subTest(harness=harness):
                 self.role_set("--session", harness, f"test-{harness}")
@@ -65,6 +67,6 @@ class Crew(unittest.TestCase):
                 self.assertLess(len(output), 10000)
                 header, body = output.split("\n\n", 1)
                 self.assertIn(str(path), header)
-                self.assertIn(path.read_text().split("---", 2)[2].strip(), body)
+                self.assertIn(path.read_text().strip(), body)
                 section = re.search(r'Follow its "([^"]+)" section', header)[1]
                 self.assertIn("## " + section, body.splitlines())

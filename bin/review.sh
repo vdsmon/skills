@@ -10,7 +10,7 @@
 #   crew review follow-up <folder> <question-file>
 #   crew review collect <folder>
 #
-# .agents/skills/architect/workers/review.md says who may collect a review and how to name writers, readers, models
+# .agents/skills/crew/review.md says who may collect a review and how to name writers, readers, models
 # and efforts.
 #
 # A read makes a fresh folder under <out-dir>, by default reviews/ beside its first file. Every command returns at

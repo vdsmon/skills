@@ -29,4 +29,4 @@ Pivot only on a new observable fact, as deep as that fact reaches.
 - [Lean notebook](notebook.md) to start or resume a question.
 - [Decisive comparison](confirm.md) before a run that could justify adoption or definitive rejection.
 - [Expand and trim](expand-and-trim.md) for coupled work with hidden dependencies.
-- [Workers and scrutiny](../workers/INDEX.md) for arms, premortems and blind reads.
+- [Workers and scrutiny](../workers.md) for arms, premortems and blind reads.

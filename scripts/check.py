@@ -37,8 +37,9 @@ def navigation():
                 if not (skill.parent / path).is_file():
                     yield f"{doc.relative_to(ROOT)}: missing file {path}"
 
-    role = SKILLS / "architect"
-    for entry in (ROOT / "AGENTS.md", role / "SKILL.md", *sorted(role.glob("*/INDEX.md"))):
+    crew = SKILLS / "crew"
+    for entry in (ROOT / "AGENTS.md", crew / "SKILL.md", crew / "architect.md", crew / "workers.md",
+                  *sorted(crew.glob("*/INDEX.md"))):
         if entry.stat().st_size > ENTRY_LIMIT:
             yield f"{entry.relative_to(ROOT)} exceeds {ENTRY_LIMIT} bytes"
     measured = {

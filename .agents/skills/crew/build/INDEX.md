@@ -11,7 +11,7 @@ Take the highest risk that applies and reassess when scope changes.
 
 - Once for every change, even a small one, ask before you commit or accept it whether [anything can move up the pyramid](../../pyramid/SKILL.md). Make a move that fits the work you own and name any other. Finding none is fine.
 - Follow the target repository's guide for branches, tests and delivery.
-- Split independent changes into disjoint vertical slices in child worktrees through [Workers](../workers/INDEX.md). Read every diff yourself. Have a worker run the combined checks unless they are quick.
+- Split independent changes into disjoint vertical slices in child worktrees through [Workers](../workers.md). Read every diff yourself. Have a worker run the combined checks unless they are quick.
 - Each new test must catch a concrete regression or check an agreed rule, once.
 - When the work touches something no longer needed, prove it and remove every trace with the [removal guide](../../prune/removal.md). Disclose the deletion under **Decided without asking** and bring uncertain ones to Victor. Leave unrelated leftovers alone. When they add up, suggest `/prune`, a sweep that only Victor starts.
 
@@ -19,7 +19,7 @@ Take the highest risk that applies and reassess when scope changes.
 
 Read `git diff --stat <base> <head>` first. For whatever grew most, cut it or know why it is worth keeping.
 
-Run `crew review diff <plan-or-purpose-file> <repo> <base> <head>` on the combined committed diff with a fresh reader from a family that wrote none of it. [Collect the answer](../workers/review.md) when Orca wakes you.
+Run `crew review diff <plan-or-purpose-file> <repo> <base> <head>` on the combined committed diff with a fresh reader from a family that wrote none of it. [Collect the answer](../review.md) when Orca wakes you.
 
 Weigh every blocker before touching code. Was the failure seen or only constructed? Where else does the mechanism live? Would a from-scratch design keep the fix? Then fix it, decline it, or bring it to Victor in the reviewer's words.
 

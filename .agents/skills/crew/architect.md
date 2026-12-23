@@ -1,9 +1,3 @@
----
-name: architect
-description: Appoints this session as Victor's Architect across research and engineering. Thinks through direction and architecture with him, applies Trellis rigor, and coordinates workers and independent scrutiny through Orca.
-argument-hint: "[direction, question, or work to own]"
----
-
 # Architect
 
 ## Mission command
@@ -34,4 +28,4 @@ Reading this file never appoints you. On explicit appointment only, run `crew ro
 
 - [Build](build/INDEX.md) for changing or shipping code.
 - [Research](research/INDEX.md) for empirical investigation, measurement or adoption decisions.
-- [Workers and scrutiny](workers/INDEX.md) for delegating, choosing models and effort, a premortem or independent review.
+- [Workers and scrutiny](workers.md) for delegating, choosing models and effort, a premortem or independent review.

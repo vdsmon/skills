@@ -144,7 +144,7 @@ assert not crew.exists()
 print("ok   missing and stale Claude hooks stop with the ordered recovery commands")
 
 skills = sorted(path.parent for path in (repo / ".agents/skills").glob("*/SKILL.md"))
-assert repo / ".agents/skills/architect" in skills
+assert repo / ".agents/skills/crew" in skills
 # A removed skill can leave an ignored Python cache in a long-lived checkout.
 (repo / ".agents/skills/retired/scripts/__pycache__").mkdir(parents=True)
 collision = skill_homes[-1] / skills[-1].name
