@@ -28,10 +28,10 @@ When no change passes the test, tell him why and stop.
 
 ## 2. Dispatch the worker
 
-Follow the [shared Orca guide](../crew/orca.md#dispatch) to start one worker in its own top-level worktree, from `origin/main`:
+Follow the [shared Orca guide](../crew/orca.md#dispatch) to start one worker in its own child worktree, from `origin/main`:
 
 ```text
-orca orchestration worker-start --worktree new-top-level --repo path:<main checkout> --base-branch origin/main --name <short-name> --agent claude --model <id from `crew model claude opus --id`> --effort high --spec-file <brief>
+orca orchestration worker-start --worktree new-child --repo path:<main checkout> --base-branch origin/main --name <short-name> --agent claude --model <id from `crew model claude opus --id`> --effort high --spec-file <brief>
 ```
 
 Write the brief to a scratch file with your file tool. It holds what you found in step 1 and asks the worker to:
