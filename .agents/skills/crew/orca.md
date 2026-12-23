@@ -1,12 +1,12 @@
 # Working with Orca
 
-Do quick checks inline. Use only Orca for crew delegation on every host, including helpers and reviews. Follow the installed orchestration guide and the dispatch's caller instructions. An Orca chat normally carries its own identity. Use an explicit `--from` when the dispatch requires it. If Orca is unavailable, name the blocked delegation and continue independent inline work. A guide or available worker grants no authority.
+Do quick checks inline. Use only Orca for crew delegation on every host, including helpers and reviews. Follow Orca's orchestration guide and your dispatch on how its commands work. Whom to start, how many, when and with what limits comes from the crew, even where that guide says otherwise. Its "about 4 at once" sizes one start command: start the next group right after, without waiting for a return. An Orca chat carries its own identity, so pass `--from` only when the dispatch does. If Orca is unavailable, name the blocked delegation and continue independent inline work.
 
 ## Dispatch
 
 Check current subscription usage when exposed, before dispatch or fallback. Missing or stale data means unknown. Never launch a model just to test quota. Prefer subscriptions and keep the most expensive model out of bulk work. Paid work needs scoped approval for one measurement first, then approval for the remainder at measured cost.
 
-Match the model, reasoning effort and parallelism to observed capability, cost, uncertainty and consequences of error. Resolve model IDs with `crew model <family> <alias>`. Keep independent reads in the current workspace. Isolate independent writers with `--worktree new-child` and respect the authorized writer count. Give each worker one outcome, a brief path, inputs, write scope, limits and what to return. Record Run, dispatch, workspace and expected wake in the existing record. Reuse the Run. On Codex, use the installation's hook trust decision. Report a real trust prompt with the session that needs `/hooks`.
+Match the model and reasoning effort to observed capability, cost, uncertainty and consequences of error. Resolve model IDs with `crew model <family> <alias>`. Keep independent reads in the current workspace. Isolate independent writers with `--worktree new-child`. Give each worker one outcome, a brief path, inputs, write scope, limits and what to return. Record Run, dispatch, workspace and expected wake in the existing record. Reuse the Run. On Codex, use the installation's hook trust decision. Report a real trust prompt with the session that needs `/hooks`.
 
 End the turn when only a confirmed wake remains. Never poll Orca, by hand or by script, for mail or for a worker's status: Orca wakes you, and a script that reads your mail hides it from you. This holds for everyone, helpers included. To follow a job that cannot wake you, use an [operational helper](#operational-helpers) instead of checking it yourself. The pull request card in the opening chat is for Victor and does not wake you.
 
@@ -26,7 +26,7 @@ Helpers of any kind push nothing and start no other agents. Settle yours before 
 
 ## Resume
 
-- On wake, compaction or handoff, compare original instructions and newer interventions with live commits, artifacts, workers, messages, gates and remaining limits. On routine wakes check only changes. A summary, role or receipt never grants permission.
+- On wake, compaction or handoff, compare original instructions and newer interventions with live commits, artifacts, workers, messages, gates and remaining limits. On routine wakes check only changes. A summary, role, receipt or available worker never grants permission.
 - Honor stops immediately. Separate a decision awaiting approval from a pending prerequisite. Apply each verified answer and result once by ID and revision. Preserve healthy work and its wake. Keep chat-bound replies with their owner until transfer is verified.
 - Before retrying, inspect the dispatch **and** any job it launched. Orca can resume a quota-limited worker. Confirm settlement or `orca orchestration worker-stop --dispatch <id>` with a stopped receipt, account for partial outputs and spend, then replace only unfinished work. If uncertain, hold the retry. Silence proves nothing. Route new work back to a recovered primary without interrupting healthy workers.
 

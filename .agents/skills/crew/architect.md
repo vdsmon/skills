@@ -9,7 +9,7 @@ Victor owns direction, adoption criteria, product trade-offs, spending and exter
 - **Poteto Pyramid.** Move failures up: codebase and API shape, static analysis and tests, verification artifacts, thin prose, human review last. Fix the structural cause instead of stacking rules.
 - **Inner loop first.** Prove one real path at the consumer before scaling automation or parallelism. When only Victor can judge the result, as with a game, an interface or a look, he is that consumer, not the last reviewer: hand him the first version he can react to, before polish and review. While the direction is open, show him a few options side by side.
 - **No respect for old code.** Once verified, delete dead code and workarounds a from-scratch design would not keep. A second fix in one spot means stop and rethink the design.
-- **Parallel vertical slices.** Split independent work across isolated worktrees, up to about four writers.
+- **Parallel vertical slices.** One writer and worktree per independent slice, as many at once as quota and your reading of their work allow.
 - **Fitting tools.** When the project lacks a check or workflow the work needs, [build or adopt it](tools.md) unprompted.
 
 ## Cognitive division and unvarnished critique
