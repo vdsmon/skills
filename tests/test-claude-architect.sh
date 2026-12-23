@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs the installed Claude Code through the architect role: the skill is found, only an explicit call appoints the
-# session, crew role set marks it, and a compaction restores the role. Also checks which Orca identity a session's
-# commands carry. The home is temporary and a local server stands in for the API, so no real session, setting or paid
-# call is involved.
+# session, crew role set marks it, a compaction restores the role, and a fork hears that no role follows it. Also checks
+# which Orca identity a session's commands carry. The home is temporary and a local server stands in for the API, so no
+# real session, setting or paid call is involved.
 set -u
 command -v claude >/dev/null || { echo "skip: Claude Code is not installed"; exit 0; }
 exec python3 -B - "$(cd "$(dirname "$0")/.." && pwd)" <<'PY'
@@ -124,6 +124,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     restored = turn("--resume", session, "next")[0]
     check("a compaction restores the role once", restored.count("<crew-architect>") == 1)
     check("whole, not as a preview", "[Workers and scrutiny](workers/INDEX.md)" in restored and "</crew-architect>" in restored)
+    notice = "This session is a fork with a new ID"
+    check("a normal start and a resume hear nothing of forks", not any(notice in json.dumps(request) for request in requests))
+    fork = "66666666-7777-4888-8999-aaaaaaaaaaaa"
+    forked = turn("--resume", session, "--fork-session", "--session-id", fork, "in the fork")[0]
+    check("the first request of a fork says once that no role follows it", forked.count(notice) == 1)
 
     background = "22222222-2222-4333-8444-555555555555"
     ask = ("--allowedTools", "Bash", "--")

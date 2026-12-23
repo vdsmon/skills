@@ -133,7 +133,7 @@ keep = checkout_command("keep-architect.sh")
 identity = checkout_command("drop-orca-identity.sh")
 stale = checkout_command("retired.sh")
 claude_settings = {"permissions": {"allow": []}, "hooks": {
-    "SessionStart": [other, {"hooks": [command(identity)]}, {"matcher": "compact", "hooks": [command("/foreign"), command(keep, additionalContextLimit=0)]}],
+    "SessionStart": [other, {"hooks": [command(identity)]}, {"matcher": "compact|fork", "hooks": [command("/foreign"), command(keep, additionalContextLimit=0)]}],
     "Stop": [orca]}}
 recovery = "chezmoi apply ~/.claude/settings.json\n  orca agent hooks on\n  ./install"
 install(error=recovery)

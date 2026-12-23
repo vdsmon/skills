@@ -10,7 +10,7 @@
         ]
       },
       {
-        "matcher": "compact",
+        "matcher": "compact|fork",
         "hooks": [
           {
             "type": "command",

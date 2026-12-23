@@ -56,6 +56,10 @@ mark codex s-other
 check "another session's marker does not count" test -z "$(claude s-plain "$tmp/plain.jsonl")"
 check "silent on a start that is not a compaction" test -z "$(claude s-typed "$tmp/plain.jsonl" startup)"
 check "silent with the off switch" test -z "$(CREW_KEEP_ARCHITECT=0 claude s-typed "$tmp/plain.jsonl")"
+check "a fork hears that no role follows it" grep -q 'fork with a new ID.*crew role set' <<<"$(claude s-fork "$tmp/absent.jsonl" fork)"
+check "and is not given one" test ! -e "$CREW_HOME/roles/claude-s-fork"
+check "the notice is logged" grep -qE ' keep-architect claude s-fork$' "$log"
+rm -f "$log"
 check "exits 0 without input" bash -c "bash '$hooks/keep-architect.sh' </dev/null"
 mkdir -p "$CREW_HOME/roles/claude-a"
 check "a session id that could leave the markers' folder is not looked up" test -z "$(claude 'a/../claude-s-typed' "$tmp/plain.jsonl")"
@@ -159,7 +163,7 @@ for agent, events in [
         assert command["command"] == "hooks/drop-orca-identity.sh"
         assert os.access(hooks.parent / command["command"], os.X_OK)
     for event, (group,) in events_map.items():
-        assert group.get("matcher") == ("compact" if event == "SessionStart" else None)
+        assert group.get("matcher") == ({"claude": "compact|fork", "codex": "compact"}[agent] if event == "SessionStart" else None)
         command, = group.get("hooks", [group])
         script = "remind-architect" if agent == "antigravity" else "keep-architect"
         assert command["command"] == f"hooks/{script}.sh"

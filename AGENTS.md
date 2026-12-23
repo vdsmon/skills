@@ -11,7 +11,7 @@ After pushing, run `./install` in the main checkout and follow any steps it prin
 - `bin/crew` runs the shared commands. `crew role set` marks the session as the architect and prints its host guide. `crew model` resolves current model IDs and efforts. `crew review` runs independent reads: `premortem` attacks the premise from primary artifacts before a big cycle, `plan`, `grilling` and `diff` read engineering work, and `method` and `analysis` are blind research reads. After Orca delivers a review, run `crew review collect <folder>` and read the saved answer. Keep a command’s implementation and review prompts in `bin/`.
 - The [shared Orca guide](.agents/skills/builder/orca.md) covers execution, resumption and quota fallback. `bin/roles.py` reads the session's role marker for the hooks.
 - `hooks/` holds the hook scripts and the event declarations in `claude.json`, `codex.json` and `antigravity.json`. Each fragment uses the host’s format and names its scripts relative to the repository root. Chezmoi installs the Claude fragment. The installer handles Codex and Antigravity.
-  - `keep-architect.sh` restores the role after a compaction in Claude and Codex.
+  - `keep-architect.sh` restores the role after a compaction in Claude and Codex, and tells a Claude fork that the role did not follow it.
   - `CREW_KEEP_ARCHITECT=0` turns off the role hooks, the one above and the one below.
   - `remind-architect.sh` reminds Antigravity of the role once per turn.
   - To trace a live reminder, put the expected text in `~/.agents/.crew/hook-marker` and remove the file after the check.
