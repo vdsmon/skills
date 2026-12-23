@@ -36,11 +36,3 @@ use_workspace() {
   if [ -d "$cwd" ]; then cd "$cwd" || return 1; fi
   root=$("$here/../bin/crew" root)
 }
-
-with_marker() {
-  printf '%s' "$1"
-  if [ -r "$crew_home/hook-marker" ]; then
-    printf '\n'
-    cat "$crew_home/hook-marker"
-  fi
-}

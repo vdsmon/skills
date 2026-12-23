@@ -102,12 +102,6 @@ mark antigravity switch
 check "a second host's marker for the same id silences Claude" test -z "$(claude switch)"
 check "and Antigravity" test "$(agy switch)" = '{}'
 
-echo "--- marker"
-printf 'live marker\n' > "$CREW_HOME/hook-marker"
-check "Claude reminder ends with the marker" test "$(claude s-typed | tail -1)" = "live marker"
-check "Codex context ends with the marker" test "$(codex 019a-cx | context | tail -1)" = "live marker"
-check "Antigravity reminder ends with the marker" test "$(agy c2cb-ag | reminder | tail -1)" = "live marker"
-
 echo "--- declarations"
 check "each agent declares its delivery events, matchers and executable hooks" python3 - "$hooks" <<'PYTEST'
 import json, os, sys

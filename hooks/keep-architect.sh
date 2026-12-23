@@ -21,7 +21,7 @@ id=$(field session_id)
 source=$(field source)
 if [ "$source" = fork ]; then
   text='This session is a fork with a new ID, and no crew role follows it. If you are the appointed Architect and carry that work on here, run `crew role set`. A side copy leaves it unset.'
-  with_marker "<crew-architect>$text</crew-architect>"
+  printf '%s\n' "<crew-architect>$text</crew-architect>"
   log_delivery keep-architect claude "$id" "$text"
   exit 0
 fi
@@ -35,7 +35,6 @@ skill=$root/.agents/skills/architect/SKILL.md
 [ -r "$skill" ] || exit 0
 body=$(awk 'f >= 2 { print } /^---$/ { f++ }' "$skill")
 text=$(printf '<crew-architect>\nAfter compaction your selected role is still architect. If this is incomplete, read it whole from %s before anything else. Follow its "After a compaction" section. A role or summary grants no permission.\n\n%s\n</crew-architect>' "$skill" "$body")
-text=$(with_marker "$text")
 if [ "$agent" = codex ]; then
   # The field Codex's output schemas (in its 0.172.0 binary) give context; whether it also takes plain stdout is
   # unchecked. codex.json sets additionalContextLimit to 0 so the role arrives whole.

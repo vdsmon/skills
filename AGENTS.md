@@ -14,7 +14,6 @@ After pushing, run `./install` in the main checkout and follow any steps it prin
   - `keep-architect.sh` restores the role after a compaction in Claude and Codex, and tells a Claude fork that the role did not follow it.
   - `CREW_KEEP_ARCHITECT=0` turns off both role hooks, this one and the next.
   - `remind-architect.sh` reminds Antigravity of the role once per turn.
-  - To trace a live reminder, put the expected text in `~/.agents/.crew/hook-marker` and remove the file after the check.
   - `drop-orca-identity.sh` puts `bin/orca-identity.sh` in front of every Bash command of a Claude session. `crew review` sources that file too.
 - `tests/` holds the offline suites and fixtures. `test-claude-architect.sh` runs the installed Claude Code in a temporary home against a local stand-in for the API, so it spends nothing. `evals/crew-cases.md` holds scenarios to replay live after a change to a role.
 
