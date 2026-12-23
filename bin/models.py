@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Resolve the newest model of each family and tier from Orca's live catalog, without launching one.
 
-  crew model [--json]                             every available tier, by family
-  crew model <family> [--json]                    one family: claude, gpt (codex) or gemini (antigravity)
-  crew model [<family>] <alias> [--id | --json]   one tier, such as opus, astra or neon
+  crew model                            every available tier, by family
+  crew model <family>                   one family: claude, gpt (codex) or gemini (antigravity)
+  crew model [<family>] <alias> [--id]  one tier, such as opus, astra or neon
 
 Exit 1: the catalog has no such model. Exit 2: bad usage.
 """
@@ -167,7 +167,7 @@ def main(args):
     names = [arg for arg in args if not arg.startswith("-")]
     family = family_of(names[0]) if names else None
     one_tier = len(names) == 2 or (len(names) == 1 and not family)
-    if len(names) > 2 or flags not in ([], ["--json"], ["--id"]) or (flags == ["--id"] and not one_tier):
+    if len(names) > 2 or flags not in ([], ["--id"]) or (flags and not one_tier):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     if one_tier:
@@ -175,7 +175,7 @@ def main(args):
         if not model:
             print(f"crew model: no model found for {' '.join(names)}", file=sys.stderr)
             return 1
-        print({"--id": model["id"], "--json": json.dumps(model, indent=2)}.get("".join(flags), line(model)))
+        print(model["id"] if flags else line(model))
         return 0
     catalog = load_catalog()
     found = {}
@@ -186,9 +186,6 @@ def main(args):
     if not found:
         print(f"crew model: no models found{' for ' + names[0] if names else ''}", file=sys.stderr)
         return 1
-    if flags:
-        print(json.dumps(found, indent=2))
-        return 0
     for name, tiers in found.items():
         print(name)
         for alias, model in tiers.items():

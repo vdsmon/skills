@@ -102,12 +102,11 @@ class Models(unittest.TestCase):
     def test_one_tier(self):
         self.assertEqual(self.run_cli("opus")[:2], (0, "claude claude-opus-5-10 efforts: low, high"))
         self.assertEqual(self.run_cli("gemini", "neon", "--id")[:2], (0, "gemini-4-neon"))
-        self.assertEqual(json.loads(self.run_cli("gpt", "astra", "--json")[1])["id"], "gpt-6.10-astra")
 
     def test_groups(self):
-        found = json.loads(self.run_cli("--json")[1])
-        self.assertEqual({family: list(tiers) for family, tiers in found.items()},
-                         {"claude": ["opus", "haiku"], "gpt": ["astra", "sol"], "gemini": ["neon", "helium"]})
+        code, text, _ = self.run_cli()
+        self.assertEqual((code, [line.partition(":")[0].strip() for line in text.splitlines()]),
+                         (0, ["claude", "opus", "haiku", "gpt", "astra", "sol", "gemini", "neon", "helium"]))
         code, text, _ = self.run_cli("codex")
         self.assertEqual((code, text.splitlines()), (0, [
             "gpt", "  astra: codex gpt-6.10-astra efforts: low, high", "  sol: codex gpt-6.2-sol efforts: low, high"]))
@@ -115,7 +114,7 @@ class Models(unittest.TestCase):
     def test_exit_codes(self):
         for args in (["mistral"], ["claude", "astra"], ["luna", "--id"]):
             self.assertEqual(self.run_cli(*args)[:2], (1, ""), args)
-        for args in (["--id"], ["claude", "--id"], ["opus", "--id", "--json"], ["opus", "--new"], ["gpt", "astra", "x"]):
+        for args in (["--id"], ["claude", "--id"], ["opus", "--id", "--id"], ["opus", "--new"], ["gpt", "astra", "x"]):
             self.assertEqual(self.run_cli(*args)[:2], (2, ""), args)
 
     def test_codex_cache_only_without_orca(self):
