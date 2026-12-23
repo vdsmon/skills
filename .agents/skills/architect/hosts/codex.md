@@ -1,6 +1,6 @@
 # Codex host
 
-After a compaction the PostCompact hook leaves a mark and the next UserPromptSubmit restores the role once. If the hooks stay silent, check that this installation trusts them through `/hooks`.
+After a compaction the role comes back once, with your next prompt. If the hooks stay silent, check that this installation trusts them through `/hooks`.
 
 Background shell commands can hold your turn. Give long runs and waits to an [operational helper](../../builder/orca.md#operational-helpers), then end your turn.
 
