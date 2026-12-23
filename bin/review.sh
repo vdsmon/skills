@@ -98,8 +98,10 @@ readable() { [ -f "$1" ] && [ -r "$1" ] || fail "cannot read $2: $1"; }
 
 new_folder() { # <out-dir> <kind>
   mkdir -p "$1" || fail "cannot create $1"
-  local d
-  d=$(mktemp -d "$1/$2-$(date +%Y%m%d-%H%M%S).XXXXXX") || fail "cannot create a folder under $1"
+  local d stamp
+  # Down to the microsecond, because count_reads orders the folders by name. Not every date prints fractions.
+  stamp=$(python3 -c 'import datetime; print(f"{datetime.datetime.now():%Y%m%d-%H%M%S.%f}")') || fail "cannot read the time"
+  d=$(mktemp -d "$1/$2-$stamp.XXXXXX") || fail "cannot create a folder under $1"
   cd "$d" && pwd -P
 }
 
@@ -185,11 +187,40 @@ build_prompt() { # <template-name> <principle-file> <folder>
     || fail "cannot write $3/prompt.md"
 }
 
+# Prints one line for each commit of a change that survives a rebase and an amend: when it was first written, and by
+# whom. A merged branch counts as its merge alone, so the reads of its own commits stay its own.
+commit_marks() { # <repo> <git log arguments...>
+  git -C "$1" log --first-parent --format='%at %ae' "${@:2}"
+}
+
+# Counts the answered reads of the change in <folder>, this one included. A plan's change is its principle. A diff's is
+# its commits: an earlier read is of the same change when it covered one of them, or the commit this one starts from,
+# as in rounds that each read only the new commits.
+count_reads() { # <folder>
+  local folder=$1 kind reads d i n=0 marks
+  kind=$(basename "$folder"); kind=${kind%%-*}
+  reads=("$(dirname "$folder")/$kind"-*)
+  marks=$(cat "$folder/commits" "$folder/start" 2>/dev/null)
+  # Newest first, so a chain of rounds is followed back to its first.
+  for ((i = ${#reads[@]} - 1; i >= 0; i--)); do
+    d=${reads[i]}
+    [ -s "$d/answer.md" ] || continue
+    if [ "$kind" = diff ]; then
+      grep -qxF "$marks" "$d/commits" 2>/dev/null || continue
+      marks="$marks"$'\n'$(cat "$d/commits" "$d/start")
+    else
+      cmp -s "$d/principle.md" "$folder/principle.md" || continue
+    fi
+    n=$((n + 1))
+  done
+  echo "$n"
+}
+
 # Closes an answer with the weighing the architect owes each objection. It
 # goes here because this file is where a fix gets decided: the same rule, always in
 # view in the role text, was skipped at exactly this moment.
 add_reminder() { # <folder>
-  local folder=$1 kind d n=0
+  local folder=$1 kind n
   kind=$(basename "$folder"); kind=${kind%%-*}
   # A grilling's objections go to the user as questions, not to a fix, and a grilling
   # has no rounds of fixes to count.
@@ -198,11 +229,7 @@ add_reminder() { # <folder>
       >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
     return
   fi
-  # Reads of one change share an output folder and a principle; another change
-  # reviewed into the same output folder has its own principle.
-  for d in "$(dirname "$folder")/$kind"-*; do
-    [ -s "$d/answer.md" ] && cmp -s "$d/principle.md" "$folder/principle.md" && n=$((n + 1))
-  done
+  n=$(count_reads "$folder")
   {
     printf '\n---\n\nFrom the review script, not the reviewer. Before you fix anything above, write one line per blocker: was the failure ever seen or only constructed, where else does the same mechanism live, would the design built from scratch keep the fix. Then fix it, decline it in one line, or take it to Victor.\n'
     [ "$n" -lt 2 ] || printf '\nThis is read %s of this change. A blocker on a spot you already fixed is a stop: change the design or drop the fix.\n' "$n"
@@ -387,6 +414,8 @@ cmd_diff() {
   git -C "$repo" --attr-source="$head_sha" diff --no-ext-diff --no-textconv --no-color "$fork_sha" "$head_sha" > "$folder/diff.patch" \
     || fail "cannot diff $base...$head in $repo"
   printf 'base %s %s\nfork %s\nhead %s %s\n' "$base" "$base_sha" "$fork_sha" "$head" "$head_sha" > "$folder/revs.txt"
+  { commit_marks "$repo" "$fork_sha..$head_sha" > "$folder/commits" && commit_marks "$repo" -1 "$fork_sha" > "$folder/start"; } \
+    || fail "cannot read the commits $fork_sha..$head_sha in $repo"
   build_prompt review-prompt-diff.md "$folder/principle.md" "$folder"
   start_review "$folder" "$folder/answer.md" "$folder/review" "$folder/prompt.md" "$FAMILIES" 1 0
 }

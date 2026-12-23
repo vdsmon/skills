@@ -531,6 +531,35 @@ check "trailers may name the model family" '[ "$rc" -eq 0 ] && [ "$(who 1)" = cl
 git -C "$w" commit -q --allow-empty -m "odd" -m "Agent: mistral"
 run ok diff --wrote claude "$tmp/principle.md" "$w" "$wbase" families "$tmp/out"
 check "a trailer naming no known family exits 4" '[ "$rc" -eq 4 ] && printf "%s" "$err" | grep -q mistral'
+echo "--- which reads are of one change"
+c="$tmp/counted"; rounds="$tmp/rounds"; day=0
+git init -q -b main "$c"
+# commit <file>: one more commit, a day after the last.
+commit() {
+  day=$((day + 1)); printf '%s\n' "$day" > "$c/$1"; git -C "$c" add "$1"
+  GIT_AUTHOR_DATE="$((1700000000 + day * 86400)) +0000" git -C "$c" commit -q -m "$1" -m "Agent: claude"
+}
+# read_is <n> <purpose> <base> <head>: a review of that range says it is read <n>; a first read says nothing.
+read_is() {
+  printf '%s\n' "$2" > "$tmp/purpose-counted.md"
+  run ok diff "$tmp/purpose-counted.md" "$c" "$3" "$4" "$rounds"
+  [ "$rc" -eq 0 ] && [ "$(sed -n 's/^This is read \([0-9]*\) .*/\1/p' "$last")" = "${1#1}" ]
+}
+commit root; git -C "$c" checkout -q -b one; commit one-a; commit one-b
+check "a change starts at read 1" 'read_is 1 "Purpose." main one'
+check "an edited purpose does not restart the count" 'read_is 2 "Purpose, reworded." main one'
+git -C "$c" checkout -q main; commit landed; git -C "$c" checkout -q one; git -C "$c" rebase -q main
+git -C "$c" commit -q --amend -m "one-b, reworded" -m "Agent: claude"; commit one-c
+check "nor do a rebase, an amend and a fix" 'read_is 3 "Purpose." main one'
+git -C "$c" checkout -q -b two main; commit two-a
+check "a sibling branch with the same purpose starts its own" 'read_is 1 "Purpose." main two'
+git -C "$c" checkout -q -b both main; git -C "$c" merge -q --no-ff -m both one; git -C "$c" merge -q --no-ff -m both two
+check "so does the branch that merges both" 'read_is 1 "Purpose." main both --wrote claude'
+seen=$(git -C "$c" rev-parse one); git -C "$c" checkout -q one; commit one-d
+check "a read of only the new commits goes on counting" 'read_is 4 "Purpose." "$seen" one'
+seen=$(git -C "$c" rev-parse one); commit one-e
+check "and so does the next, under an edited purpose" 'read_is 5 "Purpose, reworded." "$seen" one'
+
 run ok follow-up "$dfolder" "$tmp/q.md" --wrote codex
 check "follow-up takes no --wrote" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ]'
 
