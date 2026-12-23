@@ -46,7 +46,7 @@ Number questions across the whole session, never per round: Q3 names one questio
 
 1. **Attack each answer before it counts.** Build one case meant to break every answer that is not plainly safe; the hard cases of the example are for this. An answer that breaks comes back in the next round under its own number, with the case. An answer given to a block of sure questions by raising no objection counts, and is confirmed at the close.
 2. **Weigh what the reviewer sent.** An objection that a fact settles gets one line naming the fact. Every other one becomes a question, or a `Reviewer:` line under the question it bears on.
-3. **Write the record** (full only), by hand, one list item per entry, then run `python3 "<skill-base-dir>/scripts/record.py" check <plan.md> --agent <agent>` and fix what it refuses. It prints the count line, the next question number and the agreed words; print the `New words` line it asks for. After a compaction, run it and re-read the file before anything else.
+3. **Write the record** (full only), by hand, one list item per entry, then run `python3 "<skill-base-dir>/scripts/record.py" check <plan.md>` and fix what it refuses. It prints the count line, the next question number and the agreed words; print the `New words` line it asks for. After a compaction, run it and re-read the file before anything else.
 
 ```
 ## Terms

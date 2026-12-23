@@ -20,7 +20,8 @@ reminder='Before this round goes out, print "New words:" with each term in it th
 
 # run <args...>: sets rc, out (stdout), err (stderr), last (stdout's last line).
 run() {
-  python3 "$record" "$@" --agent claude > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
+  [ "${1-}" != start ] || set -- "$@" --agent claude
+  python3 "$record" "$@" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
   out=$(cat "$tmp/stdout"); err=$(cat "$tmp/stderr"); last=$(tail -n 1 "$tmp/stdout")
 }
 # write <file>: the record from stdin.
@@ -94,8 +95,8 @@ check "with no session the record is written, named for its repository and held 
 
 echo "--- start: on its own, from a worktree, in an Orca chat"
 cp "$record" "$tmp/alone.py"
-python3 -I "$tmp/alone.py" start alone "Copied out of the repository." --session claude sess-x > "$tmp/stdout" 2>&1; rc=$?
-check "the script runs with nothing beside it, held by the --session given" '[ "$rc" -eq 0 ] && grep -qxF "Held by: claude sess-x" "$tmp/plans/alone/plan.md"'
+python3 -I "$tmp/alone.py" start alone "Copied out of the repository." --agent claude > "$tmp/stdout" 2>&1; rc=$?
+check "the script runs with nothing beside it" '[ "$rc" -eq 0 ] && grep -qxF "Held by: claude sess-g" "$tmp/plans/alone/plan.md"'
 git init -q "$tmp/repo" && git -C "$tmp/repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m one && git -C "$tmp/repo" worktree add -q "$tmp/linked" 2>/dev/null
 (cd "$tmp/linked" && run start linked "From a worktree.")
 check "a record started in a worktree names the main checkout" 'grep -qxF "Repository: $tmp/repo" "$tmp/plans/linked/plan.md"'
@@ -233,10 +234,12 @@ run check "$tmp/missing.md"
 check "an unreadable file exits 2" '[ "$rc" -eq 2 ]'
 CODEX_THREAD_ID=019a-cx python3 "$record" start --agent codex cup-codex "A record held from Codex." > "$tmp/stdout" 2>&1
 check "a record started from Codex is held by its Codex session" 'grep -qxF "Held by: codex 019a-cx" "$tmp/plans/cup-codex/plan.md"'
-python3 "$record" start both "Tea." --agent claude --session claude sess-x > /dev/null 2> "$tmp/stderr"; rc=$?
-check "naming the session twice exits 2 and creates nothing" '[ "$rc" -eq 2 ] && [ ! -e "$tmp/plans/both" ]'
-python3 "$record" start odd "Tea." --session claude "not an id" > /dev/null 2>&1; rc=$?
-check "a session id that does not fit exits 2 and creates nothing" '[ "$rc" -eq 2 ] && [ ! -e "$tmp/plans/odd" ]'
+for flag in "--agent mistral" "--session claude sess-x"; do
+  python3 "$record" start odd "Tea." $flag > /dev/null 2>&1; rc=$?
+  check "$flag exits 2 and creates nothing" '[ "$rc" -eq 2 ] && [ ! -e "$tmp/plans/odd" ]'
+done
+run start flagged "--dry-run should preview changes"
+check "a subject may start with a flag's name" '[ "$rc" -eq 0 ] && grep -qF -- "--dry-run should preview changes" "$tmp/plans/flagged/plan.md"'
 run start onlyname
 check "start without a subject exits 2" '[ "$rc" -eq 2 ] && printf "%s" "$err" | grep -q "^usage:"'
 run

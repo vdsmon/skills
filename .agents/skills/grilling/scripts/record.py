@@ -2,18 +2,18 @@
 """Start and check the record a grilling writes into, which later becomes the plan file.
 
 Usage:
-  record.py start <name> <subject...> [--agent <agent> | --session <agent> <id>]
-  record.py check <plan.md> [--agent <agent> | --session <agent> <id>]
+  record.py start <name> <subject...> [--agent <agent>]
+  record.py check <plan.md>
 
 start creates <plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.agents/plans,
-holds it for the session the line names, then checks it. The name must be
+holds it for the agent's session, then checks it. The name must be
 kebab-case of at most 40 characters, checked before anything is created. A file that already exists is left
 untouched, not held, and only checked, so a second session continues the same record
 without taking it over. The file's path is always the last line.
 
 --agent <claude|codex|antigravity> takes the session id from that agent's own variable and
-never from another's, since a session started from another agent's shell inherits both;
---session <agent> <id> gives both. In an Orca chat, start also names the chat after the record.
+never from another's, since a session started from another agent's shell inherits both.
+In an Orca chat, start also names the chat after the record.
 
 check reads the Terms, Decisions, Open and Set aside sections and nothing else. It refuses, naming each line: a decision with no reason after "Why:", a
 term with no source in parentheses or no meaning, and a question number used twice
@@ -22,6 +22,7 @@ question's number and the agreed words.
 
 Exits 0 on a sound record, 1 on a refused one, 2 on bad usage or an unreadable file.
 """
+import argparse
 import os
 import re
 import subprocess
@@ -49,10 +50,6 @@ REMINDER = (
 )
 
 
-class Usage(Exception):
-    """A command line that names its session wrongly."""
-
-
 def plans_root():
     return Path(os.environ.get("CREW_PLANS") or "~/.agents/plans").expanduser()
 
@@ -61,29 +58,10 @@ def valid_name(name):
     return len(name) <= NAME_MAX and NAME_RE.fullmatch(name) is not None
 
 
-def holder(agent, sid):
-    """The "<agent> <id>" that holds a record, or None when the id does not fit."""
+def holder(agent):
+    """The "<agent> <id>" that holds the record, or None when that agent's variable is not set."""
+    sid = os.environ.get(AGENTS[agent], "").strip() if agent else ""
     return f"{agent} {sid}" if SESSION_RE.fullmatch(sid) else None
-
-
-def caller(args):
-    """(the holder the line names or None, the line without --agent or --session)."""
-    args, held, named = list(args), None, 0
-    for flag, width in (("--agent", 1), ("--session", 2)):
-        if flag not in args:
-            continue
-        at = args.index(flag)
-        given = args[at + 1:at + 1 + width]
-        if len(given) < width or given[0] not in AGENTS:
-            raise Usage(f"{flag} takes {'<agent>' if width == 1 else '<agent> <id>'}, the agent one of {', '.join(AGENTS)}")
-        del args[at:at + 1 + width]
-        named += 1
-        held = holder(given[0], given[1] if width == 2 else os.environ.get(AGENTS[given[0]], "").strip())
-        if width == 2 and held is None:
-            raise Usage(f"--session {given[0]}: '{given[1]}' is not a session id (letters, digits and hyphens)")
-    if named > 1:
-        raise Usage("name the session with --agent or with --session, not both")
-    return held, args
 
 
 def repo_root():
@@ -230,29 +208,28 @@ def run_start(name, subject, held):
         if held:
             name_chat(name)
         else:
-            print("record.py: no session named (--agent with that agent's variable set, or --session <agent> <id>), "
+            print("record.py: no session named (--agent with that agent's variable set), "
                   "so the record is held by no session", file=sys.stderr)
     rc = run_check(path)
     print(path)
     return rc
 
 
-def main(argv):
-    try:
-        held, args = caller(argv[1:])
-    except Usage as err:
-        print(f"record.py: {err}", file=sys.stderr)
-        return 2
-    if len(args) >= 3 and args[0] == "start" and args[1].strip():
-        return run_start(args[1], " ".join(args[2:]), held)
-    if len(args) == 2 and args[0] == "check":
-        return run_check(Path(args[1]))
-    print("usage: record.py start <name> <subject...> [--agent <agent> | --session <agent> <id>]\n"
-          "       record.py check <plan.md> [--agent <agent> | --session <agent> <id>]", file=sys.stderr)
-    return 2
+def main():
+    parser = argparse.ArgumentParser(prog="record.py", allow_abbrev=False)
+    commands = parser.add_subparsers(dest="command", required=True)
+    start = commands.add_parser("start", allow_abbrev=False)
+    start.add_argument("name")
+    start.add_argument("subject", nargs="+")
+    start.add_argument("--agent", choices=AGENTS)
+    commands.add_parser("check", allow_abbrev=False).add_argument("plan", type=Path)
+    args = parser.parse_args()
+    if args.command == "check":
+        return run_check(args.plan)
+    return run_start(args.name, " ".join(args.subject), holder(args.agent))
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
-    sys.exit(main(sys.argv))
+    sys.exit(main())
