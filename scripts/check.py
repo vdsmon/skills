@@ -9,7 +9,7 @@ SKILLS = ROOT / ".agents/skills"
 HOST_SYNTAX = re.compile(r"(?:^|\s)!`[^`]+`|^```!|\$\{?CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\b", re.M)
 DIRECT_SCRIPT = re.compile(r"\breview\.sh\b")
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
-ARCHITECT_LIMIT = 3500
+ENTRY_LIMIT = 3500
 
 
 def prose(path):
@@ -35,9 +35,10 @@ def navigation():
                 if not (skill.parent / path).is_file():
                     yield f"{doc.relative_to(ROOT)}: missing file {path}"
 
-    for entry in ("SKILL.md", "build/INDEX.md", "research/INDEX.md", "workers/INDEX.md"):
-        if (SKILLS / "architect" / entry).stat().st_size > ARCHITECT_LIMIT:
-            yield f"architect/{entry} exceeds {ARCHITECT_LIMIT} bytes"
+    role = SKILLS / "architect"
+    for entry in (ROOT / "AGENTS.md", role / "SKILL.md", *sorted(role.glob("*/INDEX.md"))):
+        if entry.stat().st_size > ENTRY_LIMIT:
+            yield f"{entry.relative_to(ROOT)} exceeds {ENTRY_LIMIT} bytes"
 
 
 def problems():
