@@ -18,13 +18,9 @@
 
 ## Delegation
 
-- Delegate only through Orca, following its orchestration guide and the [shared rules](../../builder/orca.md).
+- Delegate only through Orca. Before the first dispatch, read the [shared rules](../../builder/orca.md) on quota and spending, workspaces and their names, waiting, and stopping or replacing a worker.
 - Say in each builder's dispatch that it may start operational helpers. Orca's preamble forbids helpers the task does not allow.
-- Run independent reads in `current` and up to about four independent writers in `--worktree new-child`.
-- Keep display names, comments, status and PR links current. Use display names with Victor. Architect is unique per line of work; workers are builders, reviewers or adversaries, so name child worktrees after the slice or task, never "Architect".
-- Check exposed quota, never by probing models. Prefer subscriptions. Paid work needs approval for one measurement, then for the rest at measured cost.
-- Fence an interrupted worker with `worker-stop` before a fallback. Preserve evidence before retiring clean disposable children.
-- End the turn when only confirmed wakes remain. Never poll.
+- Architect is unique per line of work. Workers are builders, reviewers or adversaries, so name child worktrees after the slice or task, never "Architect".
 
 ## Briefs
 

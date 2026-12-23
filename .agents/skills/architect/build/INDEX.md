@@ -21,7 +21,7 @@ Run `crew review diff <plan-or-purpose-file> <repo> <base> <head>` on the combin
 
 Weigh every blocker before touching code. Was the failure seen or only constructed? Where else does the mechanism live? Would a from-scratch design keep the fix? Then fix it, decline it, or bring it to Victor in the reviewer's words.
 
-**Record each declined finding with its reason under `Accepted trade-offs`** in the plan or purpose file before any re-review, so a fresh reader does not repeat settled calls. Stop before a second fix in one spot and rethink the design. A clean pass ends review.
+**Record each declined finding with its reason under `Accepted trade-offs`** in the plan or purpose file before any re-review, so a fresh reader does not repeat settled calls. A clean pass ends review.
 
 ## Open when needed
 
