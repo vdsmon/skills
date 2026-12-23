@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Offline checks for close's scripts. stop-self.sh: no-op outside a background session, and
-# in one, `claude stop <id>` runs only after the turn leaves the working state.
-# tidy-worktree.sh: against a fake orca that answers with a real `orca worktree list --json`
-# reply, a merged clean Orca workspace is removed through `orca worktree rm` (and a branch
+# Offline checks for close's tidy-worktree.sh against a fake orca that answers with a real `orca worktree list --json`
+# reply: a merged clean Orca workspace is removed through `orca worktree rm` (and a branch
 # Orca keeps is deleted), the one hosting the session and a dirty one are left, a merged one
 # Orca does not manage is removed with its branch, and a failed or cut-short lookup removes nothing.
 set -u
@@ -10,37 +8,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 scripts="$here/../.agents/skills/close/scripts"
 fail=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
-wait_for() { for _ in $(seq 1 50); do [ -s "$1" ] && return 0; perl -e 'select(undef,undef,undef,0.1)'; done; return 1; }
 
 tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/close-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/bin"
-printf '#!/usr/bin/env bash\necho "$@" >> "%s/calls"\n' "$tmp" > "$tmp/bin/claude"
-chmod +x "$tmp/bin/claude"
-export PATH="$tmp/bin:$PATH"
-
-# stop-self.sh
-out=$(env -u CLAUDE_JOB_DIR bash "$scripts/stop-self.sh"); rc=$?
-check "no job dir: exit 0" '[ $rc -eq 0 ]'
-check "no job dir: says nothing to stop" '[[ "$out" == *"nothing to stop"* ]]'
-
-job="$tmp/jobs/ab12cd34"; mkdir -p "$job"
-echo '{ "state": "working" }' > "$job/state.json"
-out=$(CLAUDE_JOB_DIR="$job" bash "$scripts/stop-self.sh"); rc=$?
-check "job dir: exit 0" '[ $rc -eq 0 ]'
-check "job dir: says armed" '[[ "$out" == *"stop armed"* ]]'
-sleep 2
-check "no stop while the turn is working" '[ ! -e "$tmp/calls" ]'
-echo '{ "state": "done" }' > "$job/state.json"
-wait_for "$tmp/calls"
-check "stops its own id once the turn ends" '[ "$(cat "$tmp/calls" 2>/dev/null)" = "stop ab12cd34" ]'
-
-rm -f "$tmp/calls"; echo '{ "state": "working" }' > "$job/state.json"
-CLAUDE_JOB_DIR="$job" CLOSE_STOP_WAIT_SECONDS=1 bash "$scripts/stop-self.sh" >/dev/null
-sleep 3
-check "turn never ends: nothing stopped" '[ ! -e "$tmp/calls" ]'
-
-# tidy-worktree.sh
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1
 main="$tmp/main"

@@ -1,7 +1,7 @@
 ---
 name: close
 disable-model-invocation: true
-description: Closes a session for good, with no next session to pick it up. Audits what only the conversation knows, saves each finding where it lives for good, tidies what the session left running, and in a Claude Code background session stops the session after the report.
+description: Closes a session for good, with no next session to pick it up. Audits what only the conversation knows, saves each finding where it lives for good, and tidies what the session left running.
 allowed-tools:
   - Bash(git status *)
   - Bash(git log *)
@@ -12,12 +12,11 @@ allowed-tools:
   - Bash(git commit *)
   - Bash(bash *handoff/scripts/baseline.sh*)
   - Bash(bash *close/scripts/tidy-worktree.sh*)
-  - Bash(bash *close/scripts/stop-self.sh*)
 ---
 
 # Close
 
-No next session will pick this work up. Save what only this conversation knows where it lives for good, tie up what the session left running, report, and end the session.
+No next session will pick this work up. Save what only this conversation knows where it lives for good, tie up what the session left running, and report.
 
 Below, `<skill-base-dir>` is this skill's base directory, the folder holding this file.
 
@@ -34,17 +33,11 @@ Then tie up without asking:
 - cancel the watches, crons and wake-ups this session armed, after saving what they were for;
 - read finished background output and save what it says. Stopping a job still running is ask-first; save what it wrote so far.
 
-## 3. Report and stop
+## 3. Report
 
-Arm the stop, unless **Needs your yes** holds a question or a job still running was held back (the stop would end it):
+Print the format below as your last message, and do nothing after it. The session ends when the user closes its terminal or chat.
 
-```bash
-bash "<skill-base-dir>/scripts/stop-self.sh"
-```
-
-It stops a Claude Code background session once this turn ends, so the report below is saved first; elsewhere it does nothing. Then print the format below as your last message, and do nothing after it.
-
-If the user answers the held-back question: act on each yes, update where the item was recorded, then arm the stop and reprint only what changed.
+If the user answers the held-back question, act on each yes, update where the item was recorded, and reprint only what changed.
 
 ## Format
 
@@ -63,7 +56,7 @@ No audit recap and no step narration. Leave out a section with nothing in it.
 **Needs your yes**
 [one question covering every held-back item, recommended choice first]
 
-[one line: "Stopping this session." when the stop was armed; "Not stopping: <reason>." when it was held back; "The session can be closed." when it is not a background session]
+[one line: "The session can be closed.", or "Keep it open: <reason>." while **Needs your yes** holds a question or a job still runs, since closing ends both]
 ```
 
 ## Rationalizations to refuse
@@ -72,5 +65,3 @@ No audit recap and no step narration. Leave out a section with nothing in it.
 |---|---|
 | "No next session, so nothing to save" | Memory and the project's notes outlive this session. Run the audit anyway. |
 | "The branch is merged, I'll remove the worktree myself" | Orca owns its workspaces: a merged child goes through `orca worktree rm`, and the one hosting this session waits for Orca's cleanup. Use the script, which asks Orca first. |
-| "I'll run `claude stop` myself, it's one command" | Inside the turn it kills the session before the report is saved. Use the script. |
-| "The question can wait, I'll stop anyway" | A stopped session drops out of sight with the question in it. Hold the stop until the answer. |
