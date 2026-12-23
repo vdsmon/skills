@@ -1,8 +1,7 @@
 #!/bin/bash
 # Offline tests for the crew's hooks, on each agent's input from hook-input/:
 # claude-session-start.json was captured from Claude Code 2.1.332 on 2026-11-30 (a startup; compact differs only in source);
-# codex-post-compact.json was captured from Codex 0.172.0 on a manual /compact (ids made generic);
-# codex-session-start.json and codex-user-prompt-submit.json follow the input schemas in that binary, not captures;
+# codex-session-start.json follows the input schema in the Codex 0.172.0 binary, not a capture;
 # antigravity-pre-invocation.json was captured from agy 1.5.20 on 2026-11-30, its paths made generic.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -65,45 +64,16 @@ echo "--- keep-architect, Codex"
 codex() { # session, [source]
   input codex-session-start.json "$1" "$work" "${2:-compact}" | bash "$hooks/keep-architect.sh"
 }
-context() { # [event]
-  python3 -c 'import json, sys; o = json.load(sys.stdin)["hookSpecificOutput"]; assert o["hookEventName"] == sys.argv[1]; print(o["additionalContext"])' "${1:-SessionStart}"
+context() {
+  python3 -c 'import json, sys; o = json.load(sys.stdin)["hookSpecificOutput"]; assert o["hookEventName"] == "SessionStart"; print(o["additionalContext"])'
 }
-postcompact() { input codex-post-compact.json "$1" "$work" | bash "$hooks/keep-architect.sh"; }
-prompt() { input codex-user-prompt-submit.json "$1" "$work" | bash "$hooks/keep-architect.sh"; }
-compacted=$CREW_HOME/compacted/codex-019a-cx
 mark codex 019a-cx
 rm -f "$log"
 out=$(codex 019a-cx | context)
 check "a marked Codex architect gets the whole role as SessionStart context, in JSON" has_role "$out"
-check "the delivery is logged as Codex's" grep -qE ' keep-architect codex 019a-cx$' "$log"
+check "one delivery is logged as Codex's" test "$(grep -cE ' keep-architect codex 019a-cx$' "$log")" = 1
 check "an unmarked Codex session gets nothing" test -z "$(codex 019a-other)"
 check "nor a Codex start that is not a compaction" test -z "$(codex 019a-cx resume)"
-
-# What Codex 0.172.0 fires on /compact: PostCompact, then the user's next prompt.
-rm -f "$log"
-check "a prompt before any compaction gets nothing" test -z "$(prompt 019a-cx)"
-check "PostCompact prints nothing" test -z "$(postcompact 019a-cx)"
-check "and marks the architect's session compacted" test -e "$compacted"
-out=$(prompt 019a-cx | context UserPromptSubmit)
-check "the next prompt gets the whole role as UserPromptSubmit context" has_role "$out"
-check "the delivery is logged with its event" grep -qF '  on UserPromptSubmit: the role from' "$log"
-check "the mark is cleared" test ! -e "$compacted"
-check "so the prompt after gets nothing" test -z "$(prompt 019a-cx)"
-postcompact 019a-other >/dev/null
-check "PostCompact marks no session outside the role" test ! -e "$CREW_HOME/compacted/codex-019a-other"
-postcompact 019a-cx >/dev/null
-CREW_KEEP_ARCHITECT=0 prompt 019a-cx >/dev/null
-check "the off switch delivers nothing on a prompt" test -e "$compacted"
-codex 019a-cx >/dev/null
-check "a SessionStart on compact clears the mark" test ! -e "$compacted"
-check "so no second copy follows on the prompt" test -z "$(prompt 019a-cx)"
-
-echo "--- no second copy for Claude Code, which runs the same events"
-cpost() { printf '{"session_id":"%s","cwd":"%s","hook_event_name":"PostCompact","trigger":"manual"}' "$1" "$work" | bash "$hooks/keep-architect.sh"; }
-cprompt() { printf '{"session_id":"%s","cwd":"%s","hook_event_name":"UserPromptSubmit","prompt":"hi"}' "$1" "$work" | bash "$hooks/keep-architect.sh"; }
-check "PostCompact in a marked Claude architect prints nothing" test -z "$(cpost s-typed)"
-check "and marks nothing" test ! -e "$CREW_HOME/compacted/codex-s-typed"
-check "the next prompt in it gets nothing" test -z "$(cprompt s-typed)"
 
 echo "--- remind-architect, Antigravity"
 agy() { # conversation, [invocation number]
@@ -145,7 +115,7 @@ from pathlib import Path
 hooks = Path(sys.argv[1])
 for agent, events in [
     ("claude", {"SessionStart"}),
-    ("codex", {"SessionStart", "PostCompact", "UserPromptSubmit"}),
+    ("codex", {"SessionStart"}),
     ("antigravity", {"PreInvocation"}),
 ]:
     config = json.loads((hooks / f"{agent}.json").read_text())
@@ -163,7 +133,7 @@ for agent, events in [
         script = "remind-architect" if agent == "antigravity" else "keep-architect"
         assert command["command"] == f"hooks/{script}.sh"
         assert os.access(hooks.parent / command["command"], os.X_OK)
-        if event in {"SessionStart", "UserPromptSubmit"}:
+        if event == "SessionStart":
             assert command["additionalContextLimit"] == 0
 PYTEST
 

@@ -11,27 +11,6 @@
           }
         ]
       }
-    ],
-    "PostCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "hooks/keep-architect.sh"
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "hooks/keep-architect.sh",
-            "additionalContextLimit": 0
-          }
-        ]
-      }
     ]
   }
 }

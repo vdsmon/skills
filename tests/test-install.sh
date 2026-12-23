@@ -179,27 +179,23 @@ assert crew.is_symlink() and crew.resolve(strict=True) == repo / "bin/crew"
 assert (claude.read_bytes(), claude.stat().st_mtime_ns) == claude_before
 actual = read(codex)
 assert actual["otherSetting"] == 7 and (codex.stat().st_mode & 0o777) == 0o640
-expected = {"SessionStart": {"matcher": "compact", "hooks": [command(keep, additionalContextLimit=0)]},
-            "PostCompact": {"hooks": [command(keep)]},
-            "UserPromptSubmit": {"hooks": [command(keep, additionalContextLimit=0)]}}
+expected = {"SessionStart": {"matcher": "compact", "hooks": [command(keep, additionalContextLimit=0)]}}
 assert actual["hooks"] == {**prior_codex["hooks"], **{
     event: prior_codex["hooks"].get(event, []) + [group] for event, group in expected.items()}}
 assert read(agy) == {"orca-status": orca_agy, "shared": {"PreToolUse": [{"matcher": "*", "hooks": [command("/foreign")]}]},
                      "crew-architect-reminder": {"PreInvocation": [command(checkout_command("remind-architect.sh"), timeout=10)]}}
-assert set(read(state)) == {f"{codex}:session_start:2:0", f"{codex}:post_compact:0:0", f"{codex}:user_prompt_submit:1:0"}
+assert set(read(state)) == {f"{codex}:session_start:2:0"}
 unchanged = snapshot()
 assert install() == "" and snapshot() == unchanged
 print("ok   all links resolve, hook events and matchers match each host, second install changes nothing")
 
 shutil.rmtree(skills[-1])
-decl = repo / "hooks/codex.json"
-desired = read(decl)
-del desired["hooks"]["PostCompact"]
-write(decl, desired)
 # A new foreign hook appended after crew already has its own position-based trust key.
 before = read(codex)
-before["hooks"]["UserPromptSubmit"].append(orca)
-before["hooks"]["PostCompact"].append(other)
+before["hooks"]["SessionStart"].append(orca)
+# Events an earlier version declared, one of them shared with a foreign hook.
+before["hooks"]["PostCompact"] = [{"hooks": [command(keep)]}]
+before["hooks"]["UserPromptSubmit"].append({"hooks": [command(keep)]})
 write(codex, before)
 old_trust = read(state)
 assert "Trusted 1 Codex hook" in install()
@@ -207,13 +203,12 @@ for folder in skill_homes:
     assert not os.path.lexists(folder / skills[-1].name)
 assert foreign_link.readlink() == home / "foreign-source"
 after = read(codex)["hooks"]
-assert after["PostCompact"] == [{"hooks": []}, other]
-assert after["UserPromptSubmit"] == [other, {"hooks": []}, orca, expected["UserPromptSubmit"]]
-assert after["SessionStart"] == before["hooks"]["SessionStart"] and after["Stop"] == [orca]
-new_key = f"{codex}:user_prompt_submit:3:0"
+assert after == {"SessionStart": [orca, other, {"hooks": []}, orca, expected["SessionStart"]],
+                 "UserPromptSubmit": [other], "Stop": [orca]}
+new_key = f"{codex}:session_start:4:0"
 new_trust = read(state)
 assert new_trust.keys() - old_trust.keys() == {new_key}
-assert new_trust[new_key] != old_trust[f"{codex}:user_prompt_submit:1:0"]
+assert new_trust[new_key] != old_trust[f"{codex}:session_start:2:0"]
 unchanged = snapshot()
 assert install() == "" and snapshot() == unchanged
 print("ok   retired links and hooks removed, foreign positions preserved, moved crew hook trusted again")
