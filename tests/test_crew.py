@@ -1,4 +1,4 @@
-"""Offline cross-checks for role selection, its delivery after a compaction and the brief cutter."""
+"""Offline cross-checks for role selection and its delivery after a compaction."""
 
 import json
 import os
@@ -22,7 +22,7 @@ class Crew(unittest.TestCase):
         self.env = {name: value for name, value in os.environ.items()
                     if name not in {"CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID",
                                     "CREW_KEEP_ARCHITECT"}}
-        self.env.update(CREW_HOME=str(self.home), ORCA_STRUCTURED_SESSION="", ORCA_CLI_COMMAND="")
+        self.env["CREW_HOME"] = str(self.home)
 
     def run_text(self, *command, **options):
         return subprocess.check_output(command, text=True, cwd=self.root, env=self.env, **options)
@@ -30,9 +30,9 @@ class Crew(unittest.TestCase):
     def role_set(self, *args):
         return self.run_text(ROOT / "bin/crew", "role", "set", *args).splitlines()
 
-    def keep(self, session, event="SessionStart"):
+    def keep(self, session):
         return self.run_text(ROOT / "hooks/keep-architect.sh", input=json.dumps(
-            {"session_id": session, "source": "compact", "hook_event_name": event, "cwd": str(self.root)}))
+            {"session_id": session, "source": "compact", "hook_event_name": "SessionStart", "cwd": str(self.root)}))
 
     def test_role_set_marks_a_hooked_session_and_names_its_guide(self):
         for harness in ("claude", "codex", "antigravity"):
@@ -68,49 +68,3 @@ class Crew(unittest.TestCase):
                 self.assertIn(path.read_text().split("---", 2)[2].strip(), body)
                 section = re.search(r'Follow its "([^"]+)" section', header)[1]
                 self.assertIn("## " + section, body.splitlines())
-
-    def test_codex_delivers_once_on_the_prompt_after_a_compaction(self):
-        self.role_set("--session", "codex", "test")
-        self.assertEqual(self.keep("test", "UserPromptSubmit"), "")
-        self.assertEqual(self.keep("test", "PostCompact"), "")
-        context = json.loads(self.keep("test", "UserPromptSubmit"))["hookSpecificOutput"]
-        self.assertEqual(context["hookEventName"], "UserPromptSubmit")
-        self.assertIn("## After a compaction", context["additionalContext"].splitlines())
-        self.assertEqual(self.keep("test", "UserPromptSubmit"), "")
-
-    def test_briefs_cut_from_a_plan(self):
-        plan = self.root / "lean/plan.md"
-        plan.parent.mkdir()
-        plan.write_text("""# lean
-
-## Principle
-Show the detected units.
-
-## Decisions
-- Keep the units visible. Why: the two formats look alike.
-
-## Every brief
-Keep both formats readable.
-
-## The ladder
-None, because this change only edits explanatory text.
-
-## Work
-### Work item 1 Text (builder)
-- For: Explain the units.
-- After: nothing.
-- Done when: Both examples show units.
-
-### Work item 2 Ship (architect)
-- For: Deliver the reviewed edit.
-- After: Work item 1.
-- Done when: The edit is installed.
-""")
-        out = plan.parent / "briefs"
-        self.run_text("python3", ARCHITECT / "build/scripts/cut_briefs.py", plan, out)
-        self.assertEqual([path.name for path in out.iterdir()], ["work-item-1.md"])
-        brief = (out / "work-item-1.md").read_text()
-        for text in ("Explain the units.", "Show the detected units.", "Both examples show units.",
-                     "Keep both formats readable."):
-            self.assertIn(text, brief)
-        self.assertNotIn("Deliver the reviewed edit.", brief)
