@@ -10,6 +10,13 @@
 #   crew review follow-up <folder> <question-file>
 #   crew review collect <folder>
 #
+# A review belongs to the harness session that started it. The folder's caller file records that session
+# and the Orca address its wakes go to, so the same session needs no flag again: its wakes go to the shell's
+# own address, or to the recorded one where the shell cannot tell. Any other session is refused until it takes
+# the review over with an address: --from self, or --from <handle> where the shell cannot tell its own. A shell
+# that names no session passes one every time, also to start. The record moves only when a command saves an answer or starts a reader for
+# the new holder.
+#
 # A read is judged against the plan file's "## Principle" section. A grilling whose
 # principle is not proposed yet is read against "## What this is for", and a diff
 # with no plan takes a file that holds one sentence on what the change is for. A diff
@@ -47,6 +54,7 @@ set -u
 set -o pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/orca-identity.sh"
 # The order a reviewer is picked in.
 FAMILIES="codex claude antigravity"
 PREMORTEM_FAMILIES="claude codex antigravity"
@@ -82,6 +90,9 @@ add_writer() { # <family>
   agent=$(agent_of "$1") || exit 4
   has_word "$agent" "$wrote" || wrote="${wrote:+$wrote }$agent"
 }
+
+# Called only once a command has gone through, so a refused or failed one never moves the review.
+record_caller() { printf '%s\n' "$caller" > "$1/caller" || fail "cannot write $1/caller"; } # <folder>
 
 readable() { [ -f "$1" ] && [ -r "$1" ] || fail "cannot read $2: $1"; }
 
@@ -237,6 +248,7 @@ start_review() { # <folder> <answer-file> <log-base> <prompt-file> <order> <remi
       tail -n 30 "$log" >&2
       exit 4
     fi
+    record_caller "$folder"
     set -- $ids
     printf 'fam=%s\ndispatch=%s\ntask=%s\nrun=%s\nanswer=%s\nlogbase=%s\nprompt=%s\nremind=%s\norder=%s\nskipped=%s\nwhy=%s\n' \
       "$fam" "$1" "$2" "$3" "$answer" "$logbase" "$prompt" "$remind" "$(echo $rest)" "$skipped" "$why" > "$folder/pending" \
@@ -256,8 +268,7 @@ start_review() { # <folder> <answer-file> <log-base> <prompt-file> <order> <remi
 # when the reviewer ran out of usage. One look; nothing here waits.
 cmd_collect() {
   [ $# -eq 1 ] || usage
-  local folder k v fam dispatch task run answer logbase prompt remind order skipped why rc log w
-  folder=$(cd "$1" 2>/dev/null && pwd -P) || fail "no such folder: $1"
+  local k v fam dispatch task run answer logbase prompt remind order skipped why rc log w
   [ -s "$folder/pending" ] || fail "no review is under way in $folder"
   while IFS='=' read -r k v; do
     case $k in
@@ -277,6 +288,7 @@ cmd_collect() {
       { printf '\nRead by %s, a family that wrote none of it (written by %s).' "$fam" "$wrote"
         [ -z "$skipped" ] || printf ' %s was out of usage.' "$skipped"
         printf '\n'; } >> "$answer" || fail "cannot write into $answer"
+      record_caller "$folder"
       rm -f "$folder/pending"
       printf '%s\n' "$answer"
       exit 0 ;;
@@ -382,8 +394,7 @@ cmd_diff() {
 # Follow-ups receive the recorded exchange in a fresh Orca worker.
 cmd_follow_up() {
   [ $# -eq 2 ] || usage
-  local folder question=$2 n=2 i earlier=answer.md prompt first order fam w
-  folder=$(cd "$1" 2>/dev/null && pwd -P) || fail "no such folder: $1"
+  local question=$2 n=2 i earlier=answer.md prompt first order fam w
   { [ -f "$folder/prompt.md" ] && [ -s "$folder/answer.md" ]; } || fail "not a review folder with an answer: $folder"
   [ ! -s "$folder/pending" ] || fail "a review is still under way in $folder: collect it first"
   [ -s "$folder/wrote" ] || fail "$folder does not record who wrote what it reads"
@@ -402,8 +413,9 @@ cmd_follow_up() {
   start_review "$folder" "$folder/answer-$n.md" "$folder/review-$n" "$folder/prompt-$n.md" "$order" 0 0
 }
 
-# --wrote may come anywhere after the command; the rest keep their order.
+# --wrote, --exclude and --from may come anywhere after the command; the rest keep their order.
 given=""
+asked_as=""
 cmd=${1:-}
 [ $# -eq 0 ] || shift
 args=()
@@ -417,11 +429,25 @@ while [ $# -gt 0 ]; do
     case $cmd in follow-up | collect) fail "$cmd takes no --wrote: the folder records who wrote what it reads" ;; esac
     [ $# -ge 2 ] || fail "--wrote takes a model family: $FAMILY_NAMES"
     add_writer "$2"; given=1; shift 2
+  elif [ "$1" = --from ]; then
+    { [ $# -ge 2 ] && [ -n "$2" ]; } || fail "--from takes self or your Orca terminal handle"
+    asked_as=$2; shift 2
   else
     args+=("$1"); shift
   fi
 done
 set -- ${args[@]+"${args[@]}"}
+
+case $cmd in
+  follow-up | collect)
+    [ $# -ge 1 ] || usage
+    folder=$(cd "$1" 2>/dev/null && pwd -P) || fail "no such folder: $1" ;;
+  plan | grilling | diff | method | analysis | premortem) folder="" ;;
+  *) usage ;;
+esac
+# Settled before the command touches anything, so another session cannot stop a reviewer.
+caller=$(python3 -B "$here/review-worker.py" caller "$asked_as" "$folder") || exit 4
+export CREW_REVIEW_ADDRESS=${caller##*$'\n'}
 
 case $cmd in
   plan) cmd_plan_file plan plan.md "$@" ;;
@@ -431,5 +457,4 @@ case $cmd in
   premortem) cmd_premortem "$@" ;;
   follow-up) cmd_follow_up "$@" ;;
   collect) cmd_collect "$@" ;;
-  *) usage ;;
 esac

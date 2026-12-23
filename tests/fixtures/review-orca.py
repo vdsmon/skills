@@ -12,6 +12,9 @@ def option(name):
     return args[args.index(name) + 1]
 
 
+# Orca checks the caller's pane beside --from, so an inherited one is refused.
+if os.getenv("ORCA_PANE_KEY") == "inherited":
+    sys.exit("consumer_fenced")
 root = Path(os.environ["FAKE_ARGS"])
 assert option("--environment") == "local"
 if args[:2] == ["agent", "installed"]:
@@ -58,6 +61,7 @@ else:
         result = {"dispatchId": call.name, "state": "stopped", "alreadySettled": False}
     elif args[:2] == ["orchestration", "task-list"]:
         assert option("--run") == "r1" and "--full" in args
+        (call / "collected-by").write_text(option("--from") if "--from" in args else "chat")
         outcome = "succeeded" if success else "failed"
         replies = {
             "fail": "500 Internal Server Error",

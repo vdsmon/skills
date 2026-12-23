@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 from models import choose, cli, model_agent
+from roles import Unusable, find_session
 
 # Each reader's tier and preferred effort.
 READERS = {"codex": ("astra", "high"), "claude": ("opus", "xhigh"), "antigravity": ("neon", "high")}
@@ -32,15 +33,47 @@ def orca(*args, receipt=None):
     return response["result"]
 
 
+def own_session():
+    """The harness session this shell runs in, as "<harness> <id>", or "" when it names none or more than one."""
+    try:
+        harness, sid = find_session(None, None)
+    except Unusable:
+        return ""
+    return f"{harness} {sid}" if sid else ""
+
+
+def own_address():
+    """Where Orca wakes this shell's session: "chat", a terminal handle, or "" when the shell cannot tell."""
+    return "chat" if os.environ.get("ORCA_AGENT_SESSION_ID") else os.environ.get("ORCA_TERMINAL_HANDLE", "")
+
+
+def resolve_caller(asked, folder=""):
+    """The session a command runs in and the address it acts from, one per line. The address is the --from it was given,
+    where "self" asks for this shell's own. Without one, only a known session may act, and in <folder> only the one that
+    holds the review: from this shell's own address, else from the one it recorded there."""
+    session = own_session()
+    if asked:
+        address = own_address() if asked == "self" else asked
+    else:
+        holder, recorded, held = session, "", ""
+        if folder:
+            record = Path(folder, "caller")
+            holder, _, recorded = record.read_text().rstrip("\n").partition("\n") if record.is_file() else ("", "", "")
+            held = f"this review is held by {holder or 'no known session'}, and "
+        if not session or session != holder:
+            raise ValueError(f"{held}this shell runs in {session or 'no known session'}. To act from here, pass --from self, "
+                             "or --from <your terminal handle> in a background Claude session")
+        address = own_address() or recorded
+    if not address:
+        raise ValueError("pass --from <your terminal handle>: this shell cannot tell where Orca should wake it. Find "
+                         "yours with orca terminal list --worktree current --json")
+    return f"{session}\n{address}"
+
+
 def caller():
-    """The --from a send needs: none in an Orca chat, which carries its identity; the terminal's handle in an
-    Orca terminal. The crew runs in Orca, so anywhere else is refused."""
-    if os.environ.get("ORCA_AGENT_SESSION_ID"):
-        return []
-    handle = os.environ.get("ORCA_TERMINAL_HANDLE")
-    if not handle:
-        raise ValueError("run crew review from an Orca chat: Orca cannot tell who is asking here (Claude Code in an Orca terminal hides its handle)")
-    return ["--from", handle]
+    """The --from a send needs. Orca knows a chat without it."""
+    address = os.environ["CREW_REVIEW_ADDRESS"]
+    return [] if address == "chat" else ["--from", address]
 
 
 def failed_review(family, message):
@@ -163,6 +196,8 @@ if __name__ == "__main__":
         if command == "installed":
             for agent in orca("agent", "installed")["agents"]:
                 print(agent["id"])
+        elif command == "caller":
+            print(resolve_caller(*rest))
         elif command == "reader":
             print(*reader(*rest), sep="\n")
         elif command == "start":

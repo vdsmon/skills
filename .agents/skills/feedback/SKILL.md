@@ -54,7 +54,7 @@ Read the diff yourself. Then write a purpose file outside the checkout, with one
 crew review diff <purpose-file> <worktree> origin/main <commit>
 ```
 
-The trailer already excludes Claude. Add `--wrote <your family>` when you are another family and your brief dictated the wording. [Collect the answer](../builder/orca.md#independent-review) on the wake.
+The trailer already excludes Claude. Add `--wrote <your family>` when you are another family and your brief dictated the wording. [Collect the answer](../architect/workers/review.md) on the wake.
 
 - **No blockers:** ship.
 - **A clear defect:** send it to the same worker and review again. [Weigh it first](../architect/build/INDEX.md#review-before-pushing).

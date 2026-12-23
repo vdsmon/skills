@@ -9,12 +9,12 @@ tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/review-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1
-unset REVIEW_MODEL REVIEW_CODEX_MODEL CODEX_HOME REVIEW_CLAUDE_MODEL REVIEW_ANTIGRAVITY_MODEL REVIEW_CODEX_EFFORT REVIEW_CLAUDE_EFFORT REVIEW_ANTIGRAVITY_EFFORT
+unset REVIEW_MODEL REVIEW_CODEX_MODEL CODEX_HOME REVIEW_CLAUDE_MODEL REVIEW_ANTIGRAVITY_MODEL REVIEW_CODEX_EFFORT REVIEW_CLAUDE_EFFORT REVIEW_ANTIGRAVITY_EFFORT CLAUDE_JOB_DIR ORCA_TERMINAL_HANDLE CLAUDE_CODE_SESSION_ID ANTIGRAVITY_CONVERSATION_ID
 mkdir -p "$tmp/.codex"
 printf '%s' '{"models":[{"slug":"gpt-6.2-sol","visibility":"list"},{"slug":"gpt-6.2-astra","visibility":"list"},{"slug":"gpt-6.10-astra","visibility":"hide"},{"slug":"gpt-6-astra","visibility":"list"}]}' > "$tmp/.codex/models_cache.json"
 
 mkdir -p "$tmp/bin" "$tmp/scripts" "$tmp/out"
-cp "$here/../bin/"{review.sh,review-worker.py,models.py,review-prompt-method.md,review-prompt-analysis.md,review-prompt-premortem.md} "$tmp/scripts/"
+cp "$here/../bin/"{review.sh,review-worker.py,orca-identity.sh,models.py,roles.py,review-prompt-method.md,review-prompt-analysis.md,review-prompt-premortem.md} "$tmp/scripts/"
 review="$tmp/scripts/review.sh"
 printf 'Stand-in plan template: judge the plan.\n{{PRINCIPLE}}\nEnd of plan template.\n' > "$tmp/scripts/review-prompt-plan.md"
 printf 'Stand-in diff template: judge the diff.\n{{PRINCIPLE}}\nEnd of diff template.\n' > "$tmp/scripts/review-prompt-diff.md"
@@ -40,7 +40,8 @@ exec "$(dirname "$0")/orca-host" "$@"
 SH
 chmod +x "$tmp/bin/orca-host"
 chmod +x "$tmp/bin/orca"
-export ORCA_CLI_COMMAND="$tmp/bin/orca" ORCA_AGENT_SESSION_ID=test-coordinator
+# The coordinator is a Codex chat, which carries its harness session beside its Orca one.
+export ORCA_CLI_COMMAND="$tmp/bin/orca" ORCA_AGENT_SESSION_ID=test-chat CODEX_THREAD_ID=test-coordinator
 # catalog <file> <{agent: {model: "effort ..."}}>: what Orca answers when asked for models.
 catalog() {
   python3 - "$2" > "$1" <<'PY'
@@ -311,9 +312,99 @@ check "the folder holds the framing, the prompt and who framed it" 'cmp -s "$tmp
 check "the reader is sent to the primary artifacts, not held to the snapshot" 'grep -qF "Review the framing in $pfolder/framing.md and inspect the primary artifacts" "$call/spec" && ! grep -q "Read only the supplied artifacts" "$call/spec" && grep -q "Leave all files untouched" "$call/spec" && grep -qF "run crew review collect $pfolder" "$call/spec"'
 check "its answer carries no fix reminder" 'head -n 1 "$last" | grep -qx "The review." && ! grep -q "From the review script" "$last"'
 run ok premortem --wrote claude "$tmp/framing.md" "$tmp/out"
-check "a framing by Claude goes to Codex" '[ "$rc" -eq 0 ] && [ "$(who 1)" = codex ]'
+check "a framing by Claude goes to Codex, with the newest Astra" '[ "$rc" -eq 0 ] && [ "$(who 1)" = codex ] && has_args "$call" --model gpt-8-astra'
 run ok premortem --wrote claude --exclude gpt "$tmp/framing.md" "$tmp/out"
 check "--exclude takes a family name" '[ "$rc" -eq 0 ] && [ "$(who 1)" = antigravity ]'
+
+REVIEW_MODEL=gpt-7-sol run ok premortem --wrote gemini "$tmp/framing.md" "$tmp/out"
+check "REVIEW_MODEL sets Codex's model and does not pick the family" '[ "$(who 1)" = claude ] && has_args "$call" --model claude-opus-7-10'
+REVIEW_MODEL=gpt-7-sol run ok premortem --wrote gemini --exclude claude --exclude gemini "$tmp/framing.md" "$tmp/out"
+check "with the other families excluded, a GPT the user names reads what Claude could have" '[ "$rc" -eq 0 ] && [ "$(who 1)" = codex ] && has_args "$call" --model gpt-7-sol'
+REVIEW_CLAUDE_MODEL=claude-opus-7-9 run ok plan --wrote gemini --exclude gpt --exclude gemini "$tmp/plan-unowned.md" "$tmp/out"
+check "and an Opus the user names reads what Codex could have" '[ "$rc" -eq 0 ] && [ "$(who 1)" = claude ] && has_args "$call" --model claude-opus-7-9'
+REVIEW_MODEL=gpt-7-sol run usage premortem --wrote gemini --exclude claude --exclude gemini "$tmp/framing.md" "$tmp/out"
+check "out of usage, no other model stands in for the one named" '[ "$rc" -eq 3 ] && [ "$(who 1)" = codex ] && [ "$(who 2)" = none ]'
+REVIEW_CLAUDE_MODEL=claude-opus-7-9 run ok premortem --wrote claude --exclude gpt --exclude gemini "$tmp/framing.md" "$tmp/out"
+check "and a named model of a family that wrote it reads nothing" '[ "$rc" -eq 3 ] && [ "$(who 1)" = none ]'
+
+echo "--- whose review it is, and where its wakes go"
+be() { # <who>: this shell becomes that session. Any other name is a background Claude session with that id.
+  unset ORCA_AGENT_SESSION_ID CODEX_THREAD_ID CLAUDE_CODE_SESSION_ID CLAUDE_JOB_DIR ORCA_PANE_KEY
+  export ORCA_TERMINAL_HANDLE=term_inherited
+  case $1 in
+    chat) export ORCA_AGENT_SESSION_ID=test-chat CODEX_THREAD_ID=test-coordinator ;;
+    terminal) export ORCA_TERMINAL_HANDLE=term_own CODEX_THREAD_ID=in-terminal ;;
+    nameless) ;;
+    two-names) export CODEX_THREAD_ID=inner CLAUDE_CODE_SESSION_ID=first ;;
+    resumed) export ORCA_TERMINAL_HANDLE=term_resumed CLAUDE_CODE_SESSION_ID=first ;; # "first", now in a terminal
+    *) export CLAUDE_JOB_DIR="$tmp/job" CLAUDE_CODE_SESSION_ID=$1 ORCA_PANE_KEY=inherited ;;
+  esac
+}
+crew() { shift; bash "$review" "$@" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?; } # as bin/crew runs it
+# begin <codex outcome>: the background session "first" starts a review that codex reads and claude can take on.
+begin() { be first; start "$1" plan --from term_first --wrote gemini "$tmp/plan-unowned.md" "$tmp/out"; held=$last; }
+woken_at() { has_args "$FAKE_ARGS/$1" --from "$2"; } # <n-th reader> <handle>
+collected_by() { cat "$FAKE_ARGS/$1/collected-by" 2>/dev/null || echo nobody; }
+recorded() { [ "$(cat "$held/caller")" = "$(printf '%s\n%s' "$1" "$2")" ]; } # <session> <address>
+printf 'Why?\n' > "$tmp/why.md"
+
+be terminal; start ok plan "$tmp/plan.md" "$tmp/out"
+check "an Orca terminal is woken at its own handle" '[ "$rc" -eq 0 ] && woken_at 1 term_own'
+be chat; start ok plan "$tmp/plan.md" "$tmp/out"
+check "a chat is woken as itself, whatever handle it carries" '[ "$rc" -eq 0 ] && ! grep -qxF -- --from "$call"/[0-9]*'
+unasked() { start ok plan "$@" "$tmp/plan.md" "$tmp/unasked"; [ "$rc" -eq 4 ] && [ "$(who 1)" = none ] && [ ! -e "$tmp/unasked" ] && grep -q "pass --from" "$tmp/stderr"; }
+be first
+check "a background Claude session starts nothing on an address it may have inherited" 'unasked && unasked --from self && ORCA_AGENT_SESSION_ID=other-chat unasked'
+
+begin ok; eval "$(sed -n 's/.*Then run: //p' "$tmp/stderr")"
+check "the command crew review prints collects for the session that asked, with no flag" '[ "$rc" -eq 0 ] && [ "$(collected_by 1)" = term_first ]'
+begin ok; eval "$(sed -n 's/.*Review done, run //p' "$call/spec")"
+check "so does the command in the reviewer's subject" '[ "$rc" -eq 0 ] && [ "$(collected_by 1)" = term_first ]'
+begin usage; crew review collect "$held"; first_rc=$rc; crew review collect "$held"
+check "a fallback wakes the same session, which collects it" '[ "$first_rc" -eq 5 ] && woken_at 2 term_first && [ "$rc" -eq 0 ] && [ "$(collected_by 2)" = term_first ]'
+begin usage; be resumed; crew review collect "$held"
+check "the same session resumed in a terminal is woken there, not where it started" '[ "$rc" -eq 5 ] && woken_at 2 term_resumed && recorded "claude first" term_resumed'
+be first; crew review collect "$held"
+check "and back in the background, at the last address it had" '[ "$rc" -eq 0 ] && [ "$(collected_by 2)" = term_resumed ]'
+
+begin ok; crew review collect "$held"; answered=$held; answered_args=$FAKE_ARGS
+begin usage
+for other in second nameless two-names terminal chat; do
+  be "$other"
+  crew review collect "$held"
+  check "$other is refused before it can stop the reader" '[ "$rc" -eq 4 ] && [ ! -e "$FAKE_ARGS/1/fenced" ] && [ -s "$held/pending" ] && recorded "claude first" term_first && grep -q "held by claude first" "$tmp/stderr"'
+  FAKE_ARGS=$answered_args crew review follow-up "$answered" "$tmp/why.md"
+  check "and before it asks a follow-up" '[ "$rc" -eq 4 ] && [ ! -e "$answered_args/2" ] && [ ! -e "$answered/question-2.md" ]'
+done
+be second; crew review collect --from self "$held"
+check "a background session cannot take over without naming its address" '[ "$rc" -eq 4 ] && [ ! -e "$FAKE_ARGS/1/fenced" ] && grep -q "pass --from" "$tmp/stderr"'
+
+FAKE_CODEX=reading crew review collect --from term_second "$held"; pending_rc=$rc
+FAKE_CODEX=fail crew review collect --from term_second "$held"; failed_rc=$rc
+crew review follow-up --from term_second "$held" "$tmp/why.md"
+check "a pending collect, a failed one and a refused follow-up move nothing" '[ "$pending_rc" -eq 5 ] && [ "$failed_rc" -eq 4 ] && [ "$rc" -eq 4 ] && recorded "claude first" term_first'
+crew review collect --from term_second "$held"
+check "a takeover that starts the next reader moves the review and its wakes" '[ "$rc" -eq 5 ] && woken_at 2 term_second && recorded "claude second" term_second'
+be first; crew review collect "$held"
+check "and the first session no longer holds it" '[ "$rc" -eq 4 ] && [ "$(collected_by 2)" = nobody ]'
+be second; crew review collect "$held"; collected_rc=$rc; crew review follow-up "$held" "$tmp/why.md"
+check "the new holder needs no flag again, for the answer or a follow-up" '[ "$collected_rc" -eq 0 ] && [ "$(collected_by 2)" = term_second ] && [ "$rc" -eq 0 ] && woken_at 3 term_second'
+
+begin ok; be chat; crew review collect --from self "$held"
+check "a chat takes a finished review over as itself" '[ "$rc" -eq 0 ] && [ "$(collected_by 1)" = chat ] && recorded "codex test-coordinator" chat'
+crew review follow-up "$held" "$tmp/why.md"
+check "and holds it for the follow-up" '[ "$rc" -eq 0 ] && ! grep -qxF -- --from "$FAKE_ARGS/2"/[0-9]*'
+
+be nameless
+check "a shell with no session starts nothing on a handle it may have inherited" unasked
+start usage plan --from term_given --wrote gemini "$tmp/plan-unowned.md" "$tmp/out"; held=$last
+crew review collect "$held"
+check "a shell with no session is never taken for the one that started, even its own" '[ "$rc" -eq 4 ] && [ ! -e "$FAKE_ARGS/1/fenced" ]'
+crew review collect --from term_given "$held"
+check "so it names its address each time" '[ "$rc" -eq 5 ] && woken_at 2 term_given'
+begin usage; rm "$held/caller"; crew review collect "$held"
+check "a review with no recorded holder is refused too" '[ "$rc" -eq 4 ] && [ ! -e "$FAKE_ARGS/1/fenced" ] && grep -q "held by no known session" "$tmp/stderr"'
+be chat
 
 echo "--- grilling: the record alone, its own reminder"
 # A record as record.py starts one, with the placeholder the two scripts must agree on.

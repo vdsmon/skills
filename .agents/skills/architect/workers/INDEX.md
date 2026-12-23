@@ -48,4 +48,5 @@ Report each with evidence and a cheap distinguishing test, or what you checked a
 
 ## Open when needed
 
+- [Independent review](review.md) to start, collect or take over a `crew review`, or to choose its reader.
 - [Autonomous mode and notifications](autonomous.md) only when running unattended or beside other Architects.

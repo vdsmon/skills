@@ -30,12 +30,6 @@ Helpers of any kind push nothing and start no other agents. Settle yours before 
 - Honor stops immediately. Separate a decision awaiting approval from a pending prerequisite. Apply each verified answer and result once by ID and revision. Preserve healthy work and its wake. Keep chat-bound replies with their owner until transfer is verified.
 - Before retrying, inspect the dispatch **and** any job it launched. Orca can resume a quota-limited worker. Confirm settlement or `orca orchestration worker-stop --dispatch <id>` with a stopped receipt, account for partial outputs and spend, then replace only unfinished work. If uncertain, hold the retry. Silence proves nothing. Route new work back to a recovered primary without interrupting healthy workers.
 
-## Independent review
-
-From the coordinator's Orca workspace, `crew review` starts a fresh reader of a snapshot and returns its folder. Record it and end the turn. When Orca wakes you, run `crew review collect <folder>` and read the saved answer and any reminder. Exit 5 means wait for the next wake, including after a fenced quota fallback. Exit 3 means no eligible family remains. Hold the gate and tell Victor. On other errors inspect the receipt and dispatch before retrying. Use `crew review follow-up <folder> <question-file>` for a clarification, never as a second independent opinion.
-
-The command excludes the plan holder or the families in the diff's commit trailers. Add `--wrote <family>` for every other contributing family, including previous holders. Method and analysis reads need every writer named explicitly. `--wrote` and `--exclude` take a model family (`claude`, `gpt`, `gemini`) or an agent ID (`claude`, `codex`, `antigravity`). Use `--exclude` for a known unavailable or otherwise ineligible family. Never relax independence for quota. To override review defaults set `REVIEW_MODEL` for Codex, `REVIEW_CLAUDE_MODEL` or `REVIEW_ANTIGRAVITY_MODEL` and optionally `REVIEW_<AGENT>_EFFORT` with the agent in uppercase. Use the same overrides at collection for fallback. An agent is passed over when Orca lists no model for it and no override names one, or when its model comes from a writer's or excluded family.
-
 ## Workspaces
 
 Before creating a child or temporary project, record the purpose, need for isolation and retirement condition. Prefer private scratch for temporary data. Reuse the project where possible. Save host, path, revision and exact workspace or setup ID.

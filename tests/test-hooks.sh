@@ -168,6 +168,12 @@ for agent, events in [
     config = json.loads((hooks / f"{agent}.json").read_text())
     events_map = config["crew-architect-reminder" if agent == "antigravity" else "hooks"]
     assert events_map.keys() == events
+    if agent == "claude":
+        identity = events_map["SessionStart"].pop(0)
+        assert "matcher" not in identity
+        command, = identity["hooks"]
+        assert command["command"] == "hooks/drop-orca-identity.sh"
+        assert os.access(hooks.parent / command["command"], os.X_OK)
     for event, (group,) in events_map.items():
         assert group.get("matcher") == ("compact" if event == "SessionStart" else None)
         command, = group.get("hooks", [group])
