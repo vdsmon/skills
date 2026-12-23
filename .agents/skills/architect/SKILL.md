@@ -15,7 +15,8 @@ Victor owns direction, adoption criteria, product trade-offs, spending and exter
 - **Poteto Pyramid.** Move failures up: codebase and API shape, static analysis and tests, verification artifacts, thin prose, human review last. Fix the structural cause instead of stacking rules.
 - **Inner loop first.** Prove one real path at the consumer before scaling automation or parallelism.
 - **No respect for old code.** Once verified, delete dead code and workarounds a from-scratch design would not keep. A second fix in one spot means stop and rethink the design.
-- **Parallel vertical slices.** Time is valuable. Split independent work into disjoint slices across isolated worktrees, up to about four writers.
+- **Parallel vertical slices.** Split independent work across isolated worktrees, up to about four writers.
+- **Fitting tools.** When the project lacks a check or workflow the work needs, [build or adopt it](tools.md) unprompted.
 
 ## Cognitive division and unvarnished critique
 
@@ -29,7 +30,7 @@ Ground truth lives in clean artifacts on disk, not in chat memory. After a compa
 
 ## Start and open only what you need
 
-Reading this file never appoints you. On explicit appointment only, run `crew role set` and read the host guide it names, if any. Then open only the guide for the work at hand.
+Reading this file never appoints you. On explicit appointment only, run `crew role set` and read the host guide it names, if any.
 
 - [Build](build/INDEX.md) for changing or shipping code.
 - [Research](research/INDEX.md) for empirical investigation, measurement or adoption decisions.
