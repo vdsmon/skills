@@ -27,14 +27,6 @@ FAMILIES = {
 EFFORTS = ("low", "medium", "high", "xhigh", "max", "ultra", "persistent")
 
 
-def normalize_agent(name):
-    """The Orca agent behind a family or agent name."""
-    for family, (agent, _, _) in FAMILIES.items():
-        if name in (family, agent):
-            return agent
-    raise ValueError(f"'{name}' is not a model family: one of claude, gpt|codex, gemini|antigravity")
-
-
 def family_of(name):
     return next((family for family, (agent, _, _) in FAMILIES.items() if name in (family, agent)), None)
 
@@ -152,7 +144,7 @@ def choose(family, alias, preferred, model="", effort=""):
         if not found:
             return "", ""
         model = found["id"]
-    agent = normalize_agent(family)
+    agent = FAMILIES[family_of(family)][0]
     listed = next((entry for group in catalog if group.get("agent") == agent
                    for entry in group.get("models") or [] if entry["id"] == model), None)
     return model, effort or (choose_effort(efforts_of(listed), preferred) if listed else preferred)

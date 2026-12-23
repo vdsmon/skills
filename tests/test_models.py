@@ -68,9 +68,8 @@ class Models(unittest.TestCase):
     def test_family_and_agent_names(self):
         for name, agent in (("claude", "claude"), ("gpt", "codex"), ("codex", "codex"),
                             ("gemini", "antigravity"), ("antigravity", "antigravity")):
-            self.assertEqual(models.normalize_agent(name), agent)
-        with self.assertRaises(ValueError):
-            models.normalize_agent("mistral")
+            self.assertEqual(models.FAMILIES[models.family_of(name)][0], agent)
+        self.assertIsNone(models.family_of("mistral"))
         self.assertEqual(models.resolve("codex", "sol", CATALOG), {
             "family": "gpt", "agent": "codex", "alias": "sol", "id": "gpt-6.2-sol", "efforts": ["low", "high"]})
         self.assertIsNone(models.resolve("claude", "astra", CATALOG))
