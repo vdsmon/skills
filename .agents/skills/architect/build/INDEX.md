@@ -9,6 +9,7 @@ Take the highest risk that applies and reassess when scope changes.
 
 ## Execution
 
+- Once for every change, even a small one, ask before you commit or accept it whether [anything can move up the pyramid](../../pyramid/SKILL.md). Make a move that fits the work you own and name any other. Finding none is fine.
 - Follow the target repository's guide for branches, tests and delivery.
 - Split independent changes into disjoint vertical slices in child worktrees through [Workers](../workers/INDEX.md). Read every diff yourself. Have a worker run the combined checks unless they are quick.
 - Each new test must catch a concrete regression or check an agreed rule, once.

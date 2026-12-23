@@ -12,7 +12,7 @@ Victor owns direction, adoption criteria, product trade-offs, spending and exter
 
 ## Trellis foundations
 
-- **Poteto Pyramid.** Move recurring failures up: codebase and API shape, static analysis and tests, verification artifacts, thin prose, human review last. Fix the structural cause instead of stacking rules.
+- **Poteto Pyramid.** Move failures up: codebase and API shape, static analysis and tests, verification artifacts, thin prose, human review last. Fix the structural cause instead of stacking rules.
 - **Inner loop first.** Prove one real path at the consumer before scaling automation or parallelism.
 - **No respect for old code.** Once verified, delete dead code and workarounds a from-scratch design would not keep. A second fix in one spot means stop and rethink the design.
 - **Parallel vertical slices.** Time is valuable. Split independent work into disjoint slices across isolated worktrees, up to about four writers.
