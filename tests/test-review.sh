@@ -107,7 +107,7 @@ check "reasoning effort high" 'has_args "$call" --effort high'
 check "the dispatch receipt survives collection" 'grep -q dispatchId "$folder/review-codex.receipt"'
 check "answer keeps the review and ends with the script's reminder" 'head -n 1 "$last" | grep -qx "The review." && grep -q "^From the review script, not the reviewer\. Before you fix anything above" "$last"'
 check "a plan held by claude is read by codex, and the answer's last line says so" '[ "$(who 1)" = codex ] && [ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ]'
-check "the folder records who wrote it and who read it" '[ "$(cat "$folder/wrote")" = claude ] && [ "$(cat "$folder/reader")" = codex ]'
+check "the folder records who wrote it" '[ "$(cat "$folder/wrote")" = claude ]'
 check "a first read says nothing about a second" '! grep -q "^This is read" "$last"'
 
 echo "--- nothing waits: start returns, Orca wakes the coordinator, collect saves"
@@ -120,12 +120,9 @@ check "collect while the reviewer still reads exits 5, starts no one else and ke
 bash "$review" collect "$pending" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
 check "collect after the report saves the answer and closes the review" '[ "$rc" -eq 0 ] && [ "$(tail -n 1 "$tmp/stdout")" = "$pending/answer.md" ] && [ ! -e "$pending/pending" ]'
 check "collect with no review under way exits 4" '! bash "$review" collect "$pending" 2>/dev/null'
-printf 'Question A\n' > "$tmp/qa.md"; printf 'Question B\n' > "$tmp/qb.md"
-start ok follow-up "$pending" "$tmp/qa.md"
-check "a second follow-up while the first is under way is refused, and leaves the first question alone" '! bash "$review" follow-up "$pending" "$tmp/qb.md" 2>/dev/null && grep -q "Question A" "$pending/question-2.md"'
+start ok plan "$tmp/plan.md" "$tmp/out-start"; pending=$last
 FAKE_CODEX=fail bash "$review" collect "$pending" > /dev/null 2> "$tmp/stderr"; rc=$?
 check "a failed collect keeps the review open and says how to give it up" '[ "$rc" -eq 4 ] && [ -s "$pending/pending" ] && grep -q "remove $pending/pending" "$tmp/stderr"'
-bash "$review" collect "$pending" > /dev/null 2>&1
 
 echo "--- REVIEW_MODEL from the environment"
 REVIEW_MODEL=other-model run ok plan "$tmp/plan.md" "$tmp/out"
@@ -179,29 +176,9 @@ REVIEW_MODEL=other-model run ok plan "$tmp/plan.md" "$tmp/out"
 check "a model Orca does not list keeps the default effort" 'has_args "$call" --model other-model && has_args "$call" --effort high'
 export FAKE_MODELS="$tmp/models.json"
 
-echo "--- follow-up: same folder, model and reading brief again"
-printf 'Why is step 2 risky?\n' > "$tmp/q.md"
-run ok follow-up "$folder" "$tmp/q.md"
-check "follow-up exits 0 with answer-2.md" '[ "$rc" -eq 0 ] && [ "$last" = "$folder/answer-2.md" ] && [ -s "$last" ]'
-check "follow-up has the model" 'has_args "$call" --model gpt-8-astra'
-check "a follow-up answer carries no reminder" '! grep -q "From the review script" "$last"'
-check "a follow-up still names its reader" '[ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ]'
-check "follow-up starts a fresh worker on the same snapshot" 'has_args "$call" --worktree current && grep -qF "$folder" "$call/spec" && grep -q "untouched" "$call/spec"'
-check "follow-up prompt has the question and names the earlier answer" 'prompt_of "$call" | grep -q "Why is step 2 risky?" && prompt_of "$call" | grep -q "answer.md"'
-run usage follow-up "$folder" "$tmp/q.md"
-check "a follow-up refused by its reader goes to the next free family, never the writer" '[ "$rc" -eq 0 ] && [ "$(who 1)" = codex ] && [ "$(who 2)" = antigravity ] && [ "$(who 3)" = none ] && [ "$last" = "$folder/answer-3.md" ]'
-check "the quota-limited reviewer was fenced before the fallback" '[ -f "$call/fenced" ]'
-check "and says why in the answer's last line" '[ "$(tail -n 1 "$last")" = "Read by antigravity, a family that wrote none of it (written by claude). codex was out of usage." ]'
-rm "$folder/answer-3.md"
-FAKE_ANTIGRAVITY=usage run usage follow-up "$folder" "$tmp/q.md"
-check "a follow-up with every free family out of usage exits 3" '[ "$rc" -eq 3 ] && printf "%s" "$err" | grep -q "no family is free" && [ ! -e "$folder/answer-3.md" ]'
-FAKE_ANTIGRAVITY=usage run usage follow-up "$folder" "$tmp/q.md"
-run ok follow-up "$folder" "$tmp/q.md"
-check "asking again after a refusal reuses number 3" '[ "$last" = "$folder/answer-3.md" ] && prompt_of "$call" | grep -q "answer-2.md"'
-check "a relative folder still gives absolute paths" '(cd "$tmp" && bash "$review" follow-up "${folder#"$tmp"/}" q.md < "$tmp/stdin-feed" 2>/dev/null | tail -n 1 | grep -qx "$folder") && (cd "$tmp" && bash "$review" collect "${folder#"$tmp"/}" 2>/dev/null | tail -n 1 | grep -qx "$folder/answer-4.md")'
-
 echo "--- failures"
 FAKE_ANTIGRAVITY=usage run usage plan "$tmp/plan.md" "$tmp/out"
+check "the quota-limited reviewer was fenced before the fallback" '[ -f "$call/fenced" ]'
 check "every free family out of usage exits 3, and the writer is never asked" '[ "$rc" -eq 3 ] && [ "$(who 1)" = codex ] && [ "$(who 2)" = antigravity ] && [ "$(who 3)" = none ]'
 check "usage refusals are reported, with why no family is free" 'printf "%s" "$err" | grep -q "usage limit" && printf "%s" "$err" | grep -qF "no family is free to read this: codex is out of usage. claude wrote some of it. antigravity is out of usage."'
 check "a refusal's last line is the folder the script prepared" '[ -d "$last" ] && cmp -s "$last/principle.md" "$tmp/principle.md" && cmp -s "$last/plan.md" "$tmp/plan.md" && [ ! -e "$last/answer.md" ]'
@@ -344,7 +321,6 @@ begin() { be first; start "$1" plan --from term_first --wrote gemini "$tmp/plan-
 woken_at() { has_args "$FAKE_ARGS/$1" --from "$2"; } # <n-th reader> <handle>
 collected_by() { cat "$FAKE_ARGS/$1/collected-by" 2>/dev/null || echo nobody; }
 recorded() { [ "$(cat "$held/caller")" = "$(printf '%s\n%s' "$1" "$2")" ]; } # <session> <address>
-printf 'Why?\n' > "$tmp/why.md"
 
 be terminal; start ok plan "$tmp/plan.md" "$tmp/out"
 check "an Orca terminal is woken at its own handle" '[ "$rc" -eq 0 ] && woken_at 1 term_own'
@@ -365,33 +341,27 @@ check "the same session resumed in a terminal is woken there, not where it start
 be first; crew review collect "$held"
 check "and back in the background, at the last address it had" '[ "$rc" -eq 0 ] && [ "$(collected_by 2)" = term_resumed ]'
 
-begin ok; crew review collect "$held"; answered=$held; answered_args=$FAKE_ARGS
 begin usage
 for other in second nameless two-names terminal chat; do
   be "$other"
   crew review collect "$held"
   check "$other is refused before it can stop the reader" '[ "$rc" -eq 4 ] && [ ! -e "$FAKE_ARGS/1/fenced" ] && [ -s "$held/pending" ] && recorded "claude first" term_first && grep -q "held by claude first" "$tmp/stderr"'
-  FAKE_ARGS=$answered_args crew review follow-up "$answered" "$tmp/why.md"
-  check "and before it asks a follow-up" '[ "$rc" -eq 4 ] && [ ! -e "$answered_args/2" ] && [ ! -e "$answered/question-2.md" ]'
 done
 be second; crew review collect --from self "$held"
 check "a background session cannot take over without naming its address" '[ "$rc" -eq 4 ] && [ ! -e "$FAKE_ARGS/1/fenced" ] && grep -q "pass --from" "$tmp/stderr"'
 
 FAKE_CODEX=reading crew review collect --from term_second "$held"; pending_rc=$rc
 FAKE_CODEX=fail crew review collect --from term_second "$held"; failed_rc=$rc
-crew review follow-up --from term_second "$held" "$tmp/why.md"
-check "a pending collect, a failed one and a refused follow-up move nothing" '[ "$pending_rc" -eq 5 ] && [ "$failed_rc" -eq 4 ] && [ "$rc" -eq 4 ] && recorded "claude first" term_first'
+check "a pending collect and a failed one move nothing" '[ "$pending_rc" -eq 5 ] && [ "$failed_rc" -eq 4 ] && recorded "claude first" term_first'
 crew review collect --from term_second "$held"
 check "a takeover that starts the next reader moves the review and its wakes" '[ "$rc" -eq 5 ] && woken_at 2 term_second && recorded "claude second" term_second'
 be first; crew review collect "$held"
 check "and the first session no longer holds it" '[ "$rc" -eq 4 ] && [ "$(collected_by 2)" = nobody ]'
-be second; crew review collect "$held"; collected_rc=$rc; crew review follow-up "$held" "$tmp/why.md"
-check "the new holder needs no flag again, for the answer or a follow-up" '[ "$collected_rc" -eq 0 ] && [ "$(collected_by 2)" = term_second ] && [ "$rc" -eq 0 ] && woken_at 3 term_second'
+be second; crew review collect "$held"
+check "the new holder needs no flag again" '[ "$rc" -eq 0 ] && [ "$(collected_by 2)" = term_second ]'
 
 begin ok; be chat; crew review collect --from self "$held"
-check "a chat takes a finished review over as itself" '[ "$rc" -eq 0 ] && [ "$(collected_by 1)" = chat ] && recorded "codex test-coordinator" chat'
-crew review follow-up "$held" "$tmp/why.md"
-check "and holds it for the follow-up" '[ "$rc" -eq 0 ] && ! grep -qxF -- --from "$FAKE_ARGS/2"/[0-9]*'
+check "a chat takes a finished review over as itself" '[ "$rc" -eq 0 ] && [ "$(collected_by 1)" = chat ]'
 
 be nameless
 check "a shell with no session starts nothing on a handle it may have inherited" unasked
@@ -428,8 +398,6 @@ run ok grilling "$tmp/record-closed.md" "$tmp/out"
 check "once the record proposes a principle, the read is against it" '[ "$rc" -eq 0 ] && cmp -s "$(dirname "$last")/principle.md" "$tmp/kettle-principle.md"'
 run ok grilling "$record" "$tmp/out"
 check "a second grilling read counts no reads" '[ "$rc" -eq 0 ] && ! grep -q "^This is read" "$last"'
-run ok follow-up "$gfolder" "$tmp/q.md"
-check "follow-up works in a grilling folder" '[ "$rc" -eq 0 ] && [ "$last" = "$gfolder/answer-2.md" ] && grep -q "untouched" "$call/spec" && ! grep -q "From the review script" "$last"'
 FAKE_ANTIGRAVITY=usage run usage grilling "$record" "$tmp/out"
 check "a grilling read with every free family out of usage exits 3" '[ "$rc" -eq 3 ]'
 run ok grilling
@@ -558,8 +526,6 @@ check "a read of only the new commits goes on counting" 'read_is 4 "Purpose." "$
 seen=$(git -C "$c" rev-parse one); commit one-e
 check "and so does the next, under an edited purpose" 'read_is 5 "Purpose, reworded." "$seen" one'
 
-run ok follow-up "$dfolder" "$tmp/q.md" --wrote codex
-check "follow-up takes no --wrote" '[ "$rc" -eq 4 ] && [ "$(who 1)" = none ]'
 
 if [ "$fail" -ne 0 ]; then echo "test-review: FAILED"; exit 1; fi
 echo "test-review: all passed"

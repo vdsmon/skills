@@ -32,7 +32,7 @@ crew review method --wrote <family> <comparison.md> <evidence-file>
 crew review analysis --wrote <family> <comparison.md> <evidence-file>
 ```
 
-Repeat `--wrote` for every family that designed or wrote the material, the candidate included. One blind analysis is enough for an auditable comparison. [Collect the answer](../review.md) when Orca wakes you. For high stakes or noisy judgment get a second from another non-author family, on a fresh snapshot with `--exclude <first-reader-family>`. A follow-up never counts as an independent read. If no eligible family remains, hold the decision and take it to Victor. [Workers and scrutiny](../workers.md) covers models and effort.
+Repeat `--wrote` for every family that designed or wrote the material, the candidate included. One blind analysis is enough for an auditable comparison. [Collect the answer](../review.md) when Orca wakes you. For high stakes or noisy judgment get a second from another non-author family, on a fresh snapshot with `--exclude <first-reader-family>`. If no eligible family remains, hold the decision and take it to Victor. [Workers and scrutiny](../workers.md) covers models and effort.
 
 ## Interpret
 
