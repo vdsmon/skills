@@ -14,15 +14,14 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t
 export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1 ORCA_CLI_COMMAND="$here/fixtures/review-orca.py"
 unset REVIEW_MODEL REVIEW_CLAUDE_MODEL REVIEW_ANTIGRAVITY_MODEL REVIEW_CODEX_EFFORT REVIEW_CLAUDE_EFFORT REVIEW_ANTIGRAVITY_EFFORT
 
-be() { # <who>: this shell becomes that session. Any other name is a background Claude session with that id.
-  unset ORCA_AGENT_SESSION_ID CODEX_THREAD_ID ANTIGRAVITY_CONVERSATION_ID CLAUDE_CODE_SESSION_ID CLAUDE_JOB_DIR ORCA_PANE_KEY
-  export ORCA_TERMINAL_HANDLE=term_inherited
+be() { # <who>: this shell becomes that session. Any other name is a Claude session in its own terminal.
+  unset ORCA_AGENT_SESSION_ID CODEX_THREAD_ID ANTIGRAVITY_CONVERSATION_ID CLAUDE_CODE_SESSION_ID
+  export ORCA_TERMINAL_HANDLE="term_$1"
   case $1 in
     chat) export ORCA_AGENT_SESSION_ID=test-chat CODEX_THREAD_ID=test-coordinator ;;
     nameless) ;;
     two-names) export CODEX_THREAD_ID=inner CLAUDE_CODE_SESSION_ID=first ;;
-    resumed) export ORCA_TERMINAL_HANDLE=term_resumed CLAUDE_CODE_SESSION_ID=first ;; # "first", now in a terminal
-    *) export CLAUDE_JOB_DIR="$tmp/job" CLAUDE_CODE_SESSION_ID=$1 ORCA_PANE_KEY=inherited ;;
+    *) export CLAUDE_CODE_SESSION_ID=$1 ;;
   esac
 }
 # crew review <args...>, as bin/crew runs it: sets rc, last (stdout's last line) and err.
@@ -198,32 +197,32 @@ seen=$(git -C c rev-parse one); commit c one-d claude
 check "and so does the next" 'read_is 4 "Purpose." "$seen" one'
 
 echo "--- whose review it is, and where its wakes go"
-# begin <codex outcome>: the background session "first" starts a review that codex reads and claude can take on.
-begin() { be first; start "$1" plan --from term_first --wrote gemini unheld.md out; held=$last; }
+# begin <codex outcome>: the session "first" starts a review that codex reads and claude can take on.
+begin() { be first; start "$1" plan --wrote gemini unheld.md out; held=$last; }
 woken_at() { has_args "$1" --from "$2"; } # <n-th reader> <handle>
 collected_by() { cat "$FAKE_ARGS/$1/collected-by" 2>/dev/null || echo nobody; }
 untouched() { [ "$rc" -eq 4 ] && [ "$(collected_by 1)" = nobody ] && [ ! -e "$call/fenced" ] && [ -s "$held/pending" ]; }
 
 start ok plan plan.md out
 check "a chat is woken as itself, whatever handle it carries" '[ "$rc" -eq 0 ] && ! grep -qxF -- --from "$call/args"'
-be resumed; start ok plan plan.md out
-check "a terminal at its own handle" '[ "$rc" -eq 0 ] && woken_at 1 term_resumed'
-be first
-check "a background session starts nothing on an address it may have inherited" 'refused "pass --from" plan plan.md out && refused "pass --from" plan --from self plan.md out && ORCA_AGENT_SESSION_ID=other-chat refused "pass --from" plan plan.md out'
+begin ok
+check "a terminal at its own handle" '[ "$rc" -eq 0 ] && woken_at 1 term_first'
+unset ORCA_TERMINAL_HANDLE
+check "a shell that cannot tell its address has to name it" 'refused "pass --from <your terminal handle>" plan plan.md out && start ok plan --from term_given plan.md out && woken_at 1 term_given'
 
 begin ok; printed=$(sed -n 's/.*Then run: //p' stderr); eval "$printed"
 check "the command it prints, and gives the reader as subject, collects with no flag" '[ "$(sed -n "s/.*Review done, run //p" "$call/spec")" = "$printed" ] && [ "$rc" -eq 0 ] && [ "$(collected_by 1)" = term_first ]'
-begin usage; be resumed; crew review collect "$held"
-check "a session resumed in a terminal has the fallback wake it there" '[ "$rc" -eq 5 ] && woken_at 2 term_resumed'
+begin usage; ORCA_TERMINAL_HANDLE=term_resumed; crew review collect "$held"
+check "a session resumed in another terminal has the fallback wake it there" '[ "$rc" -eq 5 ] && woken_at 2 term_resumed'
 
 begin usage
 for other in second nameless two-names chat; do
   be "$other"; crew review collect "$held"
   check "$other is refused before it can stop the reader" 'untouched && said "held by claude first"'
 done
-be second; FAKE_CODEX=reading crew review collect --from term_second "$held"; be first; crew review collect "$held"
+be second; FAKE_CODEX=reading crew review collect --from self "$held"; be first; crew review collect "$held"
 check "a takeover of a pending review moves nothing" '[ "$rc" -eq 5 ] && woken_at 2 term_first'
-begin usage; be second; crew review collect --from term_second "$held"
+begin usage; be second; crew review collect --from self "$held"
 check "one that starts the next reader moves the review and its wakes" '[ "$rc" -eq 5 ] && woken_at 2 term_second'
 be first; crew review collect "$held"; first_rc=$rc; be second; crew review collect "$held"
 check "so the first session is refused and the second needs no flag" '[ "$first_rc" -eq 4 ] && [ "$rc" -eq 0 ] && [ "$(collected_by 2)" = term_second ]'

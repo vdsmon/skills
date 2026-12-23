@@ -2,14 +2,6 @@
   "hooks": {
     "SessionStart": [
       {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "hooks/drop-orca-identity.sh"
-          }
-        ]
-      },
-      {
         "matcher": "compact|fork",
         "hooks": [
           {

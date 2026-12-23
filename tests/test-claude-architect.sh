@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Runs the installed Claude Code through the architect role: the skill is found, only an explicit call appoints the
-# session, through the file the skill names, crew role set marks it, a compaction restores the role, and a fork hears that no role follows it. Also checks
-# which Orca identity a session's commands carry. The home is temporary and a local server stands in for the API, so no
+# session, through the file the skill names, crew role set marks it, a compaction restores the role, and a fork hears that no role follows it. The home is temporary and a local server stands in for the API, so no
 # real session, setting or paid call is involved.
 set -u
 command -v claude >/dev/null || { echo "skip: Claude Code is not installed"; exit 0; }
@@ -32,7 +31,7 @@ def check(name, passed):
 
 class Api(http.server.BaseHTTPRequestHandler):
     """Answers with text, except that a turn that brings the skill reads the role file it names and obeys the
-    appointment instruction in there, and that "whose terminal <n>", the n-th such prompt of a session, runs a command that tells."""
+    appointment instruction in there."""
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *args):
@@ -57,15 +56,12 @@ class Api(http.server.BaseHTTPRequestHandler):
         requests.append(request)
         seen = json.dumps(request["messages"])
         results = seen.count('"type": "tool_result"')
-        asked = re.findall(r"whose terminal (\d)", seen)
         command = None
         base = re.search(r"Base directory for this skill: ([^\\\s]+)", seen)
         if base and pointer in seen and not results:
             command = f"cat {base[1]}/architect.md"
         elif appointment in seen and results == 1:
             command = "crew role set"
-        elif asked and results < int(asked[-1]):
-            command = 'echo "runs as ${ORCA_TERMINAL_HANDLE:-nobody} in ${ORCA_PANE_KEY:-no pane}"'
         if request.get("tools") and command:
             stop, block = "tool_use", {"type": "tool_use", "id": f"toolu_{len(requests)}", "name": "Bash", "input": {}}
             delta = {"type": "input_json_delta",
@@ -107,10 +103,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
     marker = home / f"crew/roles/claude-{session}"
 
-    def turn(*args, **extra):
-        """The requests one turn made, each as text, with <extra> in Claude Code's environment."""
+    def turn(*args):
+        """The requests one turn made, each as text."""
         before = len(requests)
-        run = subprocess.run(["claude", "-p", *args], cwd=home / "work", env={**env, **extra}, stdin=subprocess.DEVNULL,
+        run = subprocess.run(["claude", "-p", *args], cwd=home / "work", env=env, stdin=subprocess.DEVNULL,
                              capture_output=True, text=True, timeout=60)
         if run.returncode:
             check(f"claude {args[-1]} exits 0: {(run.stdout + run.stderr).strip()[:300]}", False)
@@ -135,14 +131,6 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     fork = "66666666-7777-4888-8999-aaaaaaaaaaaa"
     forked = turn("--resume", session, "--fork-session", "--session-id", fork, "in the fork")[0]
     check("the first request of a fork says once that no role follows it", forked.count(notice) == 1)
-
-    background = "22222222-2222-4333-8444-555555555555"
-    ask = ("--allowedTools", "Bash", "--")
-    asked = turn("--session-id", background, *ask, "whose terminal 1", CLAUDE_JOB_DIR=str(home / "job"),
-                 ORCA_TERMINAL_HANDLE="term_inherited", ORCA_PANE_KEY="inherited")
-    check("a background session's commands drop the Orca identity it inherited", "runs as nobody in no pane" in asked[-1])
-    asked = turn("--resume", background, *ask, "whose terminal 2", ORCA_TERMINAL_HANDLE="term_own", ORCA_PANE_KEY="own")
-    check("and keep their own once it is resumed in a terminal", "runs as term_own in own" in asked[-1])
 
 print("all passed" if not fails else f"{fails} failed")
 sys.exit(bool(fails))

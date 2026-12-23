@@ -12,9 +12,6 @@ def option(name):
     return args[args.index(name) + 1]
 
 
-# Orca checks the caller's pane beside --from, so an inherited one is refused.
-if os.getenv("ORCA_PANE_KEY") == "inherited":
-    sys.exit("consumer_fenced")
 root = Path(os.environ["FAKE_ARGS"])
 assert option("--environment") == "local"
 MODELS = """{"claude": {"claude-opus-7-9": "high xhigh", "claude-opus-7-10": "high xhigh"},

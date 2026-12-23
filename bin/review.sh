@@ -22,7 +22,6 @@ set -u
 set -o pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-. "$here/orca-identity.sh"
 # The order a reviewer is picked in.
 FAMILIES="codex claude antigravity"
 PREMORTEM_FAMILIES="claude codex antigravity"
@@ -240,7 +239,7 @@ start_review() { # <folder> <order> <started> [<skipped> [<why>]]
       exit 4
     fi
     # Only now, so a refused or failed command never moves the review to another session.
-    printf '%s\n' "$caller" > "$folder/caller" || fail "cannot write $folder/caller"
+    printf '%s\n' "${caller%%$'\n'*}" > "$folder/caller" || fail "cannot write $folder/caller"
     set -- $ids
     printf 'fam=%s\ndispatch=%s\ntask=%s\nrun=%s\norder=%s\nskipped=%s\nwhy=%s\n' \
       "$fam" "$1" "$2" "$3" "$(echo $rest)" "$skipped" "$why" > "$folder/pending" \

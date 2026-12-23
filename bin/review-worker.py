@@ -48,22 +48,19 @@ def own_address():
 
 
 def resolve_caller(asked, folder=""):
-    """The session a command runs in and the address it acts from, one per line. The address is the --from it was given,
-    where "self" asks for this shell's own. Without one, only a known session may act, and in <folder> only the one that
-    holds the review: from this shell's own address, else from the one it recorded there."""
+    """The session a command runs in and the address where Orca wakes it, one per line. The address is this shell's
+    own unless --from named another. Without --from, where "self" asks for its own, only a known session may act, and
+    in <folder> only the one that holds the review."""
     session = own_session()
-    if asked:
-        address = own_address() if asked == "self" else asked
-    else:
-        holder, recorded, held = session, "", ""
+    if not asked:
+        holder, held = session, ""
         if folder:
             record = Path(folder, "caller")
-            holder, _, recorded = record.read_text().rstrip("\n").partition("\n") if record.is_file() else ("", "", "")
+            holder = record.read_text().strip() if record.is_file() else ""
             held = f"this review is held by {holder or 'no known session'}, and "
         if not session or session != holder:
-            raise ValueError(f"{held}this shell runs in {session or 'no known session'}. To act from here, pass --from self, "
-                             "or --from <your terminal handle> in a background Claude session")
-        address = own_address() or recorded
+            raise ValueError(f"{held}this shell runs in {session or 'no known session'}. To act from here, pass --from self")
+    address = own_address() if asked in ("", "self") else asked
     if not address:
         raise ValueError("pass --from <your terminal handle>: this shell cannot tell where Orca should wake it. Find "
                          "yours with orca terminal list --worktree current --json")
