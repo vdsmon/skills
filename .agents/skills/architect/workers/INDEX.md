@@ -5,9 +5,10 @@
 `crew model [family] [alias]` resolves current model IDs and efforts. Aliases are `claude` opus, fable, sonnet, haiku; `gpt` astra, sol, terra, luna; `gemini` neon, carbon, helium, hydrogen. Victor's session overrides win.
 
 - **Heavy implementation or deep refactor.** `claude opus`, or `gpt astra` for a well-bounded slice.
-- **Premortem.** `crew review premortem` attacks the premise from primary artifacts (code, notebooks, run outputs) before a big cycle or an open strategic question. Default `claude opus`.
+- **Premortem.** `crew review premortem` attacks the premise from primary artifacts (code, notebooks, run outputs) before a big cycle or an open strategic question. It picks `claude opus` first, or `gpt astra` when `--wrote` names Claude.
 - **Blind review.** `crew review diff|plan|grilling|method|analysis` with `--wrote <claude|gpt|gemini>` for each author. Only a non-author family reads.
-- **Bulk checks, quick probes, long waits.** `claude haiku`, `gpt sol` or `gemini hydrogen`.
+- **Bulk checks, quick probes.** `claude haiku`, `gpt luna` or `gemini hydrogen`.
+- **Waits, monitoring, health, heartbeats.** An [operational helper](../../builder/orca.md#operational-helpers).
 
 ## Effort
 
@@ -17,7 +18,8 @@
 
 ## Delegation
 
-- Do quick checks inline. Delegate only through Orca, following its orchestration guide and the [shared rules](../../builder/orca.md).
+- Delegate only through Orca, following its orchestration guide and the [shared rules](../../builder/orca.md).
+- Say in each builder's dispatch that it may start operational helpers. Orca's preamble forbids helpers the task does not allow.
 - Run independent reads in `current` and up to about four independent writers in `--worktree new-child`.
 - Keep display names, comments, status and PR links current. Use display names with Victor. Architect is unique per line of work; workers are builders, reviewers or adversaries, so name child worktrees after the slice or task, never "Architect".
 - Check exposed quota, never by probing models. Prefer subscriptions. Paid work needs approval for one measurement, then for the rest at measured cost.

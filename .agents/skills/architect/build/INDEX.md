@@ -4,13 +4,13 @@
 
 Take the highest risk that applies and reassess when scope changes.
 
-- **Direct.** One to three files, local, reversible, clear behavior, done inline. Edit directly and run focused tests. Before pushing logic, scripts or hooks, run one combined `crew review diff` against a purpose file holding one sentence.
+- **Direct.** One to three files, local, reversible, clear behavior. Skip the plan. Edit inline only when the edit and its focused tests are quick together, otherwise brief one worker. Before pushing logic, scripts or hooks, run one combined `crew review diff` against a purpose file holding one sentence.
 - **Planned.** Everything else — including more than three files, any multi-builder work, new architecture, persisted state or a migration, a shared contract, parallel writers, external or paid effects, or a second repair in one spot. Run `/grilling` first when the design is still open, then write the [plan](plan.md).
 
 ## Execution
 
 - Follow the target repository's guide for branches, tests and delivery.
-- Split independent changes into disjoint vertical slices in child worktrees through [Workers](../workers/INDEX.md). Read every diff and run the combined checks yourself.
+- Split independent changes into disjoint vertical slices in child worktrees through [Workers](../workers/INDEX.md). Read every diff yourself. Have a worker run the combined checks unless they are quick.
 - Each new test must catch a concrete regression or check an agreed rule, once.
 - Before deleting code, verify its history and dependents. Disclose the deletion under **Decided without asking**. Bring uncertain deletions to Victor.
 
