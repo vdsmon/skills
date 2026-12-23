@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run every offline check: scripts/check.py, the Python tests and tests/test-*.sh. Suites named
-# live-*.sh spend tokens and never run here. Runs all of them even when one fails, then exits 1 if any did.
+# Run every offline check: scripts/check.py, the Python tests and tests/test-*.sh. Runs all of them even when
+# one fails, then exits 1 if any did.
 #
 # Usage: scripts/test-offline.sh
 set -u
