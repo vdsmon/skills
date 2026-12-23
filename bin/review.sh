@@ -10,46 +10,15 @@
 #   crew review follow-up <folder> <question-file>
 #   crew review collect <folder>
 #
-# A review belongs to the harness session that started it. The folder's caller file records that session
-# and the Orca address its wakes go to, so the same session needs no flag again: its wakes go to the shell's
-# own address, or to the recorded one where the shell cannot tell. Any other session is refused until it takes
-# the review over with an address: --from self, or --from <handle> where the shell cannot tell its own. A shell
-# that names no session passes one every time, also to start. The record moves only when a command saves an answer or starts a reader for
-# the new holder.
+# .agents/skills/architect/workers/review.md says who may collect a review and how to name writers, readers, models
+# and efforts.
 #
-# A read is judged against the plan file's "## Principle" section. A grilling whose
-# principle is not proposed yet is read against "## What this is for", and a diff
-# with no plan takes a file that holds one sentence on what the change is for. A diff
-# also carries that file's "## Accepted trade-offs" section, so settled calls stay settled.
-#
-# A family is claude, gpt or gemini; the agents' own names, codex and antigravity, work too.
-#
-# Who wrote what it reads: for a plan or a grilling, the family in the plan file's
-# "Held by" line ("<family>" or "<agent> <id>"); for a diff, the "Agent:" trailer
-# of every commit in it, merges aside. --wrote adds a writer the file or the commits
-# do not show, and lets a diff hold commits with no trailer. The reviewer is the first
-# of codex, claude and antigravity that wrote none of it, is installed and is not out
-# of usage. Each reads as the newest Astra, Opus or Neon that crew model resolves, or as
-# $REVIEW_CODEX_MODEL (also $REVIEW_MODEL), $REVIEW_CLAUDE_MODEL or $REVIEW_ANTIGRAVITY_MODEL.
-# With neither it is passed over, and so is one whose model a writer's or excluded family made.
-# Claude reads at xhigh and the others at high, or at the closest effort the model lists;
-# $REVIEW_<AGENT>_EFFORT overrides that.
-#
-# Lab reads copy only a neutral comparison and one raw evidence file. A premortem copies
-# only the framing, and its reader, Claude first, opens the primary artifacts it points to.
-# Declare every writer of these with --wrote. --exclude also skips a family (e.g. the
-# first blind reader).
-# All initial reads make a fresh folder under <out-dir>, by default reviews/
-# beside their first file; follow-up asks again in one, the family that read it first
-# if it can. They start the reviewer and return at once, as Orca's orchestration guide
-# says: exit 0 with the folder as the last line. End your turn; Orca wakes you when the
-# reviewer reports. Then collect saves its report: exit 0 with the answer file as the
-# last line; the answer ends with a line naming the family that read it and any that
-# was out of usage. Exit 5: not yet, because the reviewer is still reading or ran out of
-# usage and the next family started; end your turn again. Exit 3: no family is free,
-# with why on stderr and the prepared folder as the last line. Exit 4: any other
-# failure, with the log tail on stderr. A plan, diff or grilling answer carries the
-# crew's reminder, which is not the reviewer's.
+# A read makes a fresh folder under <out-dir>, by default reviews/ beside its first file. Every command returns at
+# once, with what it made as the last line:
+#   0  the folder of a started review, or the saved answer from collect
+#   3  no family is free: the prepared folder, with why on stderr
+#   4  any other failure, with the log tail on stderr
+#   5  collect only: still reading, or out of usage and the next family started
 set -u
 set -o pipefail
 
