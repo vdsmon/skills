@@ -1,12 +1,12 @@
 ---
 name: feedback
-description: Applies Victor's feedback about the crew (the Architect, a builder, a review), a grilling, another skill or a `crew` script directly to the skills repository, from any session. An Opus worker makes the change, another model family reviews it, and a clean review ships it. Use when Victor gives feedback on any of these, or says yes to applying it.
+description: Applies Victor's feedback about the crew (the Architect, a builder, a review), a grilling, another skill or a `crew` script directly to the skills repository, from any session. An Opus worker makes the change, another model family reviews it, and it ships once a review leaves nothing to fix. Use when Victor gives feedback on any of these, or says yes to applying it.
 argument-hint: "[what should behave differently]"
 ---
 
 # Feedback
 
-Victor wants the crew or one of these skills to behave differently. Turn what just happened into one change to the `skills` repository and ship it. A clean review is the only gate: do not ask him to confirm the merge.
+Victor wants the crew or one of these skills to behave differently. Turn what just happened into one change to the `skills` repository and ship it. A review that leaves nothing to fix is the only gate: do not ask him to confirm the merge.
 
 **His words:** $ARGUMENTS
 
@@ -56,8 +56,10 @@ crew review diff <purpose-file> <worktree> origin/main <commit>
 
 The trailer already excludes Claude. Add `--wrote <your family>` when you are another family and your brief dictated the wording. [Collect the answer](../crew/review.md) on the wake.
 
-- **No blockers:** ship.
-- **A clear defect:** send it to the same worker and review again. [Weigh it first](../crew/build/INDEX.md#review-before-pushing).
+[Weigh each finding](../crew/build/INDEX.md#review-before-pushing) first.
+
+- **Nothing to fix:** ship, also when you declined every finding. Record each reason in the purpose file.
+- **A clear defect:** send it to the same worker and review again.
 - **A question of direction:** bring Victor only that decision, with your recommendation, and hold the change until he answers.
 
 ## 4. Ship

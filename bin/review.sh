@@ -200,7 +200,7 @@ add_reminder() { # <folder>
   fi
   n=$(count_reads "$folder")
   {
-    printf '\n---\n\nFrom the review script, not the reviewer. Before you fix anything above, write one line per blocker: was the failure ever seen or only constructed, where else does the same mechanism live, would the design built from scratch keep the fix. Then fix it, decline it in one line, or take it to Victor.\n'
+    printf '\n---\n\nFrom the review script, not the reviewer. Before you fix anything above, write one line per blocker: was the failure ever seen or only constructed, where else does the same mechanism live, would the design built from scratch keep the fix. Then fix it, decline it with its reason on record, or take it to Victor. If that leaves nothing to fix, review ends here: only a fix asks for another read.\n'
     [ "$n" -lt 2 ] || printf '\nThis is read %s of this change. A blocker on a spot you already fixed is a stop: change the design or drop the fix.\n' "$n"
   } >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
 }
