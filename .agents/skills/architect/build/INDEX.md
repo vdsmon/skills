@@ -17,6 +17,8 @@ Take the highest risk that applies and reassess when scope changes.
 
 ## Review before pushing
 
+Read `git diff --stat <base> <head>` first. For whatever grew most, cut it or know why it is worth keeping.
+
 Run `crew review diff <plan-or-purpose-file> <repo> <base> <head>` on the combined committed diff with a fresh reader from a family that wrote none of it. [Collect the answer](../workers/review.md) when Orca wakes you.
 
 Weigh every blocker before touching code. Was the failure seen or only constructed? Where else does the mechanism live? Would a from-scratch design keep the fix? Then fix it, decline it, or bring it to Victor in the reviewer's words.

@@ -10,6 +10,8 @@ HOST_SYNTAX = re.compile(r"(?:^|\s)!`[^`]+`|^```!|\$\{?CLAUDE_(?:SKILL_DIR|PLUGI
 DIRECT_SCRIPT = re.compile(r"\breview\.sh\b")
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
 ENTRY_LIMIT = 3500
+# Ratchets, a little above the size of the day. Raise one when the growth is worth it, lower it after a prune.
+SIZE_LIMITS = {"Markdown instructions": 185_000, "test code": 148_000}
 
 
 def prose(path):
@@ -39,6 +41,15 @@ def navigation():
     for entry in (ROOT / "AGENTS.md", role / "SKILL.md", *sorted(role.glob("*/INDEX.md"))):
         if entry.stat().st_size > ENTRY_LIMIT:
             yield f"{entry.relative_to(ROOT)} exceeds {ENTRY_LIMIT} bytes"
+    measured = {
+        "Markdown instructions": (ROOT / "AGENTS.md", *SKILLS.rglob("*.md"), *(ROOT / "bin").glob("*.md")),
+        "test code": (path for path in (ROOT / "tests").rglob("*") if path.suffix in (".py", ".sh")),
+    }
+    for kind, paths in measured.items():
+        size = sum(path.stat().st_size for path in paths)
+        if size > SIZE_LIMITS[kind]:
+            yield (f"{size:,} bytes of {kind}, over {SIZE_LIMITS[kind]:,}: cut some, or raise the limit "
+                   "in scripts/check.py and say why in the commit")
 
 
 def problems():
