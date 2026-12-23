@@ -21,7 +21,8 @@ suite() { # <name> <command...>
   shift
   ran=$((ran + 1))
   echo "=== $name"
-  "$@" || failed="$failed $name"
+  # The slowest suite takes about three minutes on a busy machine. A hung one has to fail, not hold the run.
+  timeout -k 10s 10m "$@" || failed="$failed $name"
   echo
 }
 
