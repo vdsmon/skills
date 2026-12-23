@@ -20,4 +20,4 @@ After pushing, run `./install` in the main checkout and follow any steps it prin
 
 ## Local checks
 
-`mise run test` checks layout, invocation rules, command references, links and file paths in every skill, entry sizes and the Python tests. For changes outside that coverage, run the relevant suite in `tests/`. Use `mise run test:all` for all offline suites. Live evals consume agent usage and run separately.
+`mise run test` checks layout, invocation rules, command references, links and file paths in every skill, entry sizes and the Python tests. For anything else run `scripts/test-offline.sh`, which runs every offline suite, or only those you name, in parallel with a deadline. Live evals consume agent usage and run separately.

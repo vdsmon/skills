@@ -10,5 +10,5 @@ depends = ["verify"]
 run = "python3 -B -m unittest discover -s tests"
 
 [tasks."test:all"]
-description = "Run the offline suites with a temporary home"
+description = "Run every offline suite in parallel"
 run = "scripts/test-offline.sh"
