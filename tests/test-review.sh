@@ -9,7 +9,7 @@ tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/review-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1
-unset REVIEW_MODEL REVIEW_CODEX_MODEL CODEX_HOME REVIEW_CLAUDE_MODEL REVIEW_ANTIGRAVITY_MODEL REVIEW_CODEX_EFFORT REVIEW_CLAUDE_EFFORT REVIEW_ANTIGRAVITY_EFFORT CLAUDE_JOB_DIR ORCA_TERMINAL_HANDLE CLAUDE_CODE_SESSION_ID ANTIGRAVITY_CONVERSATION_ID
+unset REVIEW_MODEL CODEX_HOME REVIEW_CLAUDE_MODEL REVIEW_ANTIGRAVITY_MODEL REVIEW_CODEX_EFFORT REVIEW_CLAUDE_EFFORT REVIEW_ANTIGRAVITY_EFFORT CLAUDE_JOB_DIR ORCA_TERMINAL_HANDLE CLAUDE_CODE_SESSION_ID ANTIGRAVITY_CONVERSATION_ID
 mkdir -p "$tmp/.codex"
 printf '%s' '{"models":[{"slug":"gpt-6.2-sol","visibility":"list"},{"slug":"gpt-6.2-astra","visibility":"list"},{"slug":"gpt-6.10-astra","visibility":"hide"},{"slug":"gpt-6-astra","visibility":"list"}]}' > "$tmp/.codex/models_cache.json"
 
@@ -131,8 +131,6 @@ echo "--- REVIEW_MODEL from the environment"
 REVIEW_MODEL=other-model run ok plan "$tmp/plan.md" "$tmp/out"
 check "REVIEW_MODEL overrides the model" 'has_args "$call" --model other-model'
 check "the same principle again is read 2, with the stop" 'grep -q "^This is read 2 of this change\. A blocker on a spot you already fixed is a stop" "$last"'
-REVIEW_CODEX_MODEL=codex-model run ok plan "$tmp/plan.md" "$tmp/out"
-check "REVIEW_CODEX_MODEL does too" 'has_args "$call" --model codex-model'
 export FAKE_MODELS=
 run ok plan "$tmp/plan.md" "$tmp/out"
 check "without Orca's list Codex reads as the newest Astra its cache shows" 'has_args "$call" --model gpt-6.2-astra'
@@ -149,7 +147,7 @@ check "no listed Neon or override never launches Antigravity" '[ "$rc" -eq 3 ] &
 run ok plan --exclude antigravity "$tmp/plan-unowned.md" "$tmp/out" --wrote codex
 check "nor Claude with no listed Opus" '[ "$rc" -eq 3 ] && [ "$(who 1)" = none ] && grep -qF "claude has no listed Opus or REVIEW_CLAUDE_MODEL." "$tmp/stderr"'
 FAKE_INSTALLED=codex run ok plan "$tmp/plan.md" "$tmp/out"
-check "no listed model or alternative leaves review blocked" '[ "$rc" -eq 3 ] && grep -q "no listed Astra" "$tmp/stderr"'
+check "no listed model or alternative leaves review blocked" '[ "$rc" -eq 3 ] && grep -qF "codex has no listed Astra or REVIEW_MODEL." "$tmp/stderr"'
 mv "$tmp/cache.bak" "$tmp/.codex/models_cache.json"
 export FAKE_MODELS="$tmp/models.json"
 FAKE_CLAUDE=usage run usage plan "$tmp/plan-unowned.md" "$tmp/out" --wrote codex

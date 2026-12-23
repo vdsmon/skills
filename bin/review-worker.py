@@ -129,9 +129,7 @@ def look(dispatch, run):
 
 def reader(family):
     """(model, the agent of the family that made it, effort) for a reader, each "" when unknown or not needed."""
-    model = os.environ.get(f"REVIEW_{family.upper()}_MODEL")
-    if family == "codex":
-        model = os.environ.get("REVIEW_MODEL") or model
+    model = os.environ.get("REVIEW_MODEL" if family == "codex" else f"REVIEW_{family.upper()}_MODEL")
     model, effort = choose(family, *READERS[family], model, os.environ.get(f"REVIEW_{family.upper()}_EFFORT"))
     return model, model_agent(model) or "", effort
 
