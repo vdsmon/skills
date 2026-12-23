@@ -12,7 +12,7 @@ Take the highest risk that applies and reassess when scope changes.
 - Follow the target repository's guide for branches, tests and delivery.
 - Split independent changes into disjoint vertical slices in child worktrees through [Workers](../workers/INDEX.md). Read every diff yourself. Have a worker run the combined checks unless they are quick.
 - Each new test must catch a concrete regression or check an agreed rule, once.
-- Before deleting code, verify its history and dependents. Disclose the deletion under **Decided without asking**. Bring uncertain deletions to Victor.
+- When the work touches something no longer needed, prove it and remove every trace with the [removal guide](../../prune/removal.md). Disclose the deletion under **Decided without asking** and bring uncertain ones to Victor. Leave unrelated leftovers alone. When they add up, suggest `/prune`, a sweep that only Victor starts.
 
 ## Review before pushing
 

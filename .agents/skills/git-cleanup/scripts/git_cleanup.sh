@@ -89,7 +89,7 @@ remove_worktree_dir() {
   # untracked files, or read-only files (content-addressed store blobs,
   # immutable caches) in read-only dirs that neither `git worktree remove`
   # nor plain `rm` can unlink. Restore write perms across the tree first,
-  # then nuke it; retry once for nested copies.
+  # then delete it; retry once for nested copies.
   if [[ -d "$wt" ]]; then
     chmod -R u+w "$wt" 2>/dev/null
     rm -rf "$wt" 2>/dev/null

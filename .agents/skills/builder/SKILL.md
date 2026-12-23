@@ -26,7 +26,7 @@ When the plan's design would work and you would simply have done it another way,
 
 ## Old code in your way
 
-Code and tests that are already there earn no respect for being there, whoever wrote them. When your item touches something a design built from scratch would not have, look up why it is there. If the record shows no case that really happened and nothing else relies on it, delete it and list it in your report. If you are not confident, leave it and propose the deletion in your report: the Architect decides. Outside what your item touches, report it and leave it.
+Code and tests that are already there earn no respect for being there, whoever wrote them. When your item touches something a design built from scratch would not have, follow the [removal guide](../prune/removal.md). When it is sure and every trace is inside your item, delete it and list it in your report. Otherwise leave it whole and propose the deletion in your report: the Architect decides. Outside what your item touches, report it and leave it. Never start a sweep.
 
 ## How we work
 
