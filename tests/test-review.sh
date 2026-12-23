@@ -548,9 +548,9 @@ read_is() {
 commit root; git -C "$c" checkout -q -b one; commit one-a; commit one-b
 check "a change starts at read 1" 'read_is 1 "Purpose." main one'
 check "an edited purpose does not restart the count" 'read_is 2 "Purpose, reworded." main one'
-git -C "$c" checkout -q main; commit landed; git -C "$c" checkout -q one; git -C "$c" rebase -q main
-git -C "$c" commit -q --amend -m "one-b, reworded" -m "Agent: claude"; commit one-c
-check "nor do a rebase, an amend and a fix" 'read_is 3 "Purpose." main one'
+git -C "$c" checkout -q main; commit landed; git -C "$c" checkout -q one
+git -C "$c" rebase -q -x 'git commit -q --amend -m reworded -m "Agent: claude"' main; commit one-c
+check "nor do a rebase that rewords every commit and a fix" '[ "$(git -C "$c" log --format=%s one | grep -c reworded)" = 2 ] && read_is 3 "Purpose." main one'
 git -C "$c" checkout -q -b two main; commit two-a
 check "a sibling branch with the same purpose starts its own" 'read_is 1 "Purpose." main two'
 git -C "$c" checkout -q -b both main; git -C "$c" merge -q --no-ff -m both one; git -C "$c" merge -q --no-ff -m both two

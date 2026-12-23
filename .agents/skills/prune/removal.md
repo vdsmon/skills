@@ -39,8 +39,9 @@ Measure use where a record exists: logs, session transcripts, the live process l
 
 A yes to remove something is not a yes to lose it. Saving a copy does not replace the owner's decision either. What restores it depends on where its only copy is:
 
-- **Tracked file.** A commit that stays reachable and holds its current content. Uncommitted edits to it are the next case.
-- **Stash, commits on no branch or tag that stays, uncommitted changes.** Committing the sweep saves none of these, and Git eventually collects what no ref reaches. Commit the changes in their own worktree on a detached HEAD (`git switch --detach`), so no branch moves, then give each stash or commit a ref: `git update-ref refs/pruned/<name> <sha> ""`. The empty last argument makes Git refuse a name that already holds a backup, so pick another. Restore a stash with `git stash apply --index refs/pruned/<name>`, anything else with `git branch <name> refs/pruned/<name>`.
+- **Tracked file.** A commit that stays reachable and holds its current content.
+- **Uncommitted changes.** Leave them and their worktree in place, and never add `--force` to a Git command that refuses because of them. Ask the owner whether to commit or discard them. A yes to remove the worktree does not answer that.
+- **Stash, or commits on no branch or tag that stays.** Committing the sweep saves neither, and Git eventually collects what no ref reaches. Give each stash or commit a ref: `git update-ref refs/pruned/<name> <sha> ""`. The empty last argument makes Git refuse a name that already holds a backup, so pick another. Restore a stash with `git stash apply --index refs/pruned/<name>`, anything else with `git branch <name> refs/pruned/<name>`.
 - **Ignored or other untracked file.** `git worktree remove` deletes ignored files without a warning. Read it, then move it to the Trash (`trash` on macOS).
 - **The repository itself.** Add the refs above, since a bundle leaves out older stashes without them. Then run `git bundle create <file outside it> --all`, and treat its untracked files as above.
 
