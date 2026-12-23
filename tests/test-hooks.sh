@@ -107,11 +107,8 @@ check "and marks nothing" test ! -e "$CREW_HOME/compacted/codex-s-typed"
 check "the next prompt in it gets nothing" test -z "$(cprompt s-typed "$tmp/plain.jsonl")"
 
 echo "--- remind-architect, Antigravity"
-agy() { # conversation, [invocation number], [transcript]
-  local event
-  event=$(input antigravity-pre-invocation.json "$1" "" "$work" "${2:-0}" |
-    python3 -c 'import json, sys; event = json.load(sys.stdin); event["transcriptPath"] = sys.argv[1]; print(json.dumps(event))' "${3:-$tmp/absent.jsonl}")
-  bash "$hooks/remind-architect.sh" <<<"$event"
+agy() { # conversation, [invocation number]
+  input antigravity-pre-invocation.json "$1" "" "$work" "${2:-0}" | bash "$hooks/remind-architect.sh"
 }
 reminder() { python3 -c 'import json, sys; sys.stdout.write(json.load(sys.stdin)["injectSteps"][0]["systemMessage"]["systemMessage"])'; }
 line="You are the architect on Victor's crew; if the role text is no longer in front of you, re-read it: $skill"
@@ -128,19 +125,6 @@ check "a Codex architect's conversation id gets {}: only Antigravity's marker co
 check "the off switch gives {}" test "$(CREW_KEEP_ARCHITECT=0 agy c2cb-ag)" = '{}'
 check "no input gives {}" test "$(bash "$hooks/remind-architect.sh" </dev/null)" = '{}'
 check "the log holds one delivery" test "$(grep -c ' remind-architect ' "$log")" = 1
-
-echo "--- context check, Antigravity"
-# Steps with the token fields Antigravity writes to its transcript.
-step() { printf '{"step_index":%d,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","input_tokens":%d,"cache_read_tokens":%d,"output_tokens":500}\n' "$@"; }
-{ step 1 30000 0; step 2 5000 385000; } >"$tmp/below.jsonl"
-{ step 1 30000 0; step 2 5000 415000; } >"$tmp/above.jsonl"
-check "below 400k tokens the reminder is the role line alone" test "$(agy c2cb-ag 0 "$tmp/below.jsonl" | reminder)" = "<crew-architect>$line</crew-architect>"
-rm -f "$log"
-out=$(agy c2cb-ag 0 "$tmp/above.jsonl" | reminder)
-check "above 400k input and cached tokens the role line still comes first" test "$(head -n 1 <<<"$out")" = "<crew-architect>$line"
-check "and one suggestion line follows it inside the tag" bash -c '[[ $(wc -l <<<"$1") -eq 2 && $(tail -n 1 <<<"$1") == "Context check: ~"*"k tokens"*"</crew-architect>" ]]' _ "$out"
-check "the log carries the suggestion" grep -q '^  Context check: ' "$log"
-check "a later model call in the same turn stays {} above the threshold" test "$(agy c2cb-ag 1 "$tmp/above.jsonl")" = '{}'
 
 echo "--- one session id on two hosts"
 mark claude switch

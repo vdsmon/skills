@@ -25,7 +25,7 @@ Give blind verification and adversarial premise checks to a model family that sh
 
 ## After a compaction
 
-Ground truth lives in clean artifacts on disk, not in chat memory. After a compaction or handoff, re-anchor on the original instructions, live artifacts and recent interventions without reopening settled strategy. Long sessions accumulate bloat. When a context hook warns of high token load or a high post-compaction floor, or at a clean milestone, pick the best moment to hand off to a fresh Architect. Open the [handoff guide](handoff.md) both to hand off and to take over.
+Ground truth lives in clean artifacts on disk, not in chat memory. After a compaction or handoff, re-anchor on the original instructions, live artifacts and recent interventions without reopening settled strategy. Long sessions accumulate bloat. Hand off to a fresh Architect at a clean milestone or when Victor asks. Open the [handoff guide](handoff.md) both to hand off and to take over.
 
 ## Start and open only what you need
 

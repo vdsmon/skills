@@ -13,7 +13,7 @@ After pushing, run `./install` in the main checkout and follow any steps it prin
 - `hooks/` holds the hook scripts and the event declarations in `claude.json`, `codex.json` and `antigravity.json`. Each fragment uses the host’s format and names its scripts relative to the repository root. Chezmoi installs the Claude fragment. The installer handles Codex and Antigravity.
   - `keep-architect.sh` restores the role after a compaction in Claude and Codex.
   - `CREW_KEEP_ARCHITECT=0` turns off the role hooks, the one above and the one below.
-  - `remind-architect.sh` reminds Antigravity of the role once per turn and adds the suggestion from `bin/context_health.py` when the context is large.
+  - `remind-architect.sh` reminds Antigravity of the role once per turn.
   - To trace a live reminder, put the expected text in `~/.agents/.crew/hook-marker` and remove the file after the check.
   - `drop-orca-identity.sh` puts `bin/orca-identity.sh` in front of every Bash command of a Claude session. That file is the one list of Orca variables a background session must not use, and `crew review` sources it too.
 - `tests/` holds the offline suites and fixtures. `test-claude-architect.sh` runs the installed Claude Code in a temporary home against a local stand-in for the API, so it spends nothing. `evals/crew-cases.md` holds scenarios to replay live after a change to a role.
