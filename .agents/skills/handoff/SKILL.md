@@ -65,7 +65,7 @@ It writes `<state-dir>/HANDOFF.md` with the git baseline embedded and the sectio
 - **Next step:** the first action of the next session, with the file or command to touch first; when Pending holds items awaiting a yes, asking the user about them comes first.
 - **Resume prompt:** the first message of the next session. It names this file.
 
-If your system prompt names a memory directory, use its format to save only preferences or standing instructions the user gave about how you should work. Keep project state in `HANDOFF.md`. Record Revelo facts (people, owners, projects, IDs, run status) in `revelo-kb` when available. If it is unavailable, `HANDOFF.md` keeps those facts for the next session.
+If your system prompt names a memory directory, use its format to save only preferences or standing instructions the user gave about how you should work. Keep project state in `HANDOFF.md`. Record a company's facts (people, owners, projects, IDs, run status) in that company's knowledge base only when the user's settings or instructions already let you write there without asking. Otherwise `HANDOFF.md` keeps them for the next session.
 
 ### 4. Hand over
 

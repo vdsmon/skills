@@ -55,7 +55,7 @@ Follow **Save and tidy** in the audit reference. In propose mode, list the actio
 - **Write a note or diary entry** for chat-only decisions, in the file the project already keeps for them. Don't invent a new doc.
 - **Capture background output:** read a finished task, summarize it into the note or the compact message before the buffer is useless.
 - **Save a memory** only for preferences or standing instructions the user gave about how you should work, if your system prompt names a memory directory.
-- **Record Revelo facts** (people, owners, projects, IDs, run status) in `revelo-kb` when available. If it is unavailable, keep them in the existing project note or, if there is none, in the compact message or report.
+- **Record a company's facts** (people, owners, projects, IDs, run status) in that company's knowledge base only when the user's settings or instructions already let you write there without asking. Otherwise keep them in the existing project note or, if there is none, in the compact message or report.
 
 Name still-needed tasks and schedules by ID in the compact message so the next turn recognizes their notifications. Put the open thread in the compact message and the next move in the follow-up.
 
