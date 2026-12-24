@@ -2,7 +2,7 @@
 """Run a job in a process of its own, so that nothing that ends its caller or its watch ends the job.
 
   crew job start <command> [<argument>...]  print the job's folder; for a compound command: sh -c '<a> && <b>'
-  crew job wait <folder>                    end with the job's exit status, or say that it was killed without one
+  crew job wait <folder>                    print the job's exit status and end with it, or say that it was killed without one
 
 The folder holds the job's pid, its log and, once it ends, its status.
 """
@@ -43,7 +43,9 @@ def wait(folder):
     if not status.exists():
         print(f"crew job: killed without an exit status. Log: {folder}/log", file=sys.stderr)
         return 1
-    return int(status.read_text())
+    code = int(status.read_text())
+    print(f"crew job: ended with exit status {code}")  # Tells the job's own 124 or 137 from those of a timeout around this watch.
+    return code
 
 
 def main(args):

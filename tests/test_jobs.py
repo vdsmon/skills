@@ -18,7 +18,8 @@ class Jobs(unittest.TestCase):
         return Path(subprocess.check_output(command, env=self.env, text=True).strip())
 
     def ends_with_7(self, folder):
-        self.assertEqual(subprocess.call([CREW, "job", "wait", folder], timeout=30), 7)
+        watch = subprocess.run([CREW, "job", "wait", folder], capture_output=True, text=True, timeout=30)
+        self.assertEqual((watch.returncode, watch.stdout), (7, "crew job: ended with exit status 7\n"))
 
     def test_compound_command(self):
         folder = self.start("echo one && exit 7")
@@ -32,7 +33,7 @@ class Jobs(unittest.TestCase):
         self.ends_with_7(self.start("exit 7"))
 
     def test_kill_of_the_starting_group(self):
-        script = f"{CREW} job start sh -c 'sleep 2; exit 7'; sleep 60"
+        script = f"'{CREW}' job start sh -c 'sleep 2; exit 7'; sleep 60"
         with subprocess.Popen(script, shell=True, env=self.env, stdout=subprocess.PIPE, start_new_session=True) as caller:
             folder = caller.stdout.readline().strip()
             os.killpg(caller.pid, signal.SIGKILL)
