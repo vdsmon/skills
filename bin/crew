@@ -30,8 +30,8 @@ command = sys.argv[1] if len(sys.argv) > 1 else None
 if command == "root":
     print(root)
 else:
-    scripts = {"role": "roles.py", "model": "models.py", "review": "review.sh"}
+    scripts = {"role": "roles.py", "model": "models.py", "review": "review.sh", "job": "jobs.py"}
     if command not in scripts:
-        sys.exit("usage: crew {root|role|model|review} [arguments...]")
+        sys.exit("usage: crew {root|role|model|review|job} [arguments...]")
     script = launcher.parent / scripts[command]
     os.execv(script, [str(script), *sys.argv[2:]])
