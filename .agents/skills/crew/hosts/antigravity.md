@@ -1,5 +1,5 @@
 # Antigravity host
 
-A PreInvocation hook reminds you of the role on each turn.
+A PreInvocation hook names your role and mission files on each turn. Nothing restores their text after a compaction, so read both again when it is no longer in front of you.
 
-Any Antigravity background task holds your turn here, whether a shell command or a `schedule` timer. Give long runs, waits and timed checks, such as a batch or PR checks, to an [operational helper](../orca.md#operational-helpers), then end your turn.
+Any background task holds your turn here, whether a shell command or a `schedule` timer. Give [long jobs](../orca.md#long-jobs), waits and timed checks to a Helper, then end your turn.

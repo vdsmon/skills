@@ -1,6 +1,6 @@
 ---
 name: feedback
-description: Applies Victor's feedback about the crew (the Architect, a builder, a review), a grilling, another skill or a `crew` script directly to the skills repository, from any session. An Opus worker makes the change, another model family reviews it, and it ships once a review leaves nothing to fix. Use when Victor gives feedback on any of these, or says yes to applying it.
+description: Applies Victor's feedback about the crew (the Architect, a Driver, a Worker, a review), a grilling, another skill or a `crew` script directly to the skills repository, from any session. An Opus worker makes the change, another model family reviews it, and it ships once a review leaves nothing to fix. Use when Victor gives feedback on any of these, or says yes to applying it.
 argument-hint: "[what should behave differently]"
 ---
 

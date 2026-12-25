@@ -4,11 +4,11 @@ The plan must obey this principle:
 
 {{PRINCIPLE}}
 
-Builders are briefed mechanically: each brief is one "Work" entry with the plan's purpose, principle and "The ladder" section, followed by its "Every brief" section, word for word. What those texts say is what gets built.
+Workers are briefed mechanically: each brief is one "Work" entry with the plan's purpose, principle and "The ladder" section, followed by its "Every brief" section, word for word. What those texts say is what gets built.
 
 Judge the plan against its principle. For each objection give a concrete failure: the situation, and the wrong thing that then happens. Look hardest at:
 
-- a sentence that says more than its author can mean, where a builder who follows it faithfully builds the wrong thing;
+- a sentence that says more than its author can mean, where a Worker who follows it faithfully builds the wrong thing;
 - two decisions, or a decision and a work item, that contradict each other;
 - a work item that cannot be built as written, or whose "done when" can pass while the thing does not work;
 - a role that ends up judging its own work, or a decision nobody is named for;

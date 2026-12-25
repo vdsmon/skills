@@ -7,14 +7,14 @@ After pushing, run `./install` in the main checkout and follow any steps it prin
 ## Layout
 
 - `.agents/skills/` holds one folder per skill. Give each skill a unique frontmatter name and write its prompt in portable Markdown. Refer to its helper scripts relative to the skill directory. A user-only skill needs both `disable-model-invocation: true` and `agents/openai.yaml` with `policy.allow_implicit_invocation: false`.
-- `.agents/skills/crew/` is the Architect and the workers it opens for a job. `SKILL.md` sends each to its file, `builder.md` or `architect.md`, the role the hooks restore. `scripts/check.py` caps the entry files and this guide at 3,500 bytes, so move detail to a linked guide instead of raising the cap. It also limits the total size of the Markdown instructions and of the test code. The Architect may raise a limit with the reason in the commit, and lowers it after a prune.
-- `bin/crew` runs the shared commands. `crew role set` marks the session as the architect and prints its role file and host guide. `crew model` resolves current model IDs and efforts. `crew job` runs a long command detached and waits for it. `crew review` runs independent reads: `premortem` attacks the premise from primary artifacts before a big cycle, `plan`, `grilling` and `diff` read engineering work, and `method` and `analysis` are blind research reads. After Orca delivers a review, run `crew review collect <folder>` and read the saved answer. Keep a command’s implementation and review prompts in `bin/`.
-- The [shared Orca guide](.agents/skills/crew/orca.md) covers execution, resumption and quota fallback. `bin/roles.py` reads the session's role marker for the hooks.
+- `.agents/skills/crew/` is the Architect, its Drivers, Workers and Helpers. `SKILL.md` sends each session to its file. Every rule has one home there and the other files link to it. `scripts/check.py` caps the entry files and this guide at 3,500 bytes, so move detail to a linked guide instead of raising the cap. It also limits the total size of the Markdown instructions and of the test code. The Architect may raise a limit with the reason in the commit, and lowers it after a prune.
+- `bin/crew` runs the shared commands. `crew role set` gives the session the role of Architect or Driver with its mission file, and names what to read. `crew model` resolves current model IDs and efforts. `crew job` runs a long command detached and watches it for its end or a stall. `crew review` runs independent reads: `premortem` attacks the premise from primary artifacts before a big cycle, `plan`, `grilling` and `diff` read engineering work, and `method` and `analysis` are blind research reads. Keep a command’s implementation and review prompts in `bin/`.
+- `bin/roles.py` keeps the session's role marker and puts together what the hooks deliver.
 - `hooks/` holds the hook scripts and the event declarations in `claude.json`, `codex.json` and `antigravity.json`. Each fragment uses the host’s format and names its scripts relative to the repository root. Chezmoi installs the Claude fragment. The installer handles Codex and Antigravity.
-  - `keep-architect.sh` restores the role after a compaction in Claude and Codex, and tells a Claude fork that the role did not follow it.
-  - `CREW_KEEP_ARCHITECT=0` turns off both role hooks, this one and the next.
-  - `remind-architect.sh` reminds Antigravity of the role once per turn.
-- `tests/` holds the offline suites and fixtures. `test-claude-architect.sh` runs the installed Claude Code in a temporary home against a local stand-in for the API, so it spends nothing. `evals/crew-cases.md` holds scenarios to replay live after a change to a role.
+  - `keep-role.sh` restores the role and its mission after a compaction in Claude and Codex, and tells a Claude fork that the role did not follow it.
+  - `remind-role.sh` reminds Antigravity of both once per turn.
+  - `CREW_KEEP_ROLE=0` turns off both.
+- `tests/` holds the offline suites and fixtures. `test-claude-roles.sh` runs the installed Claude Code in a temporary home against a local stand-in for the API, so it spends nothing. `evals/crew-cases.md` holds scenarios to replay live after a change to a role.
 
 ## Local checks
 

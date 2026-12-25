@@ -21,7 +21,7 @@ Interpret the map within its scope. Cycles are groups of explicitly imported mod
 
 ## 2. Choose the audit
 
-Dispatch through Orca, following the crew's [delegation rules](../crew/workers.md#delegation) and [worker lifecycle](../crew/orca.md). Resolve each model below with `crew model`. Put the revision, owned scope, caller boundaries, scratch output path, read-only rules and evidence standard in each brief. Each worker owns a distinct report.
+Dispatch through Orca, following the crew's [delegation rules](../crew/delegation.md) and [Orca guide](../crew/orca.md). Resolve each model below with `crew model`. Put the revision, owned scope, caller boundaries, scratch output path, read-only rules and evidence standard in each brief. Each worker owns a distinct report.
 
 **Focused dual lens.** Use for one subsystem around 25k LOC or less, or around 120 Python files or fewer when LOC is unavailable. Count extensionless tools in the LOC budget. Start two independent readers together in the current workspace.
 

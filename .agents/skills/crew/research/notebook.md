@@ -1,20 +1,19 @@
 # Lean notebook
 
-Keep one notebook per question in `~/.agents/lab/<name>/notebook.md`, or in the project's tracker when it has one. Only the Architect writes it. It has two parts.
+Keep one notebook per question in `~/.agents/lab/<name>/notebook.md`, or in the project's tracker when it has one. Only the owner of the question writes it, the Architect or the Driver whose front it is. Limits and permissions live in the [mission record](../mission.md#record) or the Driver's brief, and what runs now in Orca, Git and the jobs. Copy neither here, because a copy goes stale.
 
 ## Living state
 
-About 15 lines at the top, updated in place. A fresh Architect should be able to continue from these alone.
+About 10 lines at the top, updated in place. A successor should understand the question from these alone.
 
 ```
 # <question as a kebab-case name>
 
 - Question: <one sentence>, and the decision it changes: <which>
-- Criteria and floors: <consumer measure, denominator, floors; mark each provisional one>
-- Limits: <budget, spent so far, what still needs Victor's approval>
+- Measure: <consumer measure, denominator, floors; mark each provisional one>
 - Proven: <fact, count, link to raw evidence>
 - Open now: <the one decision being worked on>
-- Next check: <what runs, what each result leads to, open workers and their wake>
+- Next check: <what it tests, and what each result leads to>
 ```
 
 ## Decision log

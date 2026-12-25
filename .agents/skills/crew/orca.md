@@ -1,49 +1,51 @@
 # Working with Orca
 
-Do quick checks inline. Use only Orca for crew delegation on every host, including helpers and reviews. Follow Orca's orchestration guide and your dispatch on how its commands work. Whom to start, how many, when and with what limits comes from the crew, even where that guide says otherwise. Its "about 4 at once" sizes one start command: start the next group right after, without waiting for a return. An Orca chat carries its own identity, so pass `--from` only when the dispatch does. If Orca is unavailable, name the blocked delegation and continue independent inline work.
+For every role, on every host. Delegate only through Orca, reviews and helpers included. Its orchestration guide and your dispatch say how the commands work. Whom to start, how many and with what limits comes from the crew, even where that guide differs. Its "about 4 at once" sizes one start command: start the next group right after it. Pass `--from` only when your dispatch does. If Orca is unavailable, name the blocked delegation and continue independent work inline.
 
 ## Dispatch
 
-Check current subscription usage when exposed, before dispatch or fallback. Missing or stale data means unknown. Never launch a model just to test quota. Prefer subscriptions and keep the most expensive model out of bulk work. Paid work needs scoped approval for one measurement first, then approval for the remainder at measured cost.
+- **Usage.** Check `orca account list --json` before a dispatch or fallback. Missing or stale data means unknown. Never launch a model just to test quota. Normal usage leaves room for Victor's other sessions on the same subscription. Only [Full Send](mission.md#protocols) may run one dry.
+- **Paid work.** It needs Victor's approval for one measurement first, then for the remainder at the measured cost.
+- **Workspace.** Independent reads share the current one. Each independent writer gets its own with `--worktree new-child`. Reuse your Run.
 
-Match the model and reasoning effort to observed capability, cost, uncertainty and consequences of error. Resolve model IDs with `crew model <family> <alias>`. Keep independent reads in the current workspace. Isolate independent writers with `--worktree new-child`. Give each worker one outcome, a brief path, inputs, write scope, limits and what to return. Record Run, dispatch, workspace and expected wake in the existing record. Reuse the Run. On Codex, use the installation's hook trust decision. Report a real trust prompt with the session that needs `/hooks`.
+End the turn when only a confirmed wake remains. Never poll Orca, by hand or by script, for mail or for a worker's status: Orca wakes you, and a script that reads your mail hides it from you. The pull request card in the chat is for Victor and does not wake you.
 
-End the turn when only a confirmed wake remains. Never poll Orca, by hand or by script, for mail or for a worker's status: Orca wakes you, and a script that reads your mail hides it from you. This holds for everyone, helpers included. To follow a job that cannot wake you, use an [operational helper](#operational-helpers) instead of checking it yourself. The pull request card in the opening chat is for Victor and does not wake you.
+## Long jobs
+
+Every job that outlasts your turn has one named watcher, who will notice its end, its failure and a stall. Waiting only for the exit misses a job that hangs.
+
+Start it with `crew job start <command>` (a compound one as `sh -c '...'`), which gives it a process of its own, and watch it with `crew job wait <folder> --stall <minutes>`, set from how often it writes to its log. The wait ends with the job's own exit status, or with 75 when the log has not grown for that long, and then leaves the job running. Look before you act on a 75: buffered output or a machine that slept also looks like a stall. If the job is healthy, watch again with a larger number.
+
+The watcher is a background command on a host that wakes you from one, as Claude Code does. Otherwise, or when someone must read what comes back, it is a Helper.
 
 ## Operational helpers
 
-An operational helper is a small Orca worker that runs or watches one thing so its caller stays free: a long command, a wait, a monitor, a health check or the heartbeat of a long job. The Architect may start one when needed, and a worker when its dispatch allows it.
+A Helper is a small Orca worker that runs or watches one thing so its caller stays free. The Architect or a Driver starts one when needed, a Worker when its dispatch allows it. Related signals go to one Helper.
 
-- **Need.** When the host wakes you from a background command, as Claude Code does, use that for a plain wait such as `gh pr checks <n> --watch`. Start a helper when a wait would hold your turn or someone must read what comes back. Give related signals to one helper.
 - **Model.** The lightest that can do it, at low effort: `claude haiku` or `gpt luna`, else `gemini hydrogen`. A model Victor or the brief names wins.
-- **Brief.** Name the job, what counts as healthy, the end condition, a deadline and the exact observer command.
-- **Observer.** Watch the job from a separate process, so that ending the watch never touches the job. Run every observer under the deadline, with its output in a file, as in `timeout -k 30s 15m gh pr checks <n> --watch > <file>`. Exit 124 means the deadline came first, and 137 that the observer also had to be killed for not stopping, unless `crew job wait` printed that status as the job's own. When the job exposes only a state to read, such as a progress counter, the observer is a loop inside one command. It is spaced to match how fast the job moves and also exits when progress stalls for the time the brief sets. Never spend one model turn per check.
-- **Long command.** When the helper must also start the job, it starts the brief's exact command with `crew job start`, then observes it with `crew job wait`. Never put the job itself under `timeout`, which would kill it.
-- **Report.** It stays silent while healthy, except for passive `task-update` notes. It sends one `worker_done` with the evidence at the end condition, the first anomaly or the deadline, and that wakes you. At the deadline, forced or not, it gives the last state it saw, when it saw it and how to find the job, and says that the state since then is unknown. Watching longer is a new decision, never an automatic renewal.
-- **Limits.** It runs only what the brief names, and the only thing it may end is its own observer. Repairs, retries, stopping the job and approvals stay with the caller.
-
-Helpers of any kind push nothing and start no other agents. Settle yours before you report your own work done.
+- **Brief.** Name the job, what counts as healthy, the end condition, a deadline and the exact command to run or observe with.
+- **Observer.** A process apart from the job, so that ending the watch never touches it. Only the observer runs under the deadline, with its output in a file: `timeout -k 30s 15m gh pr checks <n> --watch > <file>`. Exit 124 or 137 comes from that `timeout`, unless `crew job wait` printed it as the job's own. When there is only a state to read, such as a progress counter, the observer is a loop inside one command, spaced to match how fast the job moves, that also exits when progress stalls. Never spend one model turn per check.
+- **Report.** Stay silent while healthy. Send one `worker_done` with the evidence at the end condition, the first anomaly or the deadline. At the deadline give the last state seen, when, and how to find the job, and say that the state since then is unknown. Watching longer is a new decision.
+- **Limits.** Run only what the brief names, end only your own observer, push nothing and start no other agents. Repairs, retries, stopping the job and approvals stay with the caller, who settles its Helpers before reporting.
 
 ## Resume
 
-- On wake, compaction or handoff, compare original instructions and newer interventions with live commits, artifacts, workers, messages, gates and remaining limits. On routine wakes check only changes. A summary, role, receipt or available worker never grants permission.
-- Honor stops immediately. Separate a decision awaiting approval from a pending prerequisite. Apply each verified answer and result once by ID and revision. Preserve healthy work and its wake. Keep chat-bound replies with their owner until transfer is verified.
-- Before retrying, inspect the dispatch **and** any job it launched. Orca can resume a quota-limited worker. Confirm settlement or `orca orchestration worker-stop --dispatch <id>` with a stopped receipt, account for partial outputs and spend, then replace only unfinished work. If uncertain, hold the retry. Silence proves nothing. Route new work back to a recovered primary without interrupting healthy workers.
+- On a wake, compaction or handoff, compare your assignment and newer instructions with the live commits, artifacts, workers, jobs, messages and gates. Where a notebook or summary disagrees, the live state wins: correct the note. On a routine wake check only what changed.
+- Tell a stop from a step that was only waiting for something. If that has arrived, go on.
+- Apply each verified answer and result once, by ID and revision. Preserve healthy work and its wake.
+- Before a retry, inspect the dispatch **and** any job it launched. Orca can resume a quota-limited worker. Confirm that it settled, or get a stopped receipt from `orca orchestration worker-stop --dispatch <id>`, account for partial outputs and spend, then replace only unfinished work. If uncertain, hold the retry: silence proves nothing. When a preferred provider recovers, send it new work and let healthy workers finish.
 
 ## Workspaces
 
-Before creating a child or temporary project, record the purpose, need for isolation and retirement condition. Prefer private scratch for temporary data. Reuse the project where possible. Save host, path, revision and exact workspace or setup ID.
+Use private scratch for temporary data. Call a workspace by its display name when speaking to Victor (`orca worktree show --worktree current --json`). Set it with `orca worktree set --worktree <exact selector> --display-name "<name>" --comment "<where it stands>" --workspace-status <todo|in-progress|in-review|completed>` and keep it current. Mark it `--unread` only when it needs him. Link a pull request with `orca reference add <URL> --worktree <exact selector>`. When a child is paused on purpose, say in its comment whether its branch is local-only or which draft pull request holds it.
 
-Use the display name from `orca worktree show --worktree current --json` when speaking to Victor. Set it with `orca worktree set --worktree <exact selector> --display-name "<name>" --comment "<where it stands>" --workspace-status <todo|in-progress|in-review|completed>`. Keep comment and status current. Mark it `--unread` when it needs him. Link a pull request with `orca reference add <URL> --worktree <exact selector>`.
+When the chat lives in a repository's main workspace, keep it there and change the code in a child worktree. Once its work is in the base, stop any watcher on that pull request, remove the clean child from its parent with `orca worktree rm --worktree "id:<child id>" --delete-branch` and check in Git that worktree and branch are gone. When the pull request's own worktree hosts the chat, leave it to Orca's cleanup and say it is pending.
 
-When the chat lives in a repository's main workspace, keep it there and make the change in a child worktree. After its merge, confirm the work is in the base, stop any watcher still on that pull request and remove the clean child from its parent with `orca worktree rm --worktree "id:<child id>" --delete-branch`. Then check in Git that the worktree and branch are gone. When the pull request's own worktree hosts the chat, leave it to Orca's cleanup and say it is pending. When a child is paused on purpose, say in its comment whether its branch is local-only or which draft pull request holds it.
+On handback verify the report, commits, artifacts and costs, address its suggestions and release the worker as its receipt says. Clean up what you own at handoff and completion, and leave active work and explicit holds:
 
-On handback verify the report, commits, artifacts and costs. Address suggestions and release settled workers, following the receipt for kept-open workers. Reconcile owned work at handoff, completion and round end, including helpers outside a plan. Keep active work, explicit holds and uncertain ownership intact with a reason and next check.
+- **A child.** Check tracked, untracked and ignored files. Preserve evidence and a recoverable revision outside it, and verify that they read back. Remove it only if its work landed, was preserved or was explicitly dropped.
+- **A temporary project you created.** Once `orca project setups --json` shows that nothing else uses it, run `orca project setup-delete --setup <id> --host <host>`.
 
-1. Check tracked, untracked and ignored files. Preserve evidence and a recoverable revision outside disposable checkouts. Verify recovery. Remove only authorized children whose work landed, was preserved for permitted disposal or was explicitly dropped. Respect stricter branch and plan rules.
-2. For a temporary project you created, match ID, host and path in `orca project setups --json`. Check remaining workspaces, sessions and shared use. With removal authorized and only the idle disposable setup left, use `orca project setup-delete --setup <id> --host <host>`. Preserve blocking saved workspace details and report the blocker. Never force cleanup or infer ownership from a name or hidden state.
-3. Verify removal and readability of preserved artifacts. Record what remains.
+Never force a cleanup or infer ownership from a name.
 
-## Other chats
-
-Find a chat with `orca agent list --json` or `orca search "<distinctive phrase>"` and read it with `orca agent read <orca session id> --json`. When authorized, use `orca orchestration send --to orca_session_id:<id> --type question` (or `handoff`) with `--subject` and `--body-file`. Use mail instead of terminals. Name the chat reached. Unthreaded status alone does not wake the recipient.
+To write to a chat outside your Run, use mail and not its terminal: `orca orchestration send --to orca_session_id:<id> --type question` or `handoff`. Status alone does not wake it.

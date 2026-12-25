@@ -1,27 +1,27 @@
-# Handoff between Architects
+# Handoff
 
-The successor knows only the checkpoint and its first prompt. Whatever they leave out is lost, and one Architect at a time owns the line of work.
+Keep the session by default, also across related missions. A compaction brings the role and the mission back, while a handoff loses whatever nobody wrote down. Start a fresh owner only when the next mission needs little of this context, when this session keeps failing in judgment and you can point to where, or when Victor asks. One owner at a time holds a mission or a front.
 
 ## Handing off
 
-1. Stop at a clean point. Bring the notebook or plan up to date, or write a brief checkpoint when there is none, so it stands alone: original direction, limits, the Run ID or that there is none, open workers and gates with their IDs, pending questions with their message IDs, and the next check.
-2. Record what only this chat shows:
-   - **The language Victor speaks here.** The checkpoint and the prompt stay in English, so the successor cannot infer it.
-   - **Waits that die with this session.** Each background command or timer still running and what it waits for, or that there are none. Say when the job itself runs in this session, because closing the session kills it.
-   - **This session.** The harness and session ID when `crew role status` prints one (add `--agent <harness>` if it finds more than one harness), plus the Orca session ID and title of a chat or the terminal handle of a terminal agent (`orca agent list --worktree current --json`, `orca terminal list --worktree current --json`).
-3. Start the successor in this workspace with `orca agent launch --agent <id> --prompt "<prompt>" --json`. The prompt appoints it Architect, names the `crew` skill, the checkpoint and this guide, says which language to use with Victor from the first message, and identifies this session as the one to retire.
-4. Once the launch reports the prompt delivered, pause ordinary work so nothing is done twice, but stay available. If the successor fails before it confirms ownership, check what it already did and take the work back. It may retire this session without a message when nothing is left here. If it confirms ownership instead, stop acting and forward anything that arrives. When the jobs and replies it names have settled, report that to it with `orca orchestration send --type handoff` as your last act.
+1. Stop at a clean point. Bring the [mission record](mission.md#record) and the plan or notebook up to date, so that they stand alone.
+2. Write a checkpoint beside the record with what neither it nor the live state shows:
+   - **Open questions**, with their message IDs, and the next check.
+   - **Waits that die with this session.** Each background command or timer still running and what it waits for, or that there are none. Say when a job itself runs here, because closing the session kills it.
+   - **This session.** The harness and session ID when `crew role status` prints one (add `--agent <harness>` if it finds more than one), plus the Orca session ID and title of a chat or the terminal handle of a terminal agent (`orca agent list --worktree current --json`, `orca terminal list --worktree current --json`).
+3. Start the successor in this workspace with `orca agent launch --agent <id> --prompt "<prompt>" --json`. The prompt appoints it Architect of this mission, names the `crew` skill, the record, the checkpoint and this guide, says which language to use with Victor from the first message, and identifies this session as the one to retire.
+4. Once the prompt is delivered, stop ordinary work so nothing is done twice, but stay available. If the successor fails before it confirms ownership, check what it did and take the work back. Once it confirms, only forward what arrives. When the jobs and replies it named have settled, report that with `orca orchestration send --type handoff` as your last act.
+
+**A Driver** cannot start its successor, because only the Architect opens a Driver. It does steps 1 and 2, with its brief as the record, and asks the Architect, who dispatches a new Driver with the same brief and the checkpoint. The old one follows step 4 and closes with its `worker_done`.
 
 ## Taking over
 
-1. Speak to Victor in the recorded language from your first message, whatever language the prompt and files use.
-2. Take ownership. If the checkpoint names a Run, bind it with `orca orchestration run-use --id <run>`. Check the live workers and pending questions against the checkpoint, and update the [registration](autonomous.md#register-once) if there is one.
+1. Speak to Victor in the recorded language from your first message.
+2. Run `crew role set` for your role with the same mission file. Bind a recorded Run with `orca orchestration run-use --id <run>`. [Check the live state](orca.md#resume) against the files. An Architect also [registers](mission.md#reach-victor), naming the previous registration and its open questions.
 3. Move what is tied to the old session. For each recorded wait, read the result if it finished, or start your own wait on the same job. Never start the job twice. Two things cannot move: a job that runs inside that session, and a reply still to come to its Orca ID or handle, unless you verify its transfer to you.
-4. Check that the recorded Orca ID or handle is still the old Architect, then:
-   - **Nothing is left there and it is idle:** retire it now. Do not message it first, because that wakes it.
-   - **Something is left, or it is still working:** confirm ownership with `orca orchestration send --type handoff`, name what is left and ask it to report when that settles. Carry on with your own work and never poll. Its report wakes you and replaces the idle check, so retire it then.
+4. Check that the recorded Orca ID or handle is still the old owner. If it is idle and nothing is left there, retire it now without a message, because a message wakes it. Otherwise confirm ownership with `orca orchestration send --type handoff`, name what is left and ask it to report when that settles. Its report wakes you, and then you retire it.
 
-To retire it, run `crew role clear --session <harness> <id>` if a harness session ID was recorded. Without one there is no role marker to clear. Then:
+To retire it, run `crew role clear --session <harness> <id>` if a harness session ID was recorded. Then:
 
 - **Terminal:** `orca terminal close --terminal <handle> --tab --json`. Drop `--tab` when the tab holds other panes.
-- **Chat:** Orca's CLI cannot close a chat, and `terminal close` refuses one. Mark it with `orca chat rename --session <id> --name "Handed off: <title>"`, confirm ownership to it if you have not, and ask Victor once to close that tab. Never report it as closed.
+- **Chat:** Orca's CLI cannot close one. Mark it with `orca chat rename --session <id> --name "Handed off: <title>"`, confirm ownership to it if you have not, and ask Victor once to close that tab. Never report it as closed.
