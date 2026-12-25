@@ -129,7 +129,7 @@ print("ok   child checkout refused before installation")
 
 orca = {"hooks": [command("/orca/status")]}
 other = {"matcher": "*", "hooks": [command("/elsewhere/report")]}
-keep = checkout_command("keep-architect.sh")
+keep = checkout_command("keep-role.sh")
 stale = checkout_command("retired.sh")
 claude_settings = {"permissions": {"allow": []}, "hooks": {
     "SessionStart": [other, {"matcher": "compact|fork", "hooks": [command("/foreign"), command(keep, additionalContextLimit=0)]}],
@@ -182,7 +182,7 @@ expected = {"SessionStart": {"matcher": "compact", "hooks": [command(keep, addit
 assert actual["hooks"] == {**prior_codex["hooks"], **{
     event: prior_codex["hooks"].get(event, []) + [group] for event, group in expected.items()}}
 assert read(agy) == {"orca-status": orca_agy, "shared": {"PreToolUse": [{"matcher": "*", "hooks": [command("/foreign")]}]},
-                     "crew-architect-reminder": {"PreInvocation": [command(checkout_command("remind-architect.sh"), timeout=10)]}}
+                     "crew-role-reminder": {"PreInvocation": [command(checkout_command("remind-role.sh"), timeout=10)]}}
 assert set(read(state)) == {f"{codex}:session_start:2:0"}
 unchanged = snapshot()
 assert install() == "" and snapshot() == unchanged

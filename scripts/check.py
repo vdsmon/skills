@@ -11,7 +11,7 @@ DIRECT_SCRIPT = re.compile(r"\breview\.sh\b")
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
 ENTRY_LIMIT = 3500
 # Ratchets, a little above the size of the day. Raise one when the growth is worth it, lower it after a prune.
-SIZE_LIMITS = {"Markdown instructions": 185_000, "test code": 115_000}
+SIZE_LIMITS = {"Markdown instructions": 185_000, "test code": 120_000}
 
 
 def prose(path):
