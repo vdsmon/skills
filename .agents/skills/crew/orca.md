@@ -33,6 +33,7 @@ A Helper is a small Orca worker that runs or watches one thing so its caller sta
 - On a wake, compaction or handoff, compare your assignment and newer instructions with the live commits, artifacts, workers, jobs, messages and gates. Where a notebook or summary disagrees, the live state wins: correct the note. On a routine wake check only what changed.
 - Tell a stop from a step that was only waiting for something. If that has arrived, go on.
 - Apply each verified answer and result once, by ID and revision. Preserve healthy work and its wake.
+- Orca reports a worker that ends its turn without `worker_done` once. It may be waiting for its own timer or Workers. If that wake is real, leave it alone and set a later check of your own, because Orca stays silent about it from then on.
 - Before a retry, inspect the dispatch **and** any job it launched. Orca can resume a quota-limited worker. Confirm that it settled, or get a stopped receipt from `orca orchestration worker-stop --dispatch <id>`, account for partial outputs and spend, then replace only unfinished work. If uncertain, hold the retry: silence proves nothing. When a preferred provider recovers, send it new work and let healthy workers finish.
 
 ## Workspaces
