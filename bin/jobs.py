@@ -2,17 +2,23 @@
 """Run a job in a process of its own, so that nothing that ends its caller or its watch ends the job.
 
   crew job start <command> [<argument>...]  print the job's folder; for a compound command: sh -c '<a> && <b>'
-  crew job wait <folder>                    print the job's exit status and end with it, or say that it was killed without one
+  crew job wait <folder> [--stall <minutes>]
+                                            print the job's exit status and end with it, or say that it was killed without
+                                            one; with --stall, end with 75 once the log has not grown for that long, and
+                                            leave the job running
 
 The folder holds the job's pid, its log and, once it ends, its status.
 """
 
+import argparse
 import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 from tempfile import mkdtemp
+
+STALLED = 75
 
 
 def start(command):
@@ -35,13 +41,17 @@ def running(pid):
     return True
 
 
-def wait(folder):
-    pid, status = int((folder / "pid").read_text()), folder / "status"
+def wait(folder, stall):
+    pid, status, log = int((folder / "pid").read_text()), folder / "status", folder / "log"
     # The status ends the wait too: by then the system may have given the pid to another process.
     while running(pid) and not (status.exists() and status.stat().st_size):
+        # Read from the file, so that a watch that restarts does not count from zero.
+        if stall is not None and (quiet := (time.time() - log.stat().st_mtime) / 60) >= stall:
+            print(f"crew job: stalled: still running, but its log has not grown for {quiet:.0f} minutes. Log: {log}", file=sys.stderr)
+            return STALLED
         time.sleep(1)
     if not status.exists():
-        print(f"crew job: killed without an exit status. Log: {folder}/log", file=sys.stderr)
+        print(f"crew job: killed without an exit status. Log: {log}", file=sys.stderr)
         return 1
     code = int(status.read_text())
     print(f"crew job: ended with exit status {code}")  # Tells the job's own 124 or 137 from those of a timeout around this watch.
@@ -51,8 +61,11 @@ def wait(folder):
 def main(args):
     if args[:1] == ["start"] and len(args) > 1:
         return start(args[1:])
-    if args[:1] == ["wait"] and len(args) == 2:
-        return wait(Path(args[1]))
+    if args[:1] == ["wait"]:
+        parser = argparse.ArgumentParser(prog="crew job wait", allow_abbrev=False)
+        parser.add_argument("folder", type=Path)
+        parser.add_argument("--stall", type=float, metavar="MINUTES")
+        return wait(**vars(parser.parse_args(args[1:])))
     print(__doc__.split("\n\n")[1], file=sys.stderr)
     return 2
 
