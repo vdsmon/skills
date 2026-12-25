@@ -180,7 +180,7 @@ count_reads() { # <folder>
   echo "$n"
 }
 
-# Closes an answer with the weighing the architect owes each objection. It
+# Closes an answer with the weighing that whoever asked for the read owes each objection. It
 # goes here because this file is where a fix gets decided: the same rule, always in
 # view in the role text, was skipped at exactly this moment.
 add_reminder() { # <folder>
@@ -196,7 +196,7 @@ add_reminder() { # <folder>
   case $kind in plan | diff) ;; *) return ;; esac
   n=$(count_reads "$folder")
   {
-    printf '\n---\n\nFrom the review script, not the reviewer. Before you fix anything above, write one line per blocker: was the failure ever seen or only constructed, where else does the same mechanism live, would the design built from scratch keep the fix. Then fix it, decline it with its reason on record, or take it to Victor. If that leaves nothing to fix, review ends here: only a fix asks for another read.\n'
+    printf '\n---\n\nFrom the review script, not the reviewer. Before you fix anything above, write one line per blocker: was the failure ever seen or only constructed, where else does the same mechanism live, would the design built from scratch keep the fix. Then fix it, decline it with its reason on record, or, when it would change the objective, the criteria or your limits, take it to whoever gave you the work. If that leaves nothing to fix, review ends here: only a fix asks for another read.\n'
     [ "$n" -lt 2 ] || printf '\nThis is read %s of this change. A blocker on a spot you already fixed is a stop: change the design or drop the fix.\n' "$n"
   } >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
 }
