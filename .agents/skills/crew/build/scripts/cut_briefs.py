@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cut one brief per builder work item out of a plan file.
+"""Cut one brief per worker work item out of a plan file.
 
 Usage: cut_briefs.py <plan.md> <out-dir>
 
@@ -10,7 +10,7 @@ item's heading and the rest of its body, the ## The ladder section, then the
 <out-dir>/work-item-<n>.md; stale work-item-*.md files there are removed, so the
 dir always matches the plan.
 
-Exits 0 when it wrote briefs or when the plan has no builder item (it says so),
+Exits 0 when it wrote briefs or when the plan has no worker item (it says so),
 1 on a plan it cannot cut (it names every reason and writes nothing), 2 on bad usage.
 """
 import re
@@ -90,7 +90,7 @@ def read_ladder(lines, span, problems):
 
 
 def read_items(lines, span, problems):
-    """Each work item as {n, label, builder, start, end, fields: {name: [(start, end, text)]}}."""
+    """Each work item as {n, label, worker, start, end, fields: {name: [(start, end, text)]}}."""
     items = []
     for start, end in spans([i for i, l in unfenced(lines, *span) if l.startswith("### ")], span[1]):
         m = ITEM_RE.match(lines[start])
@@ -102,7 +102,7 @@ def read_items(lines, span, problems):
             if field := FIELD_RE.match(lines[a]):
                 text = " ".join([field[2], *(l.strip() for l in lines[a + 1:b])]).strip()
                 fields.setdefault(field[1], []).append((a, b, text))
-        items.append({"n": int(m[1]), "label": f"Work item {m[1]} {m[2]}", "builder": m[3].strip().lower() == "builder",
+        items.append({"n": int(m[1]), "label": f"Work item {m[1]} {m[2]}", "worker": m[3].strip().lower() == "worker",
                       "start": start, "end": end, "fields": fields})
     if not items and not problems:
         problems.append("'## Work' has no '### Work item <n> <title> (<who>)'")
@@ -119,7 +119,7 @@ def check_items(items, rungs, done, problems):
             problems.append(f"{it['label']} needs one '- For:' field that says what it is for")
         whens = {int(n) for _, _, text in it["fields"].get("Done when", []) for n in RUNG_REF_RE.findall(text)}
         named |= whens
-        if it["builder"] and rungs and not whens & rungs:
+        if it["worker"] and rungs and not whens & rungs:
             problems.append(f"{it['label']}: '- Done when:' names no rung of the ladder")
     check_order(items, problems)
     if done is not None and done not in named:
@@ -155,7 +155,7 @@ def check_order(items, problems):
 
 
 def cut(plan_text):
-    """Return [(n, brief text)] for every builder item; raise PlanError on a bad plan."""
+    """Return [(n, brief text)] for every worker item; raise PlanError on a bad plan."""
     lines, problems = plan_text.splitlines(), []
     sections = read_sections(lines, problems)
     rungs, done = read_ladder(lines, sections["The ladder"], problems) if "The ladder" in sections else (set(), None)
@@ -169,7 +169,7 @@ def cut(plan_text):
 
     briefs = []
     for it in items:
-        if not it["builder"]:
+        if not it["worker"]:
             continue
         a, b, _ = it["fields"]["For"][0]
         body = [lines[it["start"]], *trim(lines[it["start"] + 1:a] + lines[b:it["end"]])]
@@ -202,7 +202,7 @@ def main(argv):
         if old not in targets and old != plan:
             old.unlink()
     if not briefs:
-        print(f"no builder item in {plan}; no brief written")
+        print(f"no worker item in {plan}; no brief written")
         return 0
     for target, text in targets.items():
         target.write_text(text, encoding="utf-8")

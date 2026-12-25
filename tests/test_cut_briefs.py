@@ -35,7 +35,7 @@ Done means: Rung 2.
 
 ## Work
 
-### Work item 1 Heater (builder)
+### Work item 1 Heater (worker)
 
 - For: the water
   gets hot.
@@ -44,7 +44,7 @@ Done means: Rung 2.
   1. Wire the coil.
 - Done when: Rung 1: water reaches 100 C.
 
-### Work item 2 Whistle (builder)
+### Work item 2 Whistle (worker)
 
 - You own: `whistle/`.
 - For: someone hears it boil.
@@ -72,7 +72,7 @@ Tea for the office.
 
 The kettle boils water and nothing else.
 
-### Work item 1 Heater (builder)
+### Work item 1 Heater (worker)
 
 - You own: `heater/`.
 - Work, in order:
@@ -117,7 +117,7 @@ class CutBriefs(unittest.TestCase):
     def briefs(self):
         return sorted(p.name for p in self.out.iterdir())
 
-    def test_one_brief_per_builder_item_in_order(self):
+    def test_one_brief_per_worker_item_in_order(self):
         run = self.cut(PLAN)
         self.assertEqual((run.returncode, run.stderr), (0, ""))
         self.assertEqual(self.briefs(), ["work-item-1.md", "work-item-2.md"])
@@ -133,9 +133,9 @@ class CutBriefs(unittest.TestCase):
             (self.out / name).write_text("old")
         self.cut(PLAN)
         self.assertEqual(self.briefs(), ["notes.md", "work-item-1.md", "work-item-2.md"])
-        run = self.cut(PLAN.replace("(builder)", "(architect)"))
+        run = self.cut(PLAN.replace("(worker)", "(architect)"))
         self.assertEqual(run.returncode, 0)
-        self.assertIn("no builder item", run.stdout)
+        self.assertIn("no worker item", run.stdout)
         self.assertEqual(self.briefs(), ["notes.md"])
 
     def test_optional_parts(self):
@@ -146,7 +146,7 @@ class CutBriefs(unittest.TestCase):
         self.assertIn("\nNone, because `mise run test` exercises the consumer.\n", brief)
 
     def test_fenced_example_is_not_structure(self):
-        fence = "```markdown\n- For: an example.\n## Work\n### Work item 9 Not an item (builder)\n```\n"
+        fence = "```markdown\n- For: an example.\n## Work\n### Work item 9 Not an item (worker)\n```\n"
         run = self.cut(PLAN.replace("- You own: `heater/`.\n", "- You own: `heater/`.\n" + fence))
         self.assertEqual((run.returncode, run.stderr), (0, ""))
         self.assertEqual(self.briefs(), ["work-item-1.md", "work-item-2.md"])
@@ -166,9 +166,9 @@ class CutBriefs(unittest.TestCase):
             "no Done means": (PLAN.replace("Done means: Rung 2.\n", ""), "Done means: Rung <n>."),
             "unknown Done means": (PLAN.replace("means: Rung 2", "means: Rung 5"), "Done means: Rung <n>."),
             "deciding rung unclaimed": (PLAN.replace("Rung 2 passes", "it stands"), "no work item's '- Done when:' names Rung 2"),
-            "builder without a rung": (PLAN.replace("Rung 1: water", "water"), "Work item 1 Heater: '- Done when:' names no rung"),
+            "worker without a rung": (PLAN.replace("Rung 1: water", "water"), "Work item 1 Heater: '- Done when:' names no rung"),
             "old heading": (PLAN.replace("### Work item 1", "### Work 1"), "### Work item <n> <title> (<who>)"),
-            "no who": (PLAN.replace("Heater (builder)", "Heater"), "### Work item <n> <title> (<who>)"),
+            "no who": (PLAN.replace("Heater (worker)", "Heater"), "### Work item <n> <title> (<who>)"),
             "item twice": (PLAN.replace("item 2 Whistle", "item 1 Whistle"), "Work item 1 twice"),
             "no For": (PLAN.replace("- For: someone hears it boil.\n", ""), "Work item 2 Whistle needs one '- For:'"),
             "empty For": (PLAN.replace("For: someone hears it boil.", "For:"), "Work item 2 Whistle needs one '- For:'"),
