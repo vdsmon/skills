@@ -61,9 +61,9 @@ When no run beyond the tests helps, the ladder is the single line `None, because
 
 1. Run `crew review plan <plan.md>`, adding `--wrote <family>` for every other author, and end the turn. [Collect the answer](../review.md) when Orca wakes you.
 2. [Weigh its blockers](INDEX.md#review-before-pushing) and correct the plan. Review again when a correction changes the design.
-3. Build. The plan needs no approval from Victor. Only a change to the objective or the criteria goes to him, [as a question](../mission.md#reach-victor) about that change alone.
+3. Build. The plan needs no approval. Only a change to the objective or the criteria [goes up](INDEX.md#review-before-pushing), as a question about that change alone.
 
-Keep a plan out of the conversation until its review settles, because the review can change it. Then show Victor what is new and what follows from it, never the pasted file, with Orca's native Inline visuals when a picture aligns you faster.
+Keep a plan out of the conversation until its review settles, because the review can change it. Then an Architect shows Victor what is new and what follows from it, never the pasted file, with Orca's native Inline visuals when a picture aligns you faster.
 
 ## Cut the briefs
 
@@ -71,7 +71,7 @@ Run `python3 "<skill-base-dir>/build/scripts/cut_briefs.py" <plan.md> <out-dir>`
 
 ## Close
 
-1. Confirm the combined diff passed its review, deliver by the target repository's rules, [merging only when authorized](../mission.md#decide), and verify the change landed.
+1. Confirm the combined diff passed its review. A Driver stops here and [reports](../driver.md#report), unless its brief has it land the front. An Architect delivers by the target repository's rules, [merging only when authorized](../mission.md#decide), and verifies the change landed.
 2. Record decisions, and each Worker's suggestion with what you did about it, where the project keeps them.
 3. [Clean up the worktrees](../orca.md#workspaces). Keep the unmerged work of a dropped plan and say where it is.
 4. Report what shipped, the commit or pull request, and what remains. Then [go on with the mission](../mission.md#keep-going).

@@ -30,4 +30,4 @@ The Architect writes a change into that file first and then mails you, so reread
 
 ## After a compaction
 
-Act from your brief, restored with this file. `orca orchestration brief --dispatch <id>` prints your assignment again, with the commands for reporting. Take operational state from [Orca, the repository and the jobs](orca.md#resume), and findings from your plan or notebook. A summary is only a record: it grants nothing and extends no permission.
+Act from your brief, restored with this file. `orca orchestration brief --dispatch <id>` prints your assignment again, with the commands for reporting. Read [mission.md](mission.md) again, which does not come back by itself: it says what you decide alone, what keeps work going and when a permission ends. Take operational state from [Orca, the repository and the jobs](orca.md#resume), and findings from your plan or notebook. A summary is only a record: it grants nothing and extends no permission.
