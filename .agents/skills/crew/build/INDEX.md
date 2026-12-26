@@ -7,7 +7,7 @@
 Take the highest risk that applies and reassess when scope changes.
 
 - **Direct.** One to three files, local, reversible, clear behavior. Skip the plan. Edit inline only when the edit and its focused tests are quick together, otherwise brief one Worker. Before pushing logic, scripts or hooks, run one combined `crew review diff` against a purpose file holding one sentence.
-- **Planned.** Everything else, including more than three files, several Workers, new architecture, persisted state or a migration, a shared contract, external or paid effects, or a second repair in one spot. Write the [plan](plan.md). An Architect whose design turns on what only Victor knows runs `/grilling` with him first.
+- **Planned.** Everything else, including more than three files, several Workers, new architecture, persisted state or a migration, a shared contract, external or paid effects, or a second repair in one spot. Write the [plan](plan.md). An Architect whose design turns on choices only Victor can make runs `/grilling` with him first.
 
 ## Execution
 

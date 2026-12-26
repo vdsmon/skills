@@ -21,7 +21,7 @@ The watcher is a background command on a host that wakes you from one, as Claude
 
 ## Operational helpers
 
-A Helper is a small Orca worker that runs or watches one thing so its caller stays free. The Architect or a Driver starts one when needed, a Worker when its dispatch allows it. Related signals go to one Helper.
+A Helper is a small Orca worker that runs or watches one thing so its caller stays free. The Architect or a Driver starts one when needed, a Worker when its dispatch allows it.
 
 - **Model.** The lightest that can do it, at low effort: `claude haiku` or `gpt luna`, else `gemini hydrogen`. A model the brief names wins.
 - **Brief.** Name the job, what counts as healthy, the end condition, a deadline and the exact command to run or observe with.

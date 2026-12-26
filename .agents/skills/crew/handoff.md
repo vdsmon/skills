@@ -12,7 +12,7 @@ Keep the session by default, also across related missions. A compaction brings t
 3. Start the successor in this workspace with `orca agent launch --agent <id> --prompt "<prompt>" --json`. The prompt appoints it Architect of this mission, names the `crew` skill, the record, the checkpoint and this guide, says which language to use with Victor from the first message, and identifies this session as the one to retire.
 4. Once the prompt is delivered, stop ordinary work so nothing is done twice, but stay available. If the successor fails before it confirms ownership, check what it did, take the work back and register again. Once it confirms, run `crew role clear` and only forward what arrives. When the jobs and replies it named have settled, report that with `orca orchestration send --type handoff` as your last act.
 
-**A Driver** hands off through its [report](driver.md#report), because only the Architect opens the next one. It opens nothing new, lets its Workers settle and does steps 1 and 2, with its brief as the record. Its `worker_done` says that the front is unfinished and names the checkpoint, which goes to a new Driver with the same brief.
+**A Driver** hands off through its [report](driver.md#report), because only the Architect opens the next one. It opens nothing new, lets its Workers settle and does steps 1 and 2, with its brief as the record. Its `worker_done` says that the front is unfinished and names the checkpoint, which goes to a new Driver with the same brief and this guide.
 
 ## Taking over
 
