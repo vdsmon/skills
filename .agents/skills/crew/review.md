@@ -16,4 +16,4 @@ When Victor names the reader's model, set that agent's variable and exclude both
 REVIEW_MODEL=<gpt model id> crew review premortem --wrote gemini --exclude claude --exclude gemini <framing-file>
 ```
 
-Exit 3 then means the named model cannot give this read. Tell Victor the reason it printed, and let him choose another.
+Exit 3 then means the named model cannot give this read. Pass on the reason it printed, so that Victor can choose another: a Driver tells the Architect.

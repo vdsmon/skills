@@ -16,7 +16,7 @@ Keep the session by default, also across related missions. A compaction brings t
 
 ## Taking over
 
-A new Driver does steps 2 and 3. The Architect settles the old one.
+A new Driver does steps 2 to 4, but leaves retiring the old one to the Architect.
 
 1. Speak to Victor in the recorded language from your first message.
 2. Run `crew role set` for your role with the same mission file, and your own dispatch if you are a Driver. [Check the live state](orca.md#resume) against the files. An Architect also binds the recorded Run with `orca orchestration run-use --id <run>` and [registers](mission.md#reach-victor), naming the previous registration and its open questions.

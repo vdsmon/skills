@@ -40,9 +40,11 @@ class Jobs(unittest.TestCase):
         self.ends_with_7(folder)
 
     def test_stall_ends_the_watch_and_not_the_job(self):
-        folder = self.start("echo one; sleep 3; echo two; sleep 1; exit 7")
+        held = Path(self.tmp, "held")
+        held.touch()
+        folder = self.start(f"while [ -e '{held}' ]; do sleep 1; done; exit 7")
         watch = subprocess.run([CREW, "job", "wait", folder, "--stall", "0.03"], capture_output=True, text=True, timeout=30)
         self.assertEqual((watch.returncode, watch.stdout), (75, ""))
         self.assertIn("stalled: still running", watch.stderr)
-        self.assertEqual((folder / "log").read_text(), "one\n")
+        held.unlink()
         self.ends_with_7(folder)

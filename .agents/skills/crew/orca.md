@@ -16,6 +16,8 @@ Every job that outlasts your turn has one named watcher, who will notice its end
 
 Start it with `crew job start <command>` (a compound one as `sh -c '...'`), which gives it a process of its own, and watch it with `crew job wait <folder> --stall <minutes>`, set from how often it writes to its log. The wait ends with the job's own exit status, or with 75 when the log has not grown for that long, and then leaves the job running. Look before you act on a 75: buffered output or a machine that slept also looks like a stall. If the job is healthy, watch again with a larger number.
 
+A job outlives the permission it started under. If it may still run at that [date](mission.md#protocols), set a wake for then too, and stop what is no longer covered, results saved.
+
 The watcher is a background command on a host that wakes you from one, as Claude Code does. Otherwise, or when someone must read what comes back, it is a Helper.
 
 ## Operational helpers
@@ -25,7 +27,7 @@ A Helper is a small Orca worker that runs or watches one thing so its caller sta
 - **Model.** The lightest that can do it, at low effort: `claude haiku` or `gpt luna`, else `gemini hydrogen`. A model Victor or the brief names wins.
 - **Brief.** Name the job, what counts as healthy, the end condition, a deadline and the exact command to run or observe with.
 - **Observer.** A process apart from the job, so that ending the watch never touches it. Only the observer runs under the deadline, with its output in a file: `timeout -k 30s 15m gh pr checks <n> --watch > <file>`. Exit 124 or 137 comes from that `timeout`, unless `crew job wait` printed it as the job's own. When there is only a state to read, such as a progress counter, the observer is a loop inside one command, spaced to match how fast the job moves, that also exits when progress stalls. Never spend one model turn per check.
-- **Report.** Stay silent while healthy. Send one `worker_done` with the evidence at the end condition, the first anomaly or the deadline. At the deadline give the last state seen, when, and how to find the job, and say that the state since then is unknown. Watching longer is a new decision.
+- **Report.** Stay silent while healthy. Send one `worker_done` with the evidence at the end condition, the first anomaly or the deadline. At the deadline give the last state seen, when, and how to find the job, and say that the state since then is unknown.
 - **Limits.** Run only what the brief names, end only your own observer, push nothing and start no other agents. Repairs, retries, stopping the job and approvals stay with the caller, who settles its Helpers before reporting.
 
 ## Resume
@@ -34,7 +36,7 @@ A Helper is a small Orca worker that runs or watches one thing so its caller sta
 - Tell a stop from a step that was only waiting for something. If that has arrived, go on.
 - Apply each verified answer and result once, by ID and revision. Preserve healthy work and its wake.
 - Orca reports a worker that ends its turn without `worker_done` once. It may be waiting for its own timer or Workers. If that wake is real, leave it alone and set a later check of your own, because Orca stays silent about it from then on.
-- Before a retry, inspect the dispatch **and** any job it launched. Orca can resume a quota-limited worker. Confirm that it settled, or get a stopped receipt from `orca orchestration worker-stop --dispatch <id>`, account for partial outputs and spend, then replace only unfinished work. If uncertain, hold the retry: silence proves nothing. When a preferred provider recovers, send it new work and let healthy workers finish.
+- Before a retry, inspect the dispatch **and** any job it launched. Orca can resume a quota-limited worker. Confirm that it settled, or get a stopped receipt from `orca orchestration worker-stop --dispatch <id>`, account for partial outputs and spend, then replace only unfinished work. If uncertain, hold the retry: silence proves nothing.
 
 ## Workspaces
 
