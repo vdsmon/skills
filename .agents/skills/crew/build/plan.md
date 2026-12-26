@@ -60,8 +60,8 @@ When no run beyond the tests helps, the ladder is the single line `None, because
 ## Review, then build
 
 1. Run `crew review plan <plan.md>`, adding `--wrote <family>` for every other author, and end the turn. [Collect the answer](../review.md) when Orca wakes you.
-2. [Weigh its blockers](INDEX.md#review-before-pushing) and correct the plan. Review again when a correction changes the design.
-3. Build. The plan needs no approval. Only a change to the objective or the criteria [goes up](INDEX.md#review-before-pushing), as a question about that change alone.
+2. [Weigh the findings and apply the stop rule](INDEX.md#review-before-pushing) as you correct the plan.
+3. Build. The plan needs no approval.
 
 Keep a plan out of the conversation until its review settles, because the review can change it. Then an Architect shows Victor what is new and what follows from it, never the pasted file, with Orca's native Inline visuals when a picture aligns you faster.
 

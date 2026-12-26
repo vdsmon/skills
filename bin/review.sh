@@ -16,7 +16,7 @@
 # once, with what it made as the last line:
 #   0  the folder of a started review, or the saved answer from collect
 #   3  no family is free: the prepared folder, with why on stderr
-#   4  any other failure, with the log tail on stderr
+#   4  refused or failed, with the reason on stderr
 #   5  collect only: still reading, or out of usage and the next family started
 set -u
 set -o pipefail
@@ -157,11 +157,12 @@ commit_marks() { # <repo> <git log arguments...>
   git -C "$1" log --first-parent --format='%at %ae' "${@:2}"
 }
 
-# Counts the answered reads of the change in <folder>, this one included. A plan's change is its principle. A diff's is
+# Sets read_count and previous from answered reads alone. A plan's change is its principle. A diff's is
 # its commits: an earlier read is of the same change when it covered one of them, or the commit this one starts from,
 # as in rounds that each read only the new commits.
 count_reads() { # <folder>
-  local folder=$1 kind reads d i n=0 marks
+  local folder=$1 kind reads d i marks
+  read_count=0 previous=""
   kind=$(basename "$folder"); kind=${kind%%-*}
   reads=("$(dirname "$folder")/$kind"-*)
   marks=$(cat "$folder/commits" "$folder/start" 2>/dev/null)
@@ -175,30 +176,54 @@ count_reads() { # <folder>
     else
       cmp -s "$d/principle.md" "$folder/principle.md" || continue
     fi
-    n=$((n + 1))
+    [ -n "$previous" ] || previous=$d
+    read_count=$((read_count + 1))
   done
-  echo "$n"
 }
 
-# Closes an answer with the weighing that whoever asked for the read owes each objection. It
-# goes here because this file is where a fix gets decided: the same rule, always in
-# view in the role text, was skipped at exactly this moment.
+diff_patch() { # <repo> <from> <head>
+  git -C "$1" --attr-source="$3" diff --no-ext-diff --no-textconv --no-color "$2" "$3"
+}
+
+fixes_patch() { # <previous> <folder> [<repo> <fork> <head>]
+  if [ "$#" = 2 ]; then
+    diff -u "$1/plan.md" "$2/plan.md" || [ "$?" = 1 ]
+    return
+  fi
+  local old_head
+  old_head=$(awk '/^head / {print $NF}' "$1/revs.txt")
+  # A merge or rebase can bring in upstream work absent from the previous snapshot.
+  git -C "$3" merge-base --is-ancestor "$4" "$old_head" || return 1
+  diff_patch "$3" "$old_head" "$5"
+}
+
+prepare_read() { # <kind> <folder> [<repo> <fork> <head>]
+  local template=$1 folder=$2
+  shift 2
+  count_reads "$folder"
+  [ "$read_count" -lt 3 ] || fail "Three reads answered. Check the last fixes yourself and land with declines recorded, or cut or redesign the part that still fails."
+  if [ -n "$previous" ]; then
+    template=fixes
+    cp "$previous/answer.md" "$folder/previous.md" || fail "cannot copy the last answer"
+    fixes_patch "$previous" "$folder" "$@" > "$folder/fixes.patch" 2>/dev/null || rm -f "$folder/fixes.patch"
+  fi
+  build_prompt "review-prompt-$template.md" "$folder/principle.md" "$folder"
+  cat "$here/review-prompt-blockers.md" >> "$folder/prompt.md" || fail "cannot append the review criteria"
+}
+
+# The owner decides on fixes here, often without reopening the build guide.
 add_reminder() { # <folder>
-  local folder=$1 kind n
+  local folder=$1 kind
   kind=$(basename "$folder"); kind=${kind%%-*}
-  # Only a plan or a diff leads to a fix. A grilling's objections go to the user as questions, and it
-  # has no rounds of fixes to count.
   if [ "$kind" = grilling ]; then
     printf '\n---\n\nFrom the review script, not the reviewer. Weigh each objection before it reaches Victor: one that a fact settles gets one line naming the fact; the rest go to him as questions, in the reviewer'"'"'s own words.\n' \
       >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
     return
   fi
   case $kind in plan | diff) ;; *) return ;; esac
-  n=$(count_reads "$folder")
-  {
-    printf '\n---\n\nFrom the review script, not the reviewer. Before you fix anything above, write one line per blocker: was the failure ever seen or only constructed, where else does the same mechanism live, would the design built from scratch keep the fix. Then fix it, decline it with its reason on record, or, when it would change the objective, the criteria or your limits, take it to whoever gave you the work. If that leaves nothing to fix, review ends here: only a fix asks for another read.\n'
-    [ "$n" -lt 2 ] || printf '\nThis is read %s of this change. A blocker on a spot you already fixed is a stop: change the design or drop the fix.\n' "$n"
-  } >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
+  count_reads "$folder"
+  printf '\n---\n\nFrom the review script. Read %s. Before you fix anything, [weigh the findings and apply the stop rule](%s/../.agents/skills/crew/build/INDEX.md#review-before-pushing).\n' \
+    "$read_count" "$here" >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
 }
 
 # Starts the first free family in <order> on <folder>, records it in <folder>/pending, and
@@ -311,7 +336,11 @@ cmd_plan_file() { # <plan|grilling> <name-in-folder> <plan-file> [<out-dir>]
   folder=$(new_folder "${2:-$(dirname "$1")/reviews}" "$kind") || exit 4
   { printf '%s\n' "$principle" > "$folder/principle.md" && cp "$1" "$folder/$name" \
     && printf '%s\n' "$wrote" > "$folder/wrote"; } || fail "cannot copy into $folder"
-  build_prompt "review-prompt-$kind.md" "$folder/principle.md" "$folder"
+  if [ "$kind" = plan ]; then
+    prepare_read plan "$folder"
+  else
+    build_prompt review-prompt-grilling.md "$folder/principle.md" "$folder"
+  fi
   start_review "$folder" "$FAMILIES" 0
 }
 
@@ -367,17 +396,17 @@ cmd_diff() {
     || fail "cannot write into $folder"
   [ -z "$tradeoffs" ] || printf '%s\n' "$tradeoffs" > "$folder/accepted-trade-offs.md" \
     || fail "cannot write into $folder"
+  { commit_marks "$repo" "$fork_sha..$head_sha" > "$folder/commits" && commit_marks "$repo" -1 "$fork_sha" > "$folder/start"; } \
+    || fail "cannot read the commits $fork_sha..$head_sha in $repo"
+  prepare_read diff "$folder" "$repo" "$fork_sha" "$head_sha"
   # Objects only, never the working tree: archive the commit, diff two commits, and
   # take .gitattributes from <head>, not from whatever the checkout holds.
   mkdir "$folder/tree" || fail "cannot create $folder/tree"
   git -C "$repo" archive --format=tar "$head_sha" | tar -x -C "$folder/tree" \
     || fail "cannot archive $head ($head_sha) from $repo"
-  git -C "$repo" --attr-source="$head_sha" diff --no-ext-diff --no-textconv --no-color "$fork_sha" "$head_sha" > "$folder/diff.patch" \
+  diff_patch "$repo" "$fork_sha" "$head_sha" > "$folder/diff.patch" \
     || fail "cannot diff $base...$head in $repo"
   printf 'base %s %s\nfork %s\nhead %s %s\n' "$base" "$base_sha" "$fork_sha" "$head" "$head_sha" > "$folder/revs.txt"
-  { commit_marks "$repo" "$fork_sha..$head_sha" > "$folder/commits" && commit_marks "$repo" -1 "$fork_sha" > "$folder/start"; } \
-    || fail "cannot read the commits $fork_sha..$head_sha in $repo"
-  build_prompt review-prompt-diff.md "$folder/principle.md" "$folder"
   start_review "$folder" "$FAMILIES" 0
 }
 

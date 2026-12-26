@@ -1,12 +1,12 @@
 ---
 name: feedback
-description: Applies Victor's feedback about the crew (the Architect, a Driver, a Worker, a review), a grilling, another skill or a `crew` script directly to the skills repository, from any session. An Opus worker makes the change, another model family reviews it, and it ships once a review leaves nothing to fix. Use when Victor gives feedback on any of these, or says yes to applying it.
+description: Applies Victor's feedback about the crew (the Architect, a Driver, a Worker, a review), a grilling, another skill or a `crew` script directly to the skills repository, from any session. An Opus worker makes the change, another model family reviews it, and you ship it. Use when Victor gives feedback on any of these, or says yes to applying it.
 argument-hint: "[what should behave differently]"
 ---
 
 # Feedback
 
-Victor wants the crew or one of these skills to behave differently. Turn what just happened into one change to the `skills` repository and ship it. A review that leaves nothing to fix is the only gate: do not ask him to confirm the merge.
+Victor wants the crew or one of these skills to behave differently. Turn what just happened into one change to the `skills` repository and ship it. Do not ask him to confirm the merge.
 
 **His words:** $ARGUMENTS
 
@@ -56,21 +56,17 @@ crew review diff <purpose-file> <worktree> origin/main <commit>
 
 The trailer already excludes Claude. Add `--wrote <your family>` when you are another family and your brief dictated the wording. [Collect the answer](../crew/review.md) on the wake.
 
-[Weigh each finding](../crew/build/INDEX.md#review-before-pushing) first.
-
-- **Nothing to fix:** ship, also when you declined every finding. Record each reason in the purpose file.
-- **A clear defect:** send it to the same worker and review again.
-- **A question of direction:** bring Victor only that decision, with your recommendation, and hold the change until he answers.
+[Weigh the findings and apply the stop rule](../crew/build/INDEX.md#review-before-pushing). Send real defects to the same worker. Bring Victor only questions of direction, with your recommendation, and hold the change until he answers.
 
 ## 4. Ship
 
-Push the exact commit that was reviewed from the worker's worktree. This leaves the shared local `main` alone, whatever happens:
+Once review ends, push the final checked commit from the worker's worktree. This leaves the shared local `main` alone, whatever happens:
 
 ```bash
 git push origin <commit>:refs/heads/main
 ```
 
-- **Rejected because `origin/main` moved:** have the worker rebase and run the tests again, then push the rebased commit. Repeat the review first when the rebase had conflicts or the new commits touch the same rule.
+- **Rejected because `origin/main` moved:** have the worker rebase and run the tests again, then apply [step 3's stop rule](../crew/build/INDEX.md#review-before-pushing) to any conflict resolution or overlap before pushing.
 - **Any other error:** the push may still have landed. Run `git fetch origin`, then `git merge-base --is-ancestor <commit> origin/main`, and push again only when that says no.
 
 Once the commit is on `origin/main`, install it from the main checkout. That checkout must be clean and on `main`, with nothing in `git log origin/main..main`. Otherwise leave it as it is and tell Victor the change is pushed but not installed, and why.
