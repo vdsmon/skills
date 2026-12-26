@@ -12,11 +12,11 @@ Keep the session by default, also across related missions. A compaction brings t
 3. Start the successor in this workspace with `orca agent launch --agent <id> --prompt "<prompt>" --json`. The prompt appoints it Architect of this mission, names the `crew` skill, the record, the checkpoint and this guide, says which language to use with Victor from the first message, and identifies this session as the one to retire.
 4. Once the prompt is delivered, stop ordinary work so nothing is done twice, but stay available. If the successor fails before it confirms ownership, check what it did and take the work back. Once it confirms, run `crew role clear` and only forward what arrives. When the jobs and replies it named have settled, report that with `orca orchestration send --type handoff` as your last act.
 
-**A Driver** cannot start its successor, because only the Architect opens a Driver. It does steps 1 and 2, with its brief as the record, and asks the Architect, who dispatches a new Driver with the same brief and the checkpoint. The old one follows step 4 and closes with its `worker_done`.
+**A Driver** hands off through its [report](driver.md#report), because only the Architect opens the next one. It opens nothing new, lets its Workers settle and does steps 1 and 2, with its brief as the record. Its `worker_done` says that the front is unfinished and names the checkpoint, which goes to a new Driver with the same brief.
 
 ## Taking over
 
-A new Driver does steps 2 to 4, but leaves retiring the old one to the Architect.
+A new Driver does steps 2 and 3, because the old one has settled.
 
 1. Speak to Victor in the recorded language from your first message.
 2. Run `crew role set` for your role with the same mission file, and your own dispatch if you are a Driver. [Check the live state](orca.md#resume) against the files. An Architect also binds the recorded Run with `orca orchestration run-use --id <run>` and [registers](mission.md#reach-victor), naming the previous registration and its open questions.

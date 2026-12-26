@@ -81,7 +81,6 @@ echo '{"result": {"dispatch": {"depth": '${4#ctx_}', "processIncarnation": "stru
         self.assertEqual(self.lines(*driver, "ctx_1", ORCA_AGENT_SESSION_ID="mine")[1:4], [
             f"Role file: {CREW}/driver.md", f"Mission: {self.mission}", "Dispatch: ctx_1"])
         self.assertEqual(self.lines("status")[2:], [f"Mission: {self.mission}", "Dispatch: ctx_1"])
-        # The brief of one front never carries over to the next dispatch.
         self.assertIn("needs --mission", self.role("set", "driver", "--dispatch", "ctx_1").stderr)
         # A Driver's brief is not the mission of an Architect.
         self.assertIn("Mission: none recorded", self.lines("set", "architect")[2])

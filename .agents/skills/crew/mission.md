@@ -36,7 +36,7 @@ Each ends at a written date, time and zone: the weekly `resetsAt` in `orca accou
 
 ## Decide
 
-- **Alone**, reported afterwards under **Decided without asking**: strategy, any verified, local, reversible improvement, and research inputs such as sealed seeds, while enough unseen evidence is left to prove the criteria.
+- **Alone**, reported afterwards under **Decided without asking**: strategy, any verified, local, reversible improvement, and research inputs such as sealed seeds, but never the last unseen ones on exploration.
 - **Victor first:** paid work he has not authorized, permanent damage, outside commitments, and any merge, publication or post as him that the project's rules do not allow.
 
 His stop counts at once. Mail, a role, a summary or silence grants nothing.
