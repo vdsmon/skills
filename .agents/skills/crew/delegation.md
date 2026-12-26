@@ -21,7 +21,7 @@ Hand over an outcome and the reason for it, and leave the how to whoever takes i
 
 Write the brief to a file and send its path. Orca's preamble forbids whatever the task does not allow, and ends a task that is only waiting for a review. So say what the agent may open and wait for, as the templates do. Name child worktrees after the front or slice, never after a role.
 
-For a Driver, give the outcome and not your split. Keep the file under 5,500 characters, so that a compaction brings it back whole. A later change goes [into the file first](driver.md#your-brief-governs).
+For a Driver, give the outcome and not your split. Put the file in a folder of its own, where the Driver keeps its plan or notebook too. Keep the file under 5,500 characters, so that a compaction brings it back whole. A later change goes [into the file first](driver.md#your-brief-governs).
 
 ```
 You are the Driver of <front> on Victor's crew. Open the crew skill and take the role.
@@ -30,7 +30,7 @@ Mission: <its objective and what this front changes in it, or that the front exi
 Known: <evidence, what is ruled out, paths>.
 Limits: <scope, spending, what to leave alone>.
 Permissions: <normal usage, or Full Send on <subscription> until <date, time, zone>>.
-You may open Workers and Helpers. Keep waiting for them, for your reviews and for your jobs. Report once, to me, when the front is validated.
+You may open Workers and Helpers. Keep waiting for them, for your reviews and for your jobs. Report once, to me, when the front is validated or has to end.
 ```
 
 For a Worker:
