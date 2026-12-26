@@ -15,7 +15,7 @@ End the turn when only a confirmed wake remains. Never poll Orca, by hand or by 
 
 Every job that outlasts your turn has one named watcher, who will notice its end, its failure and a stall. Waiting only for the exit misses a job that hangs.
 
-Start it with `crew job start <command>` (a compound one as `sh -c '...'`), which gives it a process of its own, and watch it with `crew job wait <folder> --stall <minutes>`, set from how often it writes to its log. The wait ends with the job's own exit status, or with 75 when the log has not grown for that long, and then leaves the job running. Look before you act on a 75: buffered output or a machine that slept also looks like a stall. If the job is healthy, watch again with a larger number.
+Start it yourself with `crew job start <command>` (a compound one as `sh -c '...'`), which gives it a process of its own, and watch it with `crew job wait <folder> --stall <minutes>`, set from how often it writes to its log. The wait ends with the job's own exit status, or with 75 when the log has not grown for that long, and then leaves the job running. Look before you act on a 75: buffered output or a machine that slept also looks like a stall. If the job is healthy, watch again with a larger number.
 
 The watcher is a background command on a host that wakes you from one, as Claude Code does. Otherwise, or when someone must read what comes back, it is a Helper.
 
@@ -25,7 +25,7 @@ A Helper is a small Orca worker that runs or watches one thing so its caller sta
 
 - **Model.** The lightest that can do it, at low effort: `claude haiku` or `gpt luna`, else `gemini hydrogen`. A model Victor or the brief names wins.
 - **Brief.** Name the job, what counts as healthy, the end condition, a deadline and the exact command to run or observe with.
-- **Observer.** A process apart from the job, so that ending the watch never touches it. Only the observer runs under the deadline, with its output in a file: `timeout -k 30s 15m gh pr checks <n> --watch > <file>`. Exit 124 or 137 comes from that `timeout`, unless `crew job wait` printed it as the job's own. When there is only a state to read, such as a progress counter, the observer is a loop inside one command, spaced to match how fast the job moves, that also exits when progress stalls. Never spend one model turn per check.
+- **Observer.** A process apart from the job, so that ending the watch never touches it. Only the observer runs under the deadline, with its output in a file: `timeout -k 30s 15m gh pr checks <n> --watch > <file>`. Exit 124 or 137 comes from that `timeout`, unless `crew job wait` printed it as the job's own. When there is only a state to read, such as a progress counter, the observer is a loop inside one command, spaced to match how fast the job moves, that also exits when progress stalls.
 - **Report.** Stay silent while healthy. Send one `worker_done` with the evidence at the end condition, the first anomaly or the deadline. At the deadline give the last state seen, when, and how to find the job, and say that the state since then is unknown.
 - **Limits.** Run only what the brief names, end only your own observer, push nothing and start no other agents. Repairs, retries, stopping the job and approvals stay with the caller, who settles its Helpers before reporting.
 
@@ -39,7 +39,7 @@ A Helper is a small Orca worker that runs or watches one thing so its caller sta
 
 ## Workspaces
 
-Use private scratch for temporary data. Call a workspace by its display name when speaking to Victor (`orca worktree show --worktree current --json`). Set it with `orca worktree set --worktree <exact selector> --display-name "<name>" --comment "<where it stands>" --workspace-status <todo|in-progress|in-review|completed>` and keep it current. Mark it `--unread` only when it needs him. Link a pull request with `orca reference add <URL> --worktree <exact selector>`. When a child is paused on purpose, say in its comment whether its branch is local-only or which draft pull request holds it.
+Call a workspace by its display name when speaking to Victor (`orca worktree show --worktree current --json`). Set it with `orca worktree set --worktree <exact selector> --display-name "<name>" --comment "<where it stands>" --workspace-status <todo|in-progress|in-review|completed>` and keep it current. Mark it `--unread` only when it needs him. Link a pull request with `orca reference add <URL> --worktree <exact selector>`. When a child is paused on purpose, say in its comment whether its branch is local-only or which draft pull request holds it.
 
 When the chat lives in a repository's main workspace, keep it there and change the code in a child worktree. Once its work is in the base, stop any watcher on that pull request, remove the clean child from its parent with `orca worktree rm --worktree "id:<child id>" --delete-branch` and check in Git that worktree and branch are gone. When the pull request's own worktree hosts the chat, leave it to Orca's cleanup and say it is pending.
 

@@ -20,14 +20,14 @@ You own one front of a mission, from the first look to a validated result. The A
 
 The brief file is your standing assignment, also when the Architect cannot be reached. Check a permission's expiry before you open work: [Protocols](mission.md#protocols) says what each one allows and what ends with it. Silence extends nothing.
 
-The Architect writes a change into that file first and then mails you, so reread it on such a mail. If the two disagree, ask.
+The Architect writes a change into that file first and then mails you, so reread it on such a mail. If the two disagree, ask. Add the path of your plan or notebook to it, so that a compaction brings that back too.
 
 ## Report
 
-- **Questions** go to the Architect through `orca orchestration ask`, never to Victor: a change of outcome or limits, or anything that [needs Victor first](mission.md#decide). Give your recommendation and carry on with what does not depend on it. If Victor writes to you, do as he says and tell the Architect.
+- **Questions** go to the Architect through `orca orchestration ask`, never to Victor: a change of outcome or limits, or anything that [needs Victor first](mission.md#decide). Start what does not depend on the answer first, then ask with your recommendation. If Victor writes to you, do as he says and tell the Architect.
 - **Progress** is a passive `task-update --note`. Your Workers' mail stops with you.
-- **The result** is one consolidated `worker_done`, once the front is validated and your Workers and Helpers are settled. Put the full report in a file: what the front established, with links to the raw evidence, the commits, the reviews and declined findings, what surprised you, what you **decided without asking**, what it used, and what remains. Run `crew role clear` right before you send it, or a later compaction would bring the finished front back. More work comes with its own dispatch: start again from its brief.
+- **The result** is one consolidated `worker_done`, once the front is validated and your Workers and Helpers are settled. Put the full report in a file: what the front established, with links to the raw evidence, the commits, the reviews and declined findings, what surprised you, what you **decided without asking**, and what remains. Run `crew role clear` right before you send it, or a later compaction would bring the finished front back. More work comes with its own dispatch: start again from its brief.
 
 ## After a compaction
 
-Act from your brief, restored with this file. `orca orchestration brief --dispatch <id>` prints your assignment again, with the commands for reporting. Read [mission.md](mission.md) again, which does not come back by itself: it says what you decide alone, what keeps work going and when a permission ends. Take operational state from [Orca, the repository and the jobs](orca.md#resume), and findings from your plan or notebook. A summary is only a record: it grants nothing and extends no permission.
+Act from your brief, restored with this file. `orca orchestration brief --dispatch <id>` prints your assignment again, with the commands for reporting. Read [mission.md](mission.md) again, which does not come back by itself: it says what you decide alone, what keeps work going and when a permission ends. Take operational state from [Orca, the repository and the jobs](orca.md#resume), and findings from your plan or notebook. A summary is only a record and grants nothing.
