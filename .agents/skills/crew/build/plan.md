@@ -71,7 +71,7 @@ Run `python3 "<skill-base-dir>/build/scripts/cut_briefs.py" <plan.md> <out-dir>`
 
 ## Close
 
-1. Confirm the combined diff passed its review. A Driver stops here and [reports](../driver.md#report), unless its brief has it land the front. An Architect delivers by the target repository's rules, [merging only when authorized](../mission.md#decide), and verifies the change landed.
+1. Confirm the combined diff passed its review. Landing is the Architect's, unless a Driver's brief gives it to the Driver. Deliver by the target repository's rules, [merging only when authorized](../mission.md#decide), and verify the change landed.
 2. Record decisions, and each Worker's suggestion with what you did about it, where the project keeps them.
 3. [Clean up the worktrees](../orca.md#workspaces). Keep the unmerged work of a dropped plan and say where it is.
-4. Report what shipped, the commit or pull request, and what remains. Then [go on with the mission](../mission.md#keep-going).
+4. An Architect tells Victor what shipped, the commit or pull request, and what remains. Then [go on with the mission](../mission.md#keep-going).
