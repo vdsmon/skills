@@ -39,12 +39,12 @@ class Jobs(unittest.TestCase):
             os.killpg(caller.pid, signal.SIGKILL)
         self.ends_with_7(folder)
 
-    def test_stall_leaves_the_job(self):
-        held = Path(self.tmp, "held")
+    def test_stall_leaves_job(self):
+        held = Path(self.tmp, "on")
         held.touch()
-        folder = self.start(f"for i in 1 2 3; do echo $i; sleep 1; done; while [ -e '{held}' ]; do sleep 1; done; exit 7")
+        folder = self.start(f"for i in 1 2 3 4 5; do echo $i; sleep 1; done; while [ -e '{held}' ]; do sleep 1; done; exit 7")
         watch = subprocess.run([CREW, "job", "wait", folder, "--stall", "0.04"], capture_output=True, text=True, timeout=30)
-        self.assertEqual((watch.returncode, watch.stdout, (folder / "log").read_text()), (75, "", "1\n2\n3\n"))
+        self.assertEqual((watch.returncode, watch.stdout, (folder / "log").read_text()), (75, "", "1\n2\n3\n4\n5\n"))
         self.assertIn("stalled: still running", watch.stderr)
         held.unlink()
         self.ends_with_7(folder)

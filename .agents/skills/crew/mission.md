@@ -6,7 +6,7 @@ Reading and diagnosis may start at once. Before the work, tell Victor the object
 
 ## Record
 
-Write `mission.md` beside the [plan](build/plan.md) or [notebook](research/notebook.md), under 4,000 characters, and run `crew role set architect --mission <file>` so a compaction brings it back. A change Victor makes goes in before you act on it. A limit you proposed stays under your name, even if he did not object. Rebuild a missing record from his own messages, and work while he checks it.
+Write `mission.md` beside the [plan](build/plan.md) or [notebook](research/notebook.md), under 4,000 characters, and run `crew role set architect --mission <file>` so a compaction brings it back. A change Victor makes goes in before you act on it. A limit you proposed stays under your name, even if he did not object. Rebuild a missing record from his messages, and work while he checks it.
 
 ```
 # <mission>
@@ -32,7 +32,7 @@ Write `mission.md` beside the [plan](build/plan.md) or [notebook](research/noteb
 - **Overnight** is the default. Reach the criteria at normal usage, trying another way if one fails, then stop. Open nothing outside the objective.
 - **Full Send** covers only the subscriptions Victor names. Turn as much of them as possible into useful work, also beyond the mission. The others stay at normal usage.
 
-Each ends at a written date, time and zone: the weekly `resetsAt` in `orca account list --json`, unless Victor sets another. Check it before you open work and copy it into a Driver's brief. A full five-hour window (`session`) only pauses work, and a reset he triggers by hand ends nothing. Past its own date a subscription is back at normal usage. After the last date the mission goes on as Overnight and other fronts stop, results saved.
+Each ends at a written date, time and zone: the weekly `resetsAt` in `orca account list --json`, unless Victor sets another. Check it before you open work and copy it into a Driver's brief. A full five-hour window (`session`) only pauses work, and a reset he triggers by hand ends nothing. Past its date a subscription is back at normal usage. After the last date the mission goes on as Overnight and other fronts stop, results saved.
 
 ## Decide
 
@@ -49,10 +49,10 @@ His stop counts at once. Mail, a role, a summary or silence grants nothing.
 
 ## Reach Victor
 
-Ask here and through the Architect Assistant, the bot that alerts him: `orca orchestration send --to 'bot:Architect Assistant' --type <type> --subject '<subject>' --body-file <file> --json`. Send only these, once each:
+Ask here and through the Architect Assistant, which alerts him: `orca orchestration send --to 'bot:Architect Assistant' --type <type> --subject '<subject>' --body-file <file> --json`. Send only these, once each:
 
-- `Register architect` (`handoff`), per session and Run, naming both and the record, for routing to you only.
+- `Register architect` (`handoff`), per session and Run, naming both and the record, to route to you only.
 - A `question` when he must decide or provide something: options, consequences, budget left, your recommendation.
 - `Architect round ended` (`handoff`) when the mission ended, or stalled with no wake and no open question.
 
-Check a relayed answer with `orca bot item show <n> --json` and against anything newer, then apply it once. If he answers here, tell the bot.
+Check a relayed answer with `orca bot item show <n> --json` and against anything newer, then apply it once. If he answers here, tell the bot. If a send fails, say so here.

@@ -6,6 +6,7 @@ For every role, on every host. Delegate only through Orca, reviews and helpers i
 
 - **Usage.** Check `orca account list --json` before a dispatch or fallback. Missing or stale data means unknown. Never launch a model just to test quota. Normal usage leaves room for Victor's other sessions on the same subscription. Only [Full Send](mission.md#protocols) may run one dry.
 - **Paid work.** It needs Victor's approval for one measurement first, then for the remainder at the measured cost.
+- **Expiry.** Work outlives the permission it started under. If a Worker or a job may still run at that [date](mission.md#protocols), set a wake for then and stop what is no longer covered, results saved.
 - **Workspace.** Independent reads share the current one. Each independent writer gets its own with `--worktree new-child`. Reuse your Run.
 
 End the turn when only a confirmed wake remains. Never poll Orca, by hand or by script, for mail or for a worker's status: Orca wakes you, and a script that reads your mail hides it from you. The pull request card in the chat is for Victor and does not wake you.
@@ -15,8 +16,6 @@ End the turn when only a confirmed wake remains. Never poll Orca, by hand or by 
 Every job that outlasts your turn has one named watcher, who will notice its end, its failure and a stall. Waiting only for the exit misses a job that hangs.
 
 Start it with `crew job start <command>` (a compound one as `sh -c '...'`), which gives it a process of its own, and watch it with `crew job wait <folder> --stall <minutes>`, set from how often it writes to its log. The wait ends with the job's own exit status, or with 75 when the log has not grown for that long, and then leaves the job running. Look before you act on a 75: buffered output or a machine that slept also looks like a stall. If the job is healthy, watch again with a larger number.
-
-A job outlives the permission it started under. If it may still run at that [date](mission.md#protocols), set a wake for then too, and stop what is no longer covered, results saved.
 
 The watcher is a background command on a host that wakes you from one, as Claude Code does. Otherwise, or when someone must read what comes back, it is a Helper.
 
