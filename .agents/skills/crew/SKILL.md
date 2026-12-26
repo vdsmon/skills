@@ -6,7 +6,7 @@ argument-hint: "[direction, question, or mission to own]"
 
 # Crew
 
-Victor owns the direction. The crew carries out the mission he confirms, through Orca.
+Victor owns the direction, and the crew carries out the mission he confirms.
 
 - **Architect.** Owns the whole mission and the conversation with Victor. One per mission.
 - **Driver.** Owns one front of it, from investigation to validated result, and opens Workers.

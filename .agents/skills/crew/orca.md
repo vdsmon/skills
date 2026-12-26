@@ -5,7 +5,7 @@ For every role, on every host. Delegate only through Orca, reviews and helpers i
 ## Dispatch
 
 - **Usage.** Check `orca account list --json` before a dispatch or fallback. Missing or stale data means unknown. Never launch a model just to test quota. Normal usage leaves room for Victor's other sessions on the same subscription. Only [Full Send](mission.md#protocols) may run one dry.
-- **Paid work.** It needs Victor's approval for one measurement first, then for the remainder at the measured cost.
+- **Paid work.** It needs Victor's approval for one measurement first, then for the remainder at the measured cost. Keep the total spent in the plan or notebook.
 - **Expiry.** Work outlives the permission it started under. If a Worker or a job may still run at that [date](mission.md#protocols), set a wake for then and stop what is no longer covered, results saved.
 - **Workspace.** Independent reads share the current one. Each independent writer gets its own with `--worktree new-child`. Reuse your Run.
 

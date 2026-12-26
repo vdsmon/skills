@@ -1,6 +1,6 @@
 # Lean notebook
 
-Keep one notebook per question in `~/.agents/lab/<name>/notebook.md`, or in the project's tracker when it has one. Only the owner of the question writes it, the Architect or the Driver whose front it is. Limits and permissions live in the [mission record](../mission.md#record) or the Driver's brief, and what runs now in Orca, Git and the jobs. Copy neither here, because a copy goes stale.
+Keep one notebook per question in `~/.agents/lab/<name>/notebook.md`, beside a Driver's brief, or in the project's tracker when it has one. Only the owner of the question writes it, the Architect or the Driver whose front it is. Limits and permissions live in the [mission record](../mission.md#record) or the Driver's brief, and what runs now in Orca, Git and the jobs. Copy neither here.
 
 ## Living state
 
@@ -23,8 +23,6 @@ Append only. Add an entry when something changed a decision, and leave routine p
 ```
 - <YYYY-MM-DD>: <what changed the decision>. Evidence: <link>. Call: <what was decided, by whom>.
 ```
-
-Correct an old entry with a new dated one.
 
 ## Runs
 

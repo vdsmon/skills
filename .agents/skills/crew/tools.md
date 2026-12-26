@@ -6,10 +6,10 @@ The crew knows no project, so notice a gap in the project's own tools and close 
 
 Look first at what the project, its dependencies and the installed skills already offer, then pick:
 
-- **A throwaway probe** in scratch for a question asked once. Delete it after the answer.
+- **A throwaway probe** in scratch for a question asked once.
 - **A repository command** for mechanical work that will recur, in the language and task runner the project already uses.
 - **A project skill** for a recurring workflow that needs judgment, with any mechanical step in a script it calls.
-- **A ratchet** for something that keeps growing back, such as instruction size, test code or silenced type errors: a check in the project's own suite that holds the value of the day plus one or two percent. Raise it with the reason in the commit when the growth is worth it, and lower it after a cleanup. Count only what is the same on every machine, so no suite times.
+- **A ratchet** for something that keeps growing back, such as instruction size, test code or silenced type errors: a check in the project's own suite that holds the value of the day plus one or two percent. Raise it with the reason in the commit when the growth is worth it, and lower it after a cleanup. Count only what is the same on every machine.
 - **An outside tool or skill** when it fits better than your own.
 
 ## Bounds
