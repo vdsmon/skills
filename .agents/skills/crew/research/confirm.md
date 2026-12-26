@@ -36,4 +36,4 @@ Repeat `--wrote` for every family that designed or wrote the material, the candi
 
 ## Interpret
 
-Compare paired differences on distinct inputs. Repeats only estimate noise. Use an appropriate interval or call the evidence inconclusive. Enforce validity even on a perfect ordering. Inspect apparent wins and at least one failure, looking for cues the arms share. Investigate disagreements between readers and record the uncertainty, including what did not run. Report the result against every floor, then [act on it](INDEX.md#acting-on-a-result).
+Compare paired differences on distinct inputs. Repeats only estimate noise. Use an appropriate interval or call the evidence inconclusive. Enforce validity even on a perfect ordering. Inspect apparent wins and any failure, looking for cues the arms share. Investigate disagreements between readers and record the uncertainty, including what did not run. Report the result against every floor, then [act on it](INDEX.md#acting-on-a-result).

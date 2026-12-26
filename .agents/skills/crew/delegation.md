@@ -7,7 +7,7 @@ Hand over an outcome and the reason for it, and leave the how to whoever takes i
 - **Driver**, only from the Architect. A front that needs its own investigation, plan or group of Workers, also when nobody knows yet how to split it. An audit with dozens of readers is one front: the Driver reads their reports and you read one.
 - **Worker.** One bounded result whose brief you could write now, a build or an open question.
 - **[Helper](orca.md#operational-helpers).** One command or wait.
-- **[Independent reader](review.md).** `crew review plan|diff|grilling|method|analysis` for the work itself. `crew review premortem` to attack a premise or a surprising result from primary artifacts (code, notebooks, run outputs), before a big cycle builds on it.
+- **[Independent reader](review.md).** `crew review plan|diff|grilling|method|analysis` for the work itself. `crew review premortem` to attack a premise, a surprising result or an open strategic question from primary artifacts, before a big cycle or an answer builds on it.
 
 ## Models and effort
 
