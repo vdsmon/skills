@@ -71,7 +71,6 @@ echo '{"result": {"dispatch": {"depth": '${4#ctx_}', "processIncarnation": "stru
             ((*driver, "ctx_1"), "other", "belongs to Orca session mine"),
             ((*driver, "ctx_gone"), "mine", "ctx_gone not found"),
             (driver[:-1], "mine", "needs --dispatch"),
-            (("set", "driver", "--dispatch", "ctx_1"), "mine", "needs --mission"),
             (("set", "architect", "--mission", "nowhere.md"), "mine", f"no mission file at {self.root}/nowhere.md"),
         ):
             with self.subTest(reason):
@@ -81,8 +80,9 @@ echo '{"result": {"dispatch": {"depth": '${4#ctx_}', "processIncarnation": "stru
                 self.assertFalse(self.home.exists())
         self.assertEqual(self.lines(*driver, "ctx_1", ORCA_AGENT_SESSION_ID="mine")[1:4], [
             f"Role file: {CREW}/driver.md", f"Mission: {self.mission}", "Dispatch: ctx_1"])
-        self.lines("set", "driver", "--dispatch", "ctx_1")
         self.assertEqual(self.lines("status")[2:], [f"Mission: {self.mission}", "Dispatch: ctx_1"])
+        # The brief of one front never carries over to the next dispatch.
+        self.assertIn("needs --mission", self.role("set", "driver", "--dispatch", "ctx_1").stderr)
         # A Driver's brief is not the mission of an Architect.
         self.assertIn("Mission: none recorded", self.lines("set", "architect")[2])
 

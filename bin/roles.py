@@ -6,8 +6,8 @@
   crew role status [--agent <harness> | --session <harness> <id>]
   crew role clear [--agent <harness> | --session <harness> <id>]
 
-An architect's mission is its mission record, a driver's the brief it was given. Without --mission the one already
-recorded for the role stays. Without --agent or --session the harness comes from the session variable it sets. A
+An architect's mission is its mission record, a driver's the brief of that dispatch. Without --mission an architect
+keeps the one already recorded. Without --agent or --session the harness comes from the session variable it sets. A
 harness without role hooks is generic.
 """
 
@@ -176,6 +176,8 @@ def show_held(held):
 def set_role(harness, sid, role, mission, dispatch):
     if (role == "driver") != bool(dispatch):
         raise Unusable("a driver needs --dispatch, and an architect has none")
+    if role == "driver" and not mission:
+        raise Unusable("a driver needs --mission, the brief it was given")
     if mission:
         mission = os.path.abspath(mission)
         if not os.path.isfile(mission):
@@ -183,8 +185,6 @@ def set_role(harness, sid, role, mission, dispatch):
     elif sid and (before := held_by(harness, sid)) and before.role == role:
         mission = before.mission
     if role == "driver":
-        if not mission:
-            raise Unusable("a driver needs --mission, the brief it was given")
         check_dispatch(dispatch)
     held = Held(role, mission, dispatch)
     if sid:

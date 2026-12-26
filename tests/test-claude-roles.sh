@@ -112,6 +112,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     (home / ".claude/settings.json").write_text(json.dumps(settings))
     # Built from nothing, so the caller's own session, account and Orca identity cannot leak in.
     env = {"HOME": str(home), "CREW_HOME": str(home / "crew"), "PATH": f"{home}/bin:{os.environ['PATH']}",
+           "ORCA_CLI_COMMAND": str(orca),
            "ANTHROPIC_API_KEY": "stand-in", "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{api.server_port}",
            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
     marker = home / f"crew/roles/claude-{session}"

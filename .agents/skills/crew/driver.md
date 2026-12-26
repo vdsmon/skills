@@ -26,7 +26,7 @@ The Architect writes a change into that file first and then mails you, so reread
 
 - **Questions** go to the Architect through `orca orchestration ask`, never to Victor: a change of outcome or limits, or anything that [needs Victor first](mission.md#decide). Give your recommendation and carry on with what does not depend on it. If Victor writes to you, do as he says and tell the Architect.
 - **Progress** is a passive `task-update --note`. Your Workers' mail stops with you.
-- **The result** is one consolidated `worker_done`, once the front is validated and your Workers and Helpers are settled. Put the full report in a file: what the front established, with links to the raw evidence, the commits, the reviews and declined findings, what surprised you, what you **decided without asking**, what it used, and what remains. Once Orca confirms it, run `crew role clear`, or a compaction would give the finished front back to this session. More work comes with its own dispatch: start again from its brief.
+- **The result** is one consolidated `worker_done`, once the front is validated and your Workers and Helpers are settled. Put the full report in a file: what the front established, with links to the raw evidence, the commits, the reviews and declined findings, what surprised you, what you **decided without asking**, what it used, and what remains. Run `crew role clear` right before you send it, or a later compaction would bring the finished front back. More work comes with its own dispatch: start again from its brief.
 
 ## After a compaction
 
