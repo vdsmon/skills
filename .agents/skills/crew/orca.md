@@ -4,7 +4,7 @@ For every role, on every host. Delegate only through Orca, reviews and helpers i
 
 ## Dispatch
 
-- **Usage.** Check `orca account list --json` before a dispatch or fallback. Missing or stale data means unknown. Never launch a model just to test quota. Normal usage leaves room for Victor's other sessions on the same subscription. Only [Full Send](mission.md#protocols) may run one dry.
+- **Usage.** Check `orca account list --json` before a dispatch or fallback. Missing or stale data means unknown. Never run a model just to test quota. Normal usage leaves room for Victor's other sessions on the same subscription. Only [Full Send](mission.md#protocols) may run one dry.
 - **Paid work.** It needs Victor's approval for one measurement first, then for the remainder at the measured cost. Keep the total spent in the plan or notebook.
 - **Expiry.** Work outlives the permission it started under. If a Worker or a job may still run at that [date](mission.md#protocols), set a wake for then and stop what is no longer covered, results saved.
 - **Workspace.** Independent reads share the current one. Each independent writer gets its own with `--worktree new-child`. Reuse your Run.
@@ -35,7 +35,7 @@ A Helper is a small Orca worker that runs or watches one thing so its caller sta
 - Tell a stop from a step that was only waiting for something. If that has arrived, go on.
 - Apply each verified answer and result once, by ID and revision. Preserve healthy work and its wake.
 - Orca reports a worker that ends its turn without `worker_done` once. It may be waiting for its own timer or Workers. If that wake is real, leave it alone and set a later check of your own, because Orca stays silent about it from then on.
-- Before a retry, inspect the dispatch **and** any job it launched. Orca can resume a quota-limited worker. Confirm that it settled, or get a stopped receipt from `orca orchestration worker-stop --dispatch <id>`, account for partial outputs and spend, then replace only unfinished work. If uncertain, hold the retry: silence proves nothing.
+- Before a retry, inspect the dispatch **and** any job it launched. Orca can resume a quota-limited worker. Confirm that it settled, or get a stopped receipt from `orca orchestration worker-stop --dispatch <id>`, account for partial outputs and spend, then replace only unfinished work. If uncertain, hold the retry. A preferred provider that recovers gets new work.
 
 ## Workspaces
 
