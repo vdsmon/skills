@@ -67,7 +67,7 @@ Keep a plan out of the conversation until its review settles, because the review
 
 ## Cut the briefs
 
-Run `python3 "<skill-base-dir>/build/scripts/cut_briefs.py" <plan.md> <out-dir>`, where `<skill-base-dir>` is the crew skill's folder. It writes one brief per `(worker)` item, or says why it cannot. Point each Worker at its brief and [its guide](../worker.md). A front that needs a plan of its own is not an item here: it goes to [a Driver](../delegation.md#briefs). If the plan was wrong, correct it and cut again before the item goes back to its Worker.
+Run `python3 "<skill-base-dir>/build/scripts/cut_briefs.py" <plan.md> <out-dir>`, where `<skill-base-dir>` is the crew skill's folder. It writes one brief per `(worker)` item, or says why it cannot. Point each Worker at its brief and [its guide](../worker.md). A front that needs a plan of its own is not an item here: it goes to [a Driver](../delegation.md#briefs). If the plan was wrong, correct it, keep the item numbers and cut again before the item goes back to its Worker.
 
 ## Close
 

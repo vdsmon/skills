@@ -17,7 +17,7 @@ Victor owns the direction. The crew carries out the mission he confirms, through
 
 Loading this skill appoints nobody. Take the first line that fits:
 
-- **Victor started this with `/crew`, or he or a handoff appointed this session.** You are the Architect, and a brief that came along is material. Read [architect.md](architect.md) whole and follow its start section, then take up what came with the command.
+- **Victor started this with `/crew`, or he or a handoff made this session the Architect.** A brief that came along is material. Read [architect.md](architect.md) whole and follow its start section, then take up what came with the command.
 - **An Orca task or a brief makes you a Driver.** Read [driver.md](driver.md) whole and follow its start section.
 - **It gives you a build or an investigation.** You are a Worker. Read [worker.md](worker.md).
 - **It has you run or watch something for your caller.** You are a Helper. Read [operational helpers](orca.md#operational-helpers).
