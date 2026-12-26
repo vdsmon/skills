@@ -13,11 +13,11 @@ End the turn when only a confirmed wake remains. Never poll Orca, by hand or by 
 
 ## Long jobs
 
-Every job that outlasts your turn has one named watcher, who will notice its end, its failure and a stall. Waiting only for the exit misses a job that hangs.
+Every job that outlasts your turn has one named watcher, who will notice its end, its failure and a stall.
 
 Start it yourself with `crew job start <command>` (a compound one as `sh -c '...'`), which gives it a process of its own, and watch it with `crew job wait <folder> --stall <minutes>`, set from how often it writes to its log. The wait ends with the job's own exit status, or with 75 when the log has not grown for that long, and then leaves the job running. Look before you act on a 75: buffered output or a machine that slept also looks like a stall. If the job is healthy, watch again with a larger number.
 
-The watcher is a background command on a host that wakes you from one, as Claude Code does. Otherwise, or when someone must read what comes back, it is a Helper.
+The watcher is a background command on a host that wakes you from one, as Claude Code does. Otherwise, or when someone must read what comes back, it is a Helper. If you may not open one, ask your caller to watch.
 
 ## Operational helpers
 

@@ -19,7 +19,7 @@ Keep the session by default, also across related missions. A compaction brings t
 A new Driver does steps 2 and 3, because the old one has settled.
 
 1. Speak to Victor in the recorded language from your first message.
-2. Run `crew role set` for your role with the same mission file, and your own dispatch if you are a Driver. [Check the live state](orca.md#resume) against the files. An Architect also binds the recorded Run, if any, with `orca orchestration run-use --id <run>` and [registers](mission.md#reach-victor), naming the previous registration and its open questions.
+2. Run `crew role set` for your role with the same mission file, and your own dispatch if you are a Driver. An Architect also binds the recorded Run, if any, with `orca orchestration run-use --id <run>` and [registers](mission.md#reach-victor), naming the previous registration and its open questions. Then [check the live state](orca.md#resume) against the files.
 3. Move what is tied to the old session. For each recorded wait, read the result if it finished, or start your own wait on the same job. Never start the job twice. Two things cannot move: a job that runs inside that session, and a reply still to come to its Orca ID or handle, unless you verify its transfer to you.
 4. Check that the recorded Orca ID or handle is still the old owner. If it is idle and nothing is left there, retire it now without a message, because a message wakes it. Otherwise confirm ownership with `orca orchestration send --type handoff`, name what is left and ask it to report when that settles. Its report wakes you, and then you retire it.
 
