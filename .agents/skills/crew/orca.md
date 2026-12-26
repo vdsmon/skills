@@ -23,7 +23,7 @@ The watcher is a background command on a host that wakes you from one, as Claude
 
 A Helper is a small Orca worker that runs or watches one thing so its caller stays free. The Architect or a Driver starts one when needed, a Worker when its dispatch allows it. Related signals go to one Helper.
 
-- **Model.** The lightest that can do it, at low effort: `claude haiku` or `gpt luna`, else `gemini hydrogen`. A model Victor or the brief names wins.
+- **Model.** The lightest that can do it, at low effort: `claude haiku` or `gpt luna`, else `gemini hydrogen`. A model the brief names wins.
 - **Brief.** Name the job, what counts as healthy, the end condition, a deadline and the exact command to run or observe with.
 - **Observer.** A process apart from the job, so that ending the watch never touches it. Only the observer runs under the deadline, with its output in a file: `timeout -k 30s 15m gh pr checks <n> --watch > <file>`. Exit 124 or 137 comes from that `timeout`, unless `crew job wait` printed it as the job's own. When there is only a state to read, such as a progress counter, the observer is a loop inside one command, spaced to match how fast the job moves, that also exits when progress stalls.
 - **Report.** Stay silent while healthy. Send one `worker_done` with the evidence at the end condition, the first anomaly or the deadline. At the deadline give the last state seen, when, and how to find the job, and say that the state since then is unknown.
