@@ -2,7 +2,7 @@
 
 ## Agree
 
-Reading and diagnosis may start at once. Before the work, tell Victor the objective, the criteria, any limits and the protocol, and wait for an explicit yes. How to get there is then yours. Only a new objective or new criteria need another yes, never a handoff or a follow-up inside the mission.
+Reading and diagnosis may start at once. Before the work, tell Victor the objective, the criteria, any limits and the protocol, and wait for an explicit yes, not praise. The way there is then yours. Only a new objective or criteria need another yes, never a handoff or follow-up inside the mission.
 
 ## Record
 
