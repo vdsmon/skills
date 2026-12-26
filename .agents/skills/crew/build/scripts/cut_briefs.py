@@ -20,7 +20,7 @@ from pathlib import Path
 
 REQUIRED = ("Principle", "The ladder", "Work", "Every brief")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
-ITEM_RE = re.compile(r"^### Work item (\d+)\s+(.*?)\s*\(([^()]*)\)\s*$")
+ITEM_RE = re.compile(r"^### Work item (\d+)\s+(.*?)\s*\((worker|holder)\)\s*$")
 FIELD_RE = re.compile(r"^- ([A-Z][^:]*?):\s*(.*)$")
 RUNG_RE = re.compile(r"^[-*+]\s+Rung\s+(\d+)\b")
 RUNG_REF_RE = re.compile(r"\bRung (\d+)\b")
@@ -95,17 +95,17 @@ def read_items(lines, span, problems):
     for start, end in spans([i for i, l in unfenced(lines, *span) if l.startswith("### ")], span[1]):
         m = ITEM_RE.match(lines[start])
         if not m:
-            problems.append(f"line {start + 1}: the heading '{lines[start].strip()}' is not '### Work item <n> <title> (<who>)'")
+            problems.append(f"line {start + 1}: the heading '{lines[start].strip()}' is not '### Work item <n> <title> (worker)' or '(holder)'")
             continue
         fields = {}
         for a, b in spans([i for i, l in unfenced(lines, start + 1, end) if l.startswith("- ")], end):
             if field := FIELD_RE.match(lines[a]):
                 text = " ".join([field[2], *(l.strip() for l in lines[a + 1:b])]).strip()
                 fields.setdefault(field[1], []).append((a, b, text))
-        items.append({"n": int(m[1]), "label": f"Work item {m[1]} {m[2]}", "worker": m[3].strip().lower() == "worker",
+        items.append({"n": int(m[1]), "label": f"Work item {m[1]} {m[2]}", "worker": m[3] == "worker",
                       "start": start, "end": end, "fields": fields})
     if not items and not problems:
-        problems.append("'## Work' has no '### Work item <n> <title> (<who>)'")
+        problems.append("'## Work' has no '### Work item <n> <title> (worker)' or '(holder)'")
     return items
 
 

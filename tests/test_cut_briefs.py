@@ -50,7 +50,7 @@ Done means: Rung 2.
 - For: someone hears it boil.
 - Done when: Rung 1: it whistles.
 
-### Work item 3 Assembly (architect)
+### Work item 3 Assembly (holder)
 
 - For: one kettle.
 - Done when: Rung 2 passes.
@@ -133,7 +133,7 @@ class CutBriefs(unittest.TestCase):
             (self.out / name).write_text("old")
         self.cut(PLAN)
         self.assertEqual(self.briefs(), ["notes.md", "work-item-1.md", "work-item-2.md"])
-        run = self.cut(PLAN.replace("(worker)", "(architect)"))
+        run = self.cut(PLAN.replace("(worker)", "(holder)"))
         self.assertEqual(run.returncode, 0)
         self.assertIn("no worker item", run.stdout)
         self.assertEqual(self.briefs(), ["notes.md"])
@@ -167,8 +167,9 @@ class CutBriefs(unittest.TestCase):
             "unknown Done means": (PLAN.replace("means: Rung 2", "means: Rung 5"), "Done means: Rung <n>."),
             "deciding rung unclaimed": (PLAN.replace("Rung 2 passes", "it stands"), "no work item's '- Done when:' names Rung 2"),
             "worker without a rung": (PLAN.replace("Rung 1: water", "water"), "Work item 1 Heater: '- Done when:' names no rung"),
-            "old heading": (PLAN.replace("### Work item 1", "### Work 1"), "### Work item <n> <title> (<who>)"),
-            "no who": (PLAN.replace("Heater (worker)", "Heater"), "### Work item <n> <title> (<who>)"),
+            "old heading": (PLAN.replace("### Work item 1", "### Work 1"), "### Work item <n> <title> (worker)"),
+            "no who": (PLAN.replace("Heater (worker)", "Heater"), "(worker)' or '(holder)'"),
+            "unknown who": (PLAN.replace("Heater (worker)", "Heater (builder)"), "(worker)' or '(holder)'"),
             "item twice": (PLAN.replace("item 2 Whistle", "item 1 Whistle"), "Work item 1 twice"),
             "no For": (PLAN.replace("- For: someone hears it boil.\n", ""), "Work item 2 Whistle needs one '- For:'"),
             "empty For": (PLAN.replace("For: someone hears it boil.", "For:"), "Work item 2 Whistle needs one '- For:'"),
