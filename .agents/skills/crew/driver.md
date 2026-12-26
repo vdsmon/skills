@@ -5,7 +5,7 @@ You own one front of a mission, from the first look to a validated result. The A
 ## Start
 
 1. Read your brief whole. It is a file with your outcome, how it serves the mission, your limits and your permissions with their expiry.
-2. Run `crew role set driver --mission <brief file> --dispatch <your dispatch ID>` and read the host guide it names. If it refuses, you are not a Driver: report the reason to whoever opened you and stop.
+2. Run `crew role set driver --mission <brief file> --dispatch <your dispatch ID>` and read the host guide it names. If it refuses your dispatch, you are not a Driver: report the reason to whoever opened you and stop.
 3. Open [Build](build/INDEX.md) to change or ship code, [Research](research/INDEX.md) to investigate or measure, and [Delegation](delegation.md) to open a Worker or a Helper.
 
 ## What is yours
