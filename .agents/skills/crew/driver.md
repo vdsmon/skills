@@ -13,8 +13,8 @@ You own one front of a mission, from the first look to a validated result. The A
 - **How.** Investigate, plan, split, choose models and effort, and change the plan when the evidence does. Get your own [independent reviews](review.md) without asking anyone.
 - **Who.** Open Workers and Helpers, never another Driver. When a part needs an owner of its own, tell the Architect.
 - **Judgment.** Hand over the running and building. See the decisive evidence yourself, and answer for how your Workers' results fit together. The [Trellis foundations](architect.md#trellis-foundations) hold here too.
-- **Calls.** Inside your front you [decide alone](mission.md#decide) what the Architect could, and [keep going](mission.md#keep-going) by the same rules.
-- **Landing** is not, unless your brief says so. Push nothing: the Architect first judges how the fronts fit together.
+- **Calls.** In your front you [decide alone](mission.md#decide) what the Architect could, and [keep going](mission.md#keep-going) by the same rules.
+- **Landing** only if your brief says so. Otherwise push nothing: the Architect first judges how the fronts fit together.
 
 ## Your brief governs
 
