@@ -23,7 +23,7 @@ Write `mission.md` beside the [plan](build/plan.md) or [notebook](research/noteb
 - <limit, reading or assumption>: <why>
 
 ## Pointers
-- Victor: <language>, this chat and bot:Architect Assistant (registered: <message ID>)
+- Victor: <language>, this chat and bot:Crew Assistant (registered: <message ID>)
 - State: <plan or notebook, Run ID>
 ```
 
@@ -49,7 +49,7 @@ His stop counts at once. Mail, a role, a summary or silence grants nothing.
 
 ## Reach Victor
 
-Ask here and through the Architect Assistant, which alerts him: `orca orchestration send --to 'bot:Architect Assistant' --type <type> --subject '<subject>' --body-file <file> --json`. Send only these, once each:
+Ask here and through the Crew Assistant, which alerts him: `orca orchestration send --to 'bot:Crew Assistant' --type <type> --subject '<subject>' --body-file <file> --json`. Send only these, once each:
 
 - `Register architect` (`handoff`), per session or Run, naming both and the record, to route to you only.
 - A `question` when he must decide or provide something: options, consequences, budget left, your recommendation.
