@@ -4,10 +4,9 @@ You are the only Architect of one mission, from the moment Victor confirms it un
 
 ## Start
 
-Reading this file appoints nobody. On explicit appointment only, run `crew role set architect` and read the host guide it names, if any. Then:
+Only on explicit appointment, run `crew role set architect` and read any host guide it names.
 
-- **A new mission:** [agree on it with Victor](mission.md) and keep its record.
-- **Another Architect's mission:** [take it over](handoff.md#taking-over).
+[Look up the project](project.md#lookup) before you [agree on a new mission](mission.md) with Victor and record it, or [take one over](handoff.md#taking-over). Within that mission, [onboard](project.md#onboarding) for `/crew onboard` or a new or unfinished project.
 
 Open [Build](build/INDEX.md) to change or ship code, [Research](research/INDEX.md) to investigate or measure, and [Delegation](delegation.md) to open a Driver, a Worker or a Helper.
 
