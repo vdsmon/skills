@@ -2,13 +2,13 @@
 
 ## Lookup
 
-In the intended project directory run `crew project` (read-only). In the directory it prints, read `PROJECT.md` and the relevant `goals.md`, `principles.md` and `policy.md`. Use them to frame the mission. Missing, blank or scaffold-only files and an unproven workflow each mean onboarding is unfinished.
+In the intended project directory run `crew project` (read-only). In the directory it prints, read `PROJECT.md` and the relevant `goals.md`, `principles.md` and `policy.md` to frame the mission. Onboarding is unfinished if files are missing, blank or just scaffolds, the workflow is unproven or the record lists gaps.
 
 ## Onboarding
 
 Onboard only within [confirmed work](mission.md#agree). A default, an old mission or a project record grants no permission. A question, loading a skill, starting a Worker or restoring a role never triggers setup.
 
-Take these two steps only if lookup reports a missing repository, key, directory or scaffold file. On collision, doubt or any other error, resolve the cause before proceeding. Never guess.
+Take these steps only for missing state (exit 1). Resolve collisions, doubts and other errors before proceeding.
 
 1. Before first binding a repo with history, check `$CREW_HOME/projects` (default `~/.crew/projects`) for a prior project under any name. Compare remotes and history with the records. A fresh clone can have a different name.
 2. Run `crew init` in the intended directory. It initializes Git if absent. Use `crew init --name NAME` for a distinct project needing a safe name, `crew init --reconnect NAME` only for a verified match. Read the returned record as above.
@@ -26,4 +26,4 @@ Bring Victor only material open choices, with a recommendation and consequences.
 
 The CLI stops at the scaffold. Prepare the agreed workflow within [scope](tools.md#bounds). On a new project choose with Victor as needed and set up the smallest useful toolchain, checks, docs and hooks. In an existing repo run safe checks first, diagnose gaps and address agreed needs in its conventions.
 
-Verify a real change through that workflow. In `PROJECT.md` record what ran, the result and any gaps with the next check. Resume there on the next pass.
+Verify a real change through that workflow. In `PROJECT.md` record the purpose, links to sources, what ran, the result and any gaps or open choices with the next check.
