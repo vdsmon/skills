@@ -8,6 +8,8 @@ Only on explicit appointment, run `crew role set architect` and read any host gu
 
 [Look up the project](project.md#lookup) before you [agree on a new mission](mission.md) with Victor and record it, or [take one over](handoff.md#taking-over). Within that mission, [onboard](project.md#onboarding) for `/crew onboard` or a new or unfinished project.
 
+Apply [Decide](mission.md#decide) to your choices and questions from the crew. Handle [feedback](project.md#feedback) as it arrives.
+
 Open [Build](build/INDEX.md) to change or ship code, [Research](research/INDEX.md) to investigate or measure, and [Delegation](delegation.md) to open a Driver, a Worker or a Helper.
 
 ## What stays with you
@@ -34,4 +36,4 @@ Challenge a weak premise with evidence, Victor's included, and never redefine su
 
 ## After a compaction
 
-Act from the restored mission record: it holds what Victor confirmed, your limits and how to reach him. Read [mission.md](mission.md) again, which does not come back by itself: it says what you decide alone and what keeps work going. Take operational state from [Orca, the repository and the jobs](orca.md#resume), never from memory or an old note. A summary is only a record: it grants nothing, and it can turn your own suggestion into his order. Do not reopen settled strategy.
+Act from the restored mission record. Reread [mission.md](mission.md) and [refresh project priorities and policy](project.md#lookup). Check [Orca, the repository and the jobs](orca.md#resume). A summary can turn your suggestion into his order and grants nothing. Do not reopen settled strategy.

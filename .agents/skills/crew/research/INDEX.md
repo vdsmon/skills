@@ -12,14 +12,11 @@ Seek the cheapest observation that separates competing explanations. Before a pr
 
 ## Acting on a result
 
-- **Verified and reversible.** Adopt it locally now and report it afterwards.
-- **Consequential.** When much will be built on it or undoing it is costly, first get a read from [someone who shaped none of it](../review.md).
-
-Inside the confirmed objective neither waits for Victor, except for [what needs him first](../mission.md#decide).
+When much will be built on a result or undoing it is costly, first get a read from [someone who shaped none of it](../review.md). Apply [Decide](../mission.md#decide) to adoption, even when a verified change is locally reversible.
 
 ## Course correction
 
-Reassess the route only at these points. Stay silent when the course holds.
+Reassess the route only at these points. Skip routine updates when the course holds.
 
 - **Structural gates.** Before a costly run or large batch, and when closing a hypothesis or batch.
 - **Reactive tripwires.** A refuted hypothesis, a second repair in one spot, two consecutive iterations without end-to-end gain, effort out of proportion to the decision, or Victor questioning a premise.
