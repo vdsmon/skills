@@ -48,6 +48,9 @@ class Projects(unittest.TestCase):
         policy.unlink()
         policy.symlink_to(self.repo / "keep")
         self.crew("init", code=2)
+        self.project.rename(self.home / "backup")
+        self.crew("init")
+        self.crew("project")
 
     def test_worktrees(self):
         self.git("init", "-q")

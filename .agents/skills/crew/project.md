@@ -15,6 +15,8 @@ Take these steps only for missing state (exit 1). Resolve collisions, doubts and
 1. Before binding a repo with history, check `$CREW_HOME/projects` (default `~/.crew/projects`) for a prior project. Compare history and remotes with the records. A fresh clone can have a different name.
 2. Run `crew init` in the intended directory. It initializes Git if absent. Use `crew init --name NAME` for a distinct project needing a safe name, `crew init --reconnect NAME` only for a verified match. Read the returned record as above.
 
+For future clone checks, record a known commit or another non-secret repository reference in `PROJECT.md` as soon as one is available.
+
 ### Decisions
 
 Resume at the gaps. Investigate the real consumer, code, history, guides and prior work first. Build a proposal from that evidence.
@@ -28,4 +30,4 @@ Bring Victor only material open choices, with a recommendation and consequences.
 
 The CLI stops at the scaffold. Prepare the agreed workflow within [scope](tools.md#bounds). On a new project choose with Victor as needed and set up the smallest useful toolchain, checks, docs and hooks. In an existing repo run safe checks first, diagnose gaps and address agreed needs in its conventions.
 
-Verify a real change through that workflow. In `PROJECT.md` record the purpose, links to sources, what ran, the result and any gaps or open choices with the next check. Include a known commit or another non-secret repository reference when available to verify future clones.
+Verify a real change through that workflow. In `PROJECT.md` record the purpose, links to sources, what ran, the result and any gaps or open choices with the next check.
