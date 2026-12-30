@@ -27,3 +27,5 @@ For a plan or a diff, weigh each blocker before fixing anything. Write one line 
 **Normally one or two reads, at most three per plan or diff.** Stop when there is nothing to fix. Check fixes yourself. Get another read only if a fix changes the design or you cannot prove it with your own check. That read covers only whether the fixes worked and what they broke. If the same spot needs another repair, redesign or cut it.
 
 After the third read, verify the last fixes yourself and proceed with declines on record. Cut or redesign any part that still fails or that you cannot verify.
+
+For a local fast-forward from another worktree, record reviewed and tested IDs separately. One authorized writer checks the target branch, clean checkout and unchanged base. If it moved, reassess and retest the combination. Run `git merge --ff-only --no-overwrite-ignore <tested-id>` and verify HEAD matches.
