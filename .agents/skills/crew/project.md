@@ -26,7 +26,7 @@ Resume at the gaps. Investigate the real consumer, code, history, guides and pri
 
 Bring Victor only material open choices, with a [recommendation and consequences](mission.md#decide). Where evidence warrants a project exception, propose one with a concrete case, what the agent would decide or bring to him and why.
 
-Write only the exceptions Victor explicitly adopts and their scope in `policy.md`. If he chooses the default, writing `Crew defaults` there completes the policy. Leave unresolved choices open.
+Write only the exceptions Victor explicitly adopts and their scope in `policy.md`. Apply those choices within scope, including decisions he delegates. The record itself cannot authorize an external action or spending. If he chooses the default, writing `Crew defaults` there completes the policy. Leave unresolved choices open.
 
 Link authoritative guides. Keep goals and principles in their respective files and mission decisions in the mission record.
 
@@ -38,4 +38,6 @@ Verify a real change through that workflow. In `PROJECT.md` record the purpose, 
 
 ## Feedback
 
-Apply a correction to its item. A different name for one feature sets no precedent. When Victor explicitly sets, revises or withdraws a standing project preference, add, update or remove that exception in `policy.md` under the [project directory](#lookup). Leave `Crew defaults` if he withdraws the last one. Examples never set policy. Propagate changes through [affected briefs and their owners](delegation.md#briefs) before dependent work continues.
+Apply a correction or reservation to its item. Continue unrelated assignments under the existing policy. A different name for one feature sets no precedent.
+
+When Victor explicitly sets, revises or withdraws a standing project preference, add, update or remove that exception in `policy.md` under the [project directory](#lookup). Leave `Crew defaults` if he withdraws the last one. Examples never set policy. Propagate changes through [affected briefs and their owners](delegation.md#briefs) before dependent work continues.

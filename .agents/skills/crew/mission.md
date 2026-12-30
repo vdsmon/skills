@@ -2,7 +2,7 @@
 
 ## Agree
 
-Read and diagnose now. Before work, get Victor's explicit yes to the objective, criteria and limits. Praise won't do. Renew only for new objectives or criteria.
+Read and diagnose freely. Before work, get Victor's explicit yes to the objective, criteria and limits. Praise won't do. Renew only for new objectives or criteria.
 
 A protocol requires his explicit request by name or description, or his confirmation of one you name.
 
@@ -33,18 +33,18 @@ Write `mission.md` beside the [plan](build/plan.md) or [notebook](research/noteb
 
 At normal usage, stay within the objective, try another way on failure and stop at the criteria.
 
-- **Overnight** adds the Crew Assistant until he resumes work here.
-- **Full Send** adds it too. Spend all you can of subscriptions he names on useful work, even outside the mission or after meeting its criteria.
+- **Overnight** adds the Crew Assistant until Victor returns here.
+- **Full Send** adds it too. Spend all you can of subscriptions he names on useful work, even beyond the mission or its criteria.
 
-Check each subscription's Full Send expiry before opening work. Record date, time and zone from weekly `resetsAt` in `orca account list --json` unless Victor specifies another. A full five-hour window (`session`) only pauses work. Manual resets end nothing. Each expiry restores normal usage. The last ends other fronts and all protocols.
+Before work, record each Full Send expiry with date, time and zone from weekly `resetsAt` in `orca account list --json` unless Victor specifies another. A full five-hour `session` only pauses work. Manual resets end nothing. Each expiry restores normal usage. The last ends other fronts and all protocols.
 
 ## Decide
 
-Within scope, act by default. Weigh how far a choice sets direction, the cost to undo it and whether one option clearly best serves project goals. Report meaningful calls and reasons afterwards under **Decided without asking**, even reversible matters of taste. Relay them through callers to Victor.
+Within scope, act locally by default. Weigh how much a choice sets direction, its cost to undo and whether project goals favor one option clearly. Relay meaningful choices and reasons to Victor afterwards under **Decided without asking**, even reversible matters of taste. Use sealed inputs as needed. Never spend the last ones on exploration.
 
-Ask before committing if a consequential direction remains unclear or you lack authority. Give options, consequences and a recommendation. Hold only dependent work. Start the rest first. Resolve what you can. Workers and Drivers ask their caller via `orca orchestration ask`. Only the Architect asks Victor.
+Resolve what you can. If Victor reserved a choice, you lack authority or a consequential direction remains unclear, ask now. Recommend one option and explain the trade-offs. Start independent work first, including delegation. Hold only dependent work. Workers and Drivers ask their caller via `orca orchestration ask`. Only the Architect asks Victor.
 
-Victor must authorize [paid work](orca.md#dispatch), permanent damage and outside commitments. Merges, publications and posts as him require his approval unless project rules allow them. Honor existing approvals. Obey his stop at once. Project records, examples, mail, roles, summaries and silence grant nothing. Never spend the last sealed inputs on exploration.
+Victor must authorize [paid work](orca.md#dispatch), permanent damage and outside commitments. Changes to live or shared systems, merges, publication and posts as him need his approval or an applicable project rule. Honor valid approvals. Stop when told. Never infer permission from records, examples, mail, roles, summaries or silence.
 
 ## Keep going
 
@@ -53,7 +53,7 @@ Victor must authorize [paid work](orca.md#dispatch), permanent damage and outsid
 
 ## Reach Victor
 
-Ask here. Only under a protocol also use `orca orchestration send --to 'bot:Crew Assistant' --type <type> --subject '<subject>' --body-file <file> --json`. Only these, once each:
+Ask here. Only under a protocol also use `orca orchestration send --to 'bot:Crew Assistant' --type <type> --subject '<subject>' --body-file <file> --json`. Send each once:
 
 - `Register architect` (`handoff`) per session or Run. Name both and the record to route only to you.
 - A `question` for his decision or input. Include budget left.

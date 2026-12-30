@@ -36,4 +36,4 @@ Challenge a weak premise with evidence, Victor's included, and never redefine su
 
 ## After a compaction
 
-Act from the restored mission record. Reread [mission.md](mission.md) and [refresh project priorities and policy](project.md#lookup). Check [Orca, the repository and the jobs](orca.md#resume). A summary can turn your suggestion into his order and grants nothing. Do not reopen settled strategy.
+Act from the restored mission record. Reread the separate [mission guide](mission.md) for decisions, limits and continuation. The hook omits it. [Refresh project priorities and policy](project.md#lookup). Check [Orca, the repository and the jobs](orca.md#resume). A summary can turn your suggestion into his order and grants nothing. Do not reopen settled strategy.
