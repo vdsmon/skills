@@ -14,7 +14,7 @@ After pushing, run `./install` in the main checkout and follow any steps it prin
   - `keep-role.sh` restores the role and its mission after a compaction in Claude and Codex, and tells a Claude fork that the role did not follow it.
   - `remind-role.sh` reminds Antigravity of both once per turn.
   - `CREW_KEEP_ROLE=0` turns off both.
-- `tests/` holds the offline suites and fixtures. `test-claude-roles.sh` runs the installed Claude Code in a temporary home against a local stand-in for the API, so it spends nothing. `evals/crew-cases.md` holds scenarios to replay live after a change to a role.
+- `tests/` holds the offline suites and fixtures. `test-claude-roles.sh` runs the installed Claude Code in a temporary home against a local stand-in for the API, so it spends nothing. `evals/crew-cases.md` holds scenarios to replay live after a change to a role. For blind comparisons and ablations of any skill, see [replay](evals/replay.md).
 
 ## Local checks
 
