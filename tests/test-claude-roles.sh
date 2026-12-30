@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Runs the installed Claude Code through the crew's roles: only an explicit call appoints an Architect, through the file
-# the skill names, a compaction gives an Architect and a Driver their role and mission back, and a fork hears that no role
-# follows it. The home is temporary and local stand-ins answer for the API and Orca, so no real session, setting or paid
-# call is involved.
+# Exercise Claude Code in a temporary home with local stand-ins for the API and Orca.
 set -u
 command -v claude >/dev/null || { echo "skip: Claude Code is not installed"; exit 0; }
 exec python3 -B - "$(cd "$(dirname "$0")/.." && pwd)" <<'PY'
@@ -94,6 +91,10 @@ threading.Thread(target=api.serve_forever, daemon=True).start()
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     home = Path(tmp).resolve()
+    run = subprocess.run([sys.executable, "-I", root / "evals/replay.py"], env={"PATH": ""}, input=b"/crew test",
+                         capture_output=True)
+    check("replay rejects leading slash commands before launch", run.returncode and b"lead-in" in run.stderr)
+
     for folder in (".claude/skills", "bin", "work"):
         (home / folder).mkdir(parents=True)
     # What ./install and the Claude settings provide.

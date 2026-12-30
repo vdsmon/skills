@@ -26,8 +26,12 @@ def verify(raw, prompt, session, cwd):
         require(event["session_id"] == session and event.get("parent_tool_use_id") is None, "foreign session or tool")
         if event["type"] == "rate_limit_event":
             require(event["rate_limit_info"]["isUsingOverage"] is False, "extra usage")
-        elif event["type"] != "system" or event.get("subtype") not in {"ui_invalidate", "thinking_tokens"}:
-            events.append(event)
+            continue
+        if event["type"] == "system":
+            if event["subtype"] in {"ui_invalidate", "thinking_tokens"}:
+                continue
+            require(event["subtype"] == "init", f"unexpected system event {event['subtype']}")
+        events.append(event)
 
     init, user, *answers, result = events
     expected = dict(type="system", subtype="init", cwd=str(cwd), claude_code_version=VERSION,
@@ -58,6 +62,7 @@ def verify(raw, prompt, session, cwd):
 def replay(cwd):
     prompt = sys.stdin.buffer.read().decode()
     require(prompt.strip(), "empty prompt")
+    require(not prompt.startswith("/"), "use a fixed lead-in before slash commands in every arm")
     env = {key: os.environ[key] for key in ("HOME", "PATH", "USER") if key in os.environ}
     env.update(CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", CLAUDE_CODE_NO_MODEL_FALLBACK="1",
                CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO="1", CLAUDE_CODE_DISABLE_CURRENT_DATE="1",
