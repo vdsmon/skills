@@ -25,7 +25,7 @@ printf '%s\n' "$rc" > "$run/exit"
 
 For [Crew](crew-cases.md), use the selected role text, the scenario alone and a fixed request for the next action. Never send the observation column, rubric, scores, key, arm labels or predictions to the solver.
 
-Exit zero means the stream passed checks. Use only verified answers for scoring. Look for one `system/init`, one echoed `user.message.content`, assistant blocks and a successful terminal `result`. UI and rate events can occur too. Exit 124 means the 120-second inference deadline expired. Keep partial evidence on any failure. A refusal can still exit zero.
+Exit zero means the stream passed checks. Use only verified answers for scoring. Look for one `system/init`, one echoed `user.message.content`, assistant blocks and a successful terminal `result`. UI, token counts and rate events can occur too. Exit 124 means the 120-second inference deadline expired. Keep partial evidence on any failure. A refusal can still exit zero.
 
 ## Check the boundary offline
 

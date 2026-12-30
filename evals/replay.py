@@ -26,7 +26,7 @@ def verify(raw, prompt, session, cwd):
         require(event["session_id"] == session and event.get("parent_tool_use_id") is None, "foreign session or tool")
         if event["type"] == "rate_limit_event":
             require(event["rate_limit_info"]["isUsingOverage"] is False, "extra usage")
-        elif (event["type"], event.get("subtype")) != ("system", "ui_invalidate"):
+        elif event["type"] != "system" or event.get("subtype") not in {"ui_invalidate", "thinking_tokens"}:
             events.append(event)
 
     init, user, *answers, result = events
