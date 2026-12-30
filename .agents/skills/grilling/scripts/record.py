@@ -5,8 +5,8 @@ Usage:
   record.py start <name> <subject...> [--agent <agent>]
   record.py check <plan.md>
 
-start creates <plans>/<name>/plan.md, <plans> being $CREW_PLANS or ~/.agents/plans,
-holds it for the agent's session, then checks it. The name must be
+start creates <plans>/<name>/plan.md, holds it for the agent's session, then checks it.
+The plans directory is ${CREW_PLANS:-${CREW_HOME:-~/.crew}/plans}. The name must be
 kebab-case of at most 40 characters, checked before anything is created. A file that already exists is left
 untouched, not held, and only checked, so a second session continues the same record
 without taking it over. The file's path is always the last line.
@@ -51,7 +51,9 @@ REMINDER = (
 
 
 def plans_root():
-    return Path(os.environ.get("CREW_PLANS") or "~/.agents/plans").expanduser()
+    if plans := os.environ.get("CREW_PLANS"):
+        return Path(plans).expanduser()
+    return Path(os.environ.get("CREW_HOME") or "~/.crew").expanduser() / "plans"
 
 
 def valid_name(name):

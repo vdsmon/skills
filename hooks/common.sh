@@ -1,7 +1,4 @@
 # Sourced by the role hooks: reading their JSON input, what a session with a role gets back, and the delivery log.
-# <crew home> is $CREW_HOME or ~/.agents/.crew, as in bin/roles.py.
-
-crew_home=${CREW_HOME:-$HOME/.agents/.crew}
 
 # Workspace paths in particular can contain quotes and JSON escapes.
 field() {
@@ -27,6 +24,8 @@ restore() { # session id
 # Appends what a hook delivered to the model to <crew home>/hooks.log: a line with the time, the hook, the agent
 # and the session, then one line on the delivery, indented. Never fails the hook.
 log_delivery() { # hook, agent, session id, line
+  local crew_home
+  crew_home=$(python3 -IB "$here/../bin/roles.py" home 2>/dev/null) || return 0
   mkdir -p "$crew_home" 2>/dev/null &&
     printf '%s %s %s %s\n  %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$@" >>"$crew_home/hooks.log" 2>/dev/null
   return 0

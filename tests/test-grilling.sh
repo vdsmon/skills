@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Offline checks for the grilling's record.py: start writes the skeleton under
-# $CREW_PLANS (or ~/.agents/plans), holds it for the session, refuses a name that does
-# not fit and leaves an existing record untouched; check
-# refuses each failure it knows by line, prints its four lines in order, and reads
-# nothing outside the Terms, Decisions, Open and Set aside sections.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 record="$here/../.agents/skills/grilling/scripts/record.py"
@@ -12,8 +7,8 @@ check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 
 tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/grilling-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
-export HOME="$tmp/home" CREW_PLANS="$tmp/plans" CLAUDE_CODE_SESSION_ID=sess-g LC_ALL=C
-unset ORCA_STRUCTURED_SESSION ORCA_CLI_COMMAND
+export HOME="$tmp/home" CLAUDE_CODE_SESSION_ID=sess-g LC_ALL=C
+unset CREW_HOME CREW_PLANS ORCA_STRUCTURED_SESSION ORCA_CLI_COMMAND
 mkdir -p "$HOME" "$tmp/work"
 cd "$tmp/work" || exit 1
 reminder='Before this round goes out, print "New words:" with each term in it that the user has not used or agreed to, or "New words: none". Agreed so far: the words above, and the words of the repo'"'"'s glossary when it has one.'
@@ -24,8 +19,20 @@ run() {
   python3 "$record" "$@" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
   out=$(cat "$tmp/stdout"); err=$(cat "$tmp/stderr"); last=$(tail -n 1 "$tmp/stdout")
 }
-# write <file>: the record from stdin.
-write() { cat > "$1"; }
+plan() {
+  local path=$2/$1/plan.md
+  run start "$1" "Pour."
+  check "$1 plan path" '[ "$rc" -eq 0 ] && [ "$last" = "$path" ] && [ -f "$last" ]'
+}
+plan default "$HOME/.crew/plans"
+CREW_HOME= CREW_PLANS= plan empty "$HOME/.crew/plans"
+export CREW_HOME='~/crew state'
+plan home "$HOME/crew state/plans"
+CREW_PLANS= plan fallback "$HOME/crew state/plans"
+CREW_PLANS='~/other' plan both "$HOME/other"
+check "no state in skill home" '[ ! -e "$HOME/.agents" ]'
+unset CREW_HOME
+export CREW_PLANS=$tmp/plans
 
 echo "--- start: a fresh record"
 run start kettle "Tea for the office, & nothing / else."
@@ -67,7 +74,7 @@ check "the subject may come as several words" '[ "$rc" -eq 0 ] && [ "$last" = "$
 check "nothing written by a second start" 'cmp -s "$file" "$tmp/expected.md"'
 
 echo "--- start: an existing record is left alone and checked"
-write "$file" <<'EOF'
+cat > "$file" <<'EOF'
 # kettle
 
 Phase: grilling.
@@ -105,13 +112,9 @@ ORCA_STRUCTURED_SESSION=1 ORCA_CLI_COMMAND="$tmp/orca" run start chatty "In an O
 ORCA_STRUCTURED_SESSION=1 ORCA_CLI_COMMAND="$tmp/orca" run start chatty "In an Orca chat."
 check "an Orca chat is named after a fresh record, once" '[ "$(cat "$tmp/renames")" = "chat rename --name chatty --json" ]'
 
-echo "--- start: ~/.agents/plans without CREW_PLANS"
-CREW_PLANS= run start teapot "Pour."
-check "default plans folder is ~/.agents/plans" '[ "$rc" -eq 0 ] && [ "$last" = "$HOME/.agents/plans/teapot/plan.md" ] && [ -f "$last" ]'
-
 echo "--- check: a sound record, every printed line"
 rec="$tmp/record.md"
-write "$rec" <<'EOF'
+cat > "$rec" <<'EOF'
 # kettle
 
 Phase: grilling.
@@ -168,7 +171,7 @@ run check "$rec"
 check "Agreed words: none yet" '[ "$rc" -eq 0 ] && printf "%s\n" "$out" | grep -qxF "Agreed words: none yet" && printf "%s\n" "$out" | grep -qxF "Next question: Q3"'
 
 echo "--- check: each refusal, named by line"
-write "$rec" <<'EOF'
+cat > "$rec" <<'EOF'
 # x
 
 Phase: grilling.
@@ -203,7 +206,7 @@ check "a question that waits on a word counts as waiting" 'printf "## Open\n\n- 
 check "Waits on Q<n> is not a second use" 'printf "## Open\n\n- **Q1. A.** x.\n- **Q2. B.** y. Waits on Q1.\n" > "$tmp/w.md" && python3 "$record" check "$tmp/w.md" >/dev/null 2>&1'
 
 echo "--- check: fences and later sections are never read"
-write "$rec" <<'EOF'
+cat > "$rec" <<'EOF'
 # x
 
 Phase: grilling.

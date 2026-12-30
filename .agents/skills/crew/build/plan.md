@@ -1,6 +1,6 @@
 # Plan and briefs
 
-A plan is one file, `~/.agents/plans/<name>/plan.md`, or under `CREW_PLANS` when set. A Driver's sits beside its brief. The name is kebab-case, up to 40 characters. A grilling's record is already this file, so continue it and keep the approved principle word for word.
+Keep one `<name>/plan.md` under `CREW_PLANS` or, by default, under `plans/` in Crew home (`CREW_HOME` or `~/.crew`). Empty overrides count as unset. A Driver's plan sits beside its brief. Use kebab-case, up to 40 characters. Continue a grilling's record in place and keep the approved principle word for word.
 
 ## Structure
 

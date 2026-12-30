@@ -36,7 +36,7 @@ class Unusable(Exception):
 
 
 def crew_home():
-    return Path(os.environ.get("CREW_HOME") or "~/.agents/.crew").expanduser()
+    return Path(os.environ.get("CREW_HOME") or "~/.crew").expanduser()
 
 
 def save(path, text):
@@ -218,6 +218,9 @@ def clear_role(harness, sid):
 
 
 def main(args):
+    if args == ["home"]:
+        print(crew_home())
+        return 0
     if args[:1] == ["restore"] and len(args) == 3:
         return restore(*args[1:])
 

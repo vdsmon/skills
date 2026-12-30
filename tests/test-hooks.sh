@@ -9,10 +9,9 @@ hooks=$here/../hooks
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 fails=0
-# The hooks read the markers and write the log under the crew's home: keep them off the machine's real one.
-export HOME=$tmp/home CREW_HOME=$tmp/crew
-unset CREW_KEEP_ROLE ORCA_CLI_COMMAND
-log=$CREW_HOME/hooks.log
+export HOME=$tmp/home
+unset CREW_HOME CREW_PLANS CREW_KEEP_ROLE ORCA_CLI_COMMAND
+log=$HOME/.crew/hooks.log
 
 check() { # name, condition...
   local name=$1; shift
@@ -26,22 +25,23 @@ mark() { "$here/../bin/crew" role set architect --mission "$mission" --session "
 skill=$(cd "$here/.." && pwd)/.agents/skills/crew/architect.md
 mission=$tmp/mission.md
 echo 'The confirmed mission.' >"$mission"
-# What the text holds is in test_crew.py. Here: that it arrives, from its tag to the end of the mission.
 delivered() { [[ $1 == "<crew-role>"*"$(tail -n 1 "$skill")"*$'\nThe confirmed mission.\n</crew-role>' ]]; }
 
 mkdir -p "$tmp/home" "$tmp/work"
-work=$(cd "$tmp/work" && pwd -P)
+cd "$tmp/work" || exit 1
+work=$(pwd -P)
 
 echo "--- keep-role, Claude Code"
 claude() { # session, [source]
   input claude-session-start.json "$1" "$work" "${2:-compact}" | bash "$hooks/keep-role.sh"
 }
 mark claude s-typed
-rm -f "$log"
-out=$(claude s-typed)
-check "re-states the role and the mission after a compaction" delivered "$out"
+check "default marker" test -f "$HOME/.crew/roles/claude-s-typed"
+check "recover from default home" delivered "$(claude s-typed)"
+check "no state in skill home" test ! -e "$HOME/.agents"
 check "a delivery is logged with the hook, the agent and the session" grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z keep-role claude s-typed$' "$log"
 check "the log names both files, not their text" bash -c 'grep -F "$2" "$1" | grep -qF "$3" && [ "$(wc -l <"$1")" -eq 2 ]' _ "$log" "$skill" "$mission"
+check "empty CREW_HOME uses default" delivered "$(CREW_HOME= claude s-typed)"
 rm -f "$log"
 check "silent in a session without the role" test -z "$(claude s-plain)"
 mark codex s-other
@@ -49,15 +49,17 @@ check "another session's marker does not count" test -z "$(claude s-plain)"
 check "silent on a start that is not a compaction" test -z "$(claude s-typed startup)"
 check "silent with the off switch" test -z "$(CREW_KEEP_ROLE=0 claude s-typed)"
 check "a fork hears that no role follows it" grep -q 'fork with a new ID.*crew role set' <<<"$(claude s-fork fork)"
-check "and is not given one" test ! -e "$CREW_HOME/roles/claude-s-fork"
+check "and is not given one" test ! -e "$HOME/.crew/roles/claude-s-fork"
 check "the notice is logged" grep -qE ' keep-role claude s-fork$' "$log"
 rm -f "$log"
 check "exits 0 without input" bash -c "bash '$hooks/keep-role.sh' </dev/null"
-mkdir -p "$CREW_HOME/roles/claude-a"
+mkdir -p "$HOME/.crew/roles/claude-a"
 check "a session id that could leave the markers' folder is not looked up" test -z "$(claude 'a/../claude-s-typed')"
 check "nothing delivered, nothing logged" test ! -e "$log"
 
 echo "--- keep-role, Codex"
+export CREW_HOME='~/crew state' CREW_PLANS=$tmp/plans
+log="$HOME/crew state/hooks.log"
 codex() { # session, [source]
   input codex-session-start.json "$1" "$work" "${2:-compact}" | bash "$hooks/keep-role.sh"
 }
@@ -65,7 +67,7 @@ context() {
   python3 -c 'import json, sys; o = json.load(sys.stdin)["hookSpecificOutput"]; assert o["hookEventName"] == "SessionStart"; print(o["additionalContext"])'
 }
 mark codex 019a-cx
-rm -f "$log"
+check "only CREW_HOME moves roles" test -f "$HOME/crew state/roles/codex-019a-cx"
 out=$(codex 019a-cx | context)
 check "a marked Codex architect gets the same as SessionStart context, in JSON" delivered "$out"
 check "one delivery is logged as Codex's" test "$(grep -cE ' keep-role codex 019a-cx$' "$log")" = 1
