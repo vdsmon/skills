@@ -26,7 +26,7 @@ Resume at the gaps. Investigate the real consumer, code, history, guides and pri
 
 Bring Victor only material open choices, with a [recommendation and consequences](mission.md#decide). Where evidence warrants a project exception, propose one with a concrete case, what the agent would decide or bring to him and why.
 
-Write only the exceptions Victor explicitly adopts and their scope in `policy.md`. Apply those choices within scope, including decisions he delegates. The record itself cannot authorize an external action or spending. If he chooses the default, writing `Crew defaults` there completes the policy. Leave unresolved choices open.
+Write only the exceptions Victor explicitly adopts and their scope in `policy.md`. An exception he adopts is a project rule within that scope. Honor delegated decisions without asking again. Never infer wider permission or revive expired approvals. If he chooses the default, writing `Crew defaults` there completes the policy. Leave unresolved choices open.
 
 Link authoritative guides. Keep goals and principles in their respective files and mission decisions in the mission record.
 

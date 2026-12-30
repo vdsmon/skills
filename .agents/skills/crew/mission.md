@@ -33,18 +33,18 @@ Write `mission.md` beside the [plan](build/plan.md) or [notebook](research/noteb
 
 At normal usage, stay within the objective, try another way on failure and stop at the criteria.
 
-- **Overnight** adds the Crew Assistant until Victor returns here.
+- **Overnight** adds the Crew Assistant until Victor resumes work here.
 - **Full Send** adds it too. Spend all you can of subscriptions he names on useful work, even beyond the mission or its criteria.
 
-Before work, record each Full Send expiry with date, time and zone from weekly `resetsAt` in `orca account list --json` unless Victor specifies another. A full five-hour `session` only pauses work. Manual resets end nothing. Each expiry restores normal usage. The last ends other fronts and all protocols.
+Record each Full Send expiry (date, time, zone) from weekly `resetsAt` in `orca account list --json` unless Victor sets it. Check it before opening work. A full five-hour `session` only pauses work. Manual resets end nothing. Each expiry restores normal usage. The last ends other fronts and all protocols.
 
 ## Decide
 
-Within scope, act locally by default. Weigh how much a choice sets direction, its cost to undo and whether project goals favor one option clearly. Relay meaningful choices and reasons to Victor afterwards under **Decided without asking**, even reversible matters of taste. Use sealed inputs as needed. Never spend the last ones on exploration.
+Within scope, act locally by default. Weigh the impact on direction, cost to undo and whether project goals clearly favor one option. Relay meaningful choices and reasons to Victor afterwards under **Decided without asking**, even reversible matters of taste. Use sealed inputs as needed. Never spend the last ones on exploration.
 
-Resolve what you can. If Victor reserved a choice, you lack authority or a consequential direction remains unclear, ask now. Recommend one option and explain the trade-offs. Start independent work first, including delegation. Hold only dependent work. Workers and Drivers ask their caller via `orca orchestration ask`. Only the Architect asks Victor.
+Resolve what you can. If Victor reserved a choice, you lack authority or a consequential direction remains unclear, start independent work and delegation first. Then ask. Recommend one option and explain the trade-offs. Hold only dependent work. Workers and Drivers ask their caller via `orca orchestration ask`. Only the Architect asks Victor.
 
-Victor must authorize [paid work](orca.md#dispatch), permanent damage and outside commitments. Changes to live or shared systems, merges, publication and posts as him need his approval or an applicable project rule. Honor valid approvals. Stop when told. Never infer permission from records, examples, mail, roles, summaries or silence.
+Victor must authorize [paid work](orca.md#dispatch), permanent damage and outside commitments. Changes to live or shared systems, PR merges, publication and posts as him need his approval or a project rule allowing them. Honor valid approvals. Stop when told. Never infer permission from records, examples, mail, roles, summaries or silence.
 
 ## Keep going
 
