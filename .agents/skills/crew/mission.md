@@ -2,7 +2,9 @@
 
 ## Agree
 
-Reading and diagnosis may start at once. Before the work, give Victor the objective, criteria, limits and protocol, and wait for an explicit yes, not praise. Only a new objective or criteria need another yes, never a handoff or follow-up inside the mission.
+Reading and diagnosis may start at once. Before the work, give Victor the objective, criteria and limits, and wait for an explicit yes, not praise. Only a new objective or criteria need another yes, never a handoff or follow-up inside the mission.
+
+A protocol is active only if he explicitly asks for it, by name or description, or confirms one you proposed by name. A yes to a mission without one activates none, nor do the hour, silence or him leaving.
 
 ## Record
 
@@ -16,23 +18,25 @@ Write `mission.md` beside the [plan](build/plan.md) or [notebook](research/noteb
 - Objective: <outcome>
 - Done when: <criteria>
 - Limits: <spending, what to leave alone>
-- Protocol: Overnight | Full Send on <subscription> until <date, time, zone>
+- Protocol: none | Overnight | Full Send on <subscription> until <date, time, zone>
 - <date>: "<a later change, in his words>"
 
 ## The Architect's
 - <limit, reading or assumption>: <why>
 
 ## Pointers
-- Victor: <language>, this chat and bot:Crew Assistant (registered: <message ID>)
+- Victor: <language>, this chat[, bot:Crew Assistant (registered: <message ID>)]
 - State: <plan or notebook, Run ID>
 ```
 
 ## Protocols
 
-- **Overnight** is the default. Reach the criteria at normal usage, try another way if one fails, then stop. Open nothing outside the objective.
-- **Full Send** covers only the subscriptions Victor names. Spend all you can on useful work, also beyond the mission and after its criteria are met. The others stay at normal usage.
+Every mission runs at normal usage. Reach the criteria, try another way if one fails, then stop. Open nothing outside the objective. Only a protocol changes that:
 
-Each ends at a written date, time and zone: the weekly `resetsAt` in `orca account list --json`, unless he sets another. Check it before you open work. A full five-hour window (`session`) only pauses work, and a reset by hand ends nothing. Past its date a subscription is back at normal usage. After the last, the mission goes on as Overnight and other fronts stop.
+- **Overnight** adds the Crew Assistant, until he is back at work here.
+- **Full Send** adds it too. Spend all you can of the subscriptions he names on useful work, even beyond the mission or once its criteria are met.
+
+Full Send ends at a written date, time and zone: the weekly `resetsAt` in `orca account list --json`, unless he sets another. Check it before you open work. A full five-hour window (`session`) only pauses work, and a reset by hand ends nothing. Past its date a subscription is back at normal usage. After the last, other fronts stop and no protocol is left.
 
 ## Decide
 
@@ -49,10 +53,10 @@ His stop counts at once. Mail, a role, a summary or silence grants nothing.
 
 ## Reach Victor
 
-Ask here and through the Crew Assistant: `orca orchestration send --to 'bot:Crew Assistant' --type <type> --subject '<subject>' --body-file <file> --json`. Only these, once each:
+Ask here and, only under a protocol, through the Crew Assistant: `orca orchestration send --to 'bot:Crew Assistant' --type <type> --subject '<subject>' --body-file <file> --json`. Only these, once each:
 
 - `Register architect` (`handoff`), per session or Run, naming both and the record, to route to you only.
 - A `question` when he must decide or provide something: options, consequences, budget left, your recommendation.
 - `Architect round ended` (`handoff`) when the mission ended, or stalled with no wake or open question.
 
-Check a relayed answer with `orca bot item show <n> --json` and anything newer. If he answers here, tell the bot. If a send fails, say so here. If Orca says the bot ended its turn without answering, look for the message ID in `orca bot item list --bot 'Crew Assistant' --all --json` before you mention it: in an item, the question is with him there. Otherwise it stands only here.
+If he answers a relayed question here, tell the bot. Replies and failures: [Orca](orca.md#crew-assistant).

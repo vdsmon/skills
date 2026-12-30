@@ -29,6 +29,10 @@ A Helper is a small Orca worker that runs or watches one thing so its caller sta
 - **Report.** Stay silent while healthy. Send one `worker_done` with the evidence at the end condition, the first anomaly or the deadline. At the deadline give the last state seen, when, and how to find the job, and say that the state since then is unknown.
 - **Limits.** Run only what the brief names, end only your own observer, push nothing and start no other agents. Repairs, retries, stopping the job and approvals stay with the caller, who settles its Helpers before reporting.
 
+## Crew Assistant
+
+For the Architect, [under a protocol](mission.md#reach-victor). Check a relayed answer with `orca bot item show <n> --json` and anything newer. If a send fails, say so in the chat. If Orca says the bot ended its turn without answering, look for the message ID in `orca bot item list --bot 'Crew Assistant' --all --json` before you mention it: in an item, the question is with him there. Otherwise it stands only in the chat.
+
 ## Resume
 
 - On a wake, compaction or handoff, compare your assignment and newer instructions with the live commits, artifacts, workers, jobs, messages and gates. Where a notebook or summary disagrees, the live state wins: correct the note. On a routine wake check only what changed.
