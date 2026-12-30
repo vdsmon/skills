@@ -25,6 +25,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(done.stdout, "" if code else f"{self.project}\n")
         if code == 1:
             self.assertIn("crew init", done.stderr)
+        return done.stderr
 
     def test_init_and_repair(self):
         (self.repo / "keep").touch()
@@ -79,7 +80,7 @@ class Projects(unittest.TestCase):
         self.crew("init", code=2)
 
     def test_discovery(self):
-        self.crew("init", GIT_DIR=str(self.home / "elsewhere"), code=2)
+        self.assertIn("unset GIT_DIR", self.crew("init", GIT_DIR=str(self.repo), code=2))
         broken = self.home / "git"
         broken.write_text('#!/bin/sh\necho "$*" >>calls\nexit 128\n')
         broken.chmod(0o755)
@@ -98,6 +99,17 @@ class Projects(unittest.TestCase):
         self.assertFalse(self.project.exists())
         self.assertFalse((self.repo / ".git/HEAD").exists())
 
+    def test_same_name_in_different_homes(self):
+        self.crew("init")
+        self.repo = self.home / "other/demo"
+        self.repo.mkdir(parents=True)
+        trial = self.home / "trial"
+        self.project = trial / "projects/demo"
+        self.crew("init", CREW_HOME=trial)
+        self.crew("project", code=2)
+        self.crew("init", code=2)
+        self.crew("project", CREW_HOME=trial)
+
     def test_collision(self):
         other = self.home / "elsewhere/demo"
         other.mkdir(parents=True)
@@ -111,5 +123,7 @@ class Projects(unittest.TestCase):
         self.crew("init", "--name", "demo", code=2)
         (self.project / "policy.md").write_text("keep")
         self.crew("init", "--reconnect", "demo")
+        self.crew("project")
+        self.repo = repos[codes.index(0)]
         self.crew("project")
         self.assertEqual((self.project / "policy.md").read_text(), "keep")

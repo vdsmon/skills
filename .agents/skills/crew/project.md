@@ -4,13 +4,15 @@
 
 In the intended project directory run `crew project` (read-only). In the directory it prints, read `PROJECT.md` and the relevant `goals.md`, `principles.md` and `policy.md` to frame the mission. Onboarding is unfinished if files are missing, blank or just scaffolds, the workflow is unproven or the record lists gaps.
 
+All worktrees share the local Git keys `crew.project` and `crew.projectId`. Keep the matching `.crew-id` with the project when moving or restoring Crew home.
+
 ## Onboarding
 
 Onboard only within [confirmed work](mission.md#agree). A default, an old mission or a project record grants no permission. A question, loading a skill, starting a Worker or restoring a role never triggers setup.
 
 Take these steps only for missing state (exit 1). Resolve collisions, doubts and other errors before proceeding.
 
-1. Before first binding a repo with history, check `$CREW_HOME/projects` (default `~/.crew/projects`) for a prior project under any name. Compare remotes and history with the records. A fresh clone can have a different name.
+1. Before binding a repo with history, check `$CREW_HOME/projects` (default `~/.crew/projects`) for a prior project. Compare history and remotes with the records. A fresh clone can have a different name.
 2. Run `crew init` in the intended directory. It initializes Git if absent. Use `crew init --name NAME` for a distinct project needing a safe name, `crew init --reconnect NAME` only for a verified match. Read the returned record as above.
 
 ### Decisions
@@ -26,4 +28,4 @@ Bring Victor only material open choices, with a recommendation and consequences.
 
 The CLI stops at the scaffold. Prepare the agreed workflow within [scope](tools.md#bounds). On a new project choose with Victor as needed and set up the smallest useful toolchain, checks, docs and hooks. In an existing repo run safe checks first, diagnose gaps and address agreed needs in its conventions.
 
-Verify a real change through that workflow. In `PROJECT.md` record the purpose, links to sources, what ran, the result and any gaps or open choices with the next check.
+Verify a real change through that workflow. In `PROJECT.md` record the purpose, links to sources, what ran, the result and any gaps or open choices with the next check. Include a known commit or another non-secret repository reference when available to verify future clones.
