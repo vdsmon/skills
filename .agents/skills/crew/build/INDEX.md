@@ -4,10 +4,10 @@
 
 ## Risk path
 
-Take the highest risk that applies and reassess when scope changes.
+Use the highest risk. Reassess when scope changes.
 
-- **Direct.** One clear, bounded, local, reversible change one writer can verify as a whole. Skip the plan. Edit inline only if the edit and focused tests are quick together. Otherwise brief one Worker. Before pushing logic, scripts or hooks, run one combined `crew review diff` with a one-sentence purpose file.
-- **Planned.** Everything else, including coupling that requires coordination, multiple Workers, architecture, persisted state, migrations, shared contracts, external or paid effects, or repeat repairs. Write the [plan](plan.md). An Architect whose design turns on choices only Victor can make runs `/grilling` with him first.
+- **Direct.** One clear, bounded, local, reversible change one writer can verify as a whole. Skip the plan. Edit inline only if the edit and focused tests are quick together. Otherwise brief one Worker. Before pushing logic, scripts or hooks, use a one-sentence purpose file for the [diff review](#review-before-pushing).
+- **Planned.** [Plan](plan.md) everything else, including coupling that needs coordination, multiple Workers, new architecture, persisted state, migrations, shared contracts, paid or external effects, or a second fix in the same spot. For design choices only Victor can make, the Architect runs `/grilling` with him first.
 
 ## Execution
 
