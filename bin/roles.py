@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Give this session a role on the crew, with its mission. The hooks hand both back from the same marker.
+"""Give this session a role on the crew for one mission. The hooks hand both back from the same marker.
 
-  crew role set architect [--mission <file>] [--agent <harness> | --session <harness> <id>]
+  crew role set architect --mission <file> [--agent <harness> | --session <harness> <id>]
   crew role set driver --mission <file> --dispatch <id> [--agent <harness> | --session <harness> <id>]
   crew role status [--agent <harness> | --session <harness> <id>]
   crew role clear [--agent <harness> | --session <harness> <id>]
 
-An architect's mission is its mission record, a driver's the brief of that dispatch. Without --mission an architect
-keeps the one already recorded. Without --agent or --session the harness comes from the session variable it sets. A
-harness without role hooks is generic.
+An architect's mission is its mission record, a driver's the brief of that dispatch. Without --agent or --session the
+harness comes from the session variable it sets. A harness without role hooks is generic.
 """
 
 import json
@@ -27,7 +26,7 @@ HARNESSES = {"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID", "an
 GENERIC = "generic"
 # Claude Code 2.1.358 shows the model only a preview of a hook's output above this many UTF-16 units.
 DELIVERY_LIMIT = 10_000
-# What a marker records: the role on its first line, then a "mission" and a "dispatch" line when there is one.
+# What a marker records: the role on its first line, then a "mission" line and, for a driver, a "dispatch" line.
 Held = namedtuple("Held", "role mission dispatch")
 
 
@@ -60,13 +59,13 @@ def marker(harness, sid):
 
 
 def held_by(harness, sid):
-    """What the session's marker records, or None when it has no role."""
+    """What the session's marker records, or None when it has no role. There is no role without a mission."""
     try:
         role, *lines = marker(harness, sid).read_text().splitlines() or [""]
     except FileNotFoundError:
         return None
     fields = dict(line.partition(" ")[::2] for line in lines)
-    return Held(role, fields.get("mission"), fields.get("dispatch")) if role in ROLES else None
+    return Held(role, fields["mission"], fields.get("dispatch")) if role in ROLES and "mission" in fields else None
 
 
 def recovery(harness, held, crew):
@@ -74,13 +73,11 @@ def recovery(harness, held, crew):
     role_file = crew / f"{held.role}.md"
     role = role_file.read_text().strip()
     try:
-        mission = Path(held.mission).read_text().strip() if held.mission else None
+        mission = Path(held.mission).read_text().strip()
     except (OSError, UnicodeError):
         mission = None
-    if mission is None:
-        lost = f"Your mission file {held.mission} cannot be read" if held.mission else "No mission is recorded for this session"
         remedy = "ask the Architect for it" if held.role == "driver" else f"{crew}/mission.md says what to do"
-        no_mission = f" {lost}: {remedy}."
+        no_mission = f" Your mission file {held.mission} cannot be read: {remedy}."
     again = (f" `orca orchestration brief --dispatch {held.dispatch}` prints your assignment and its reporting commands again."
              if held.dispatch else "")
 
@@ -165,10 +162,7 @@ def check_dispatch(dispatch):
 
 def show_held(held):
     print(f"Role file: {SKILL}/{held.role}.md")
-    if held.mission:
-        print(f"Mission: {held.mission}" + ("" if Path(held.mission).is_file() else " (missing)"))
-    else:
-        print(f"Mission: none recorded ({SKILL}/mission.md says what to do)")
+    print(f"Mission: {held.mission}" + ("" if Path(held.mission).is_file() else " (missing)"))
     if held.dispatch:
         print(f"Dispatch: {held.dispatch}")
 
@@ -176,19 +170,14 @@ def show_held(held):
 def set_role(harness, sid, role, mission, dispatch):
     if (role == "driver") != bool(dispatch):
         raise Unusable("a driver needs --dispatch, and an architect has none")
-    if role == "driver" and not mission:
-        raise Unusable("a driver needs --mission, the brief it was given")
-    if mission:
-        mission = os.path.abspath(mission)
-        if not os.path.isfile(mission):
-            raise Unusable(f"no mission file at {mission}")
-    elif sid and (before := held_by(harness, sid)) and before.role == role:
-        mission = before.mission
+    mission = os.path.abspath(mission)
+    if not os.path.isfile(mission):
+        raise Unusable(f"no mission file at {mission}")
     if role == "driver":
         check_dispatch(dispatch)
     held = Held(role, mission, dispatch)
     if sid:
-        lines = [role, *(f"{name} {value}" for name, value in (("mission", mission), ("dispatch", dispatch)) if value)]
+        lines = [role, f"mission {mission}", *([f"dispatch {dispatch}"] if dispatch else [])]
         save(marker(harness, sid), "\n".join(lines) + "\n")
     print(f"Role set: {role} ({harness}{f' {sid}' if sid else ''})")
     show_held(held)
@@ -232,7 +221,7 @@ def main(args):
         command = commands.add_parser(name, prog=f"crew role {name}", allow_abbrev=False)
         if name == "set":
             command.add_argument("role", choices=ROLES)
-            command.add_argument("--mission", metavar="FILE")
+            command.add_argument("--mission", metavar="FILE", required=True)
             command.add_argument("--dispatch", metavar="ID")
         named = command.add_mutually_exclusive_group()
         named.add_argument("--agent", choices=[*HARNESSES, GENERIC])

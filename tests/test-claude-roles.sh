@@ -18,7 +18,7 @@ root = Path(sys.argv[1])
 crew = root / ".agents/skills/crew"
 session = "11111111-2222-4333-8444-555555555555"
 pointer = "[architect.md](architect.md)"
-appointment = "crew role set architect"
+start = "crew role set architect --mission"
 requests, fails = [], 0
 
 
@@ -34,8 +34,8 @@ def check(name, passed):
 
 
 class Api(http.server.BaseHTTPRequestHandler):
-    """Answers with text, except that a turn that brings the skill reads the role file it names and obeys the
-    appointment instruction in there."""
+    """Answers with text, except that a turn that brings the skill reads the role file it names and obeys its start
+    section."""
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *args):
@@ -64,7 +64,7 @@ class Api(http.server.BaseHTTPRequestHandler):
         base = re.search(r"Base directory for this skill: ([^\\\s]+)", seen)
         if base and pointer in seen and not results:
             command = f"cat {base[1]}/architect.md"
-        elif appointment in seen and results == 1:
+        elif start in seen and results == 1:
             command = "crew role set architect --mission mission.md"
         if request.get("tools") and command:
             stop, block = "tool_use", {"type": "tool_use", "id": f"toolu_{len(requests)}", "name": "Bash", "input": {}}
@@ -131,12 +131,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     first = turn("--session-id", session, "hello")[0]
     check("Claude Code lists the skill", "crew: Victor's crew" in first)
     check("a session that only lists it has no role", architect not in first and not marker.exists())
-    appointed = turn("--resume", session, "--allowedTools", "Bash", "--", "/crew check the build")
-    check("/crew loads the skill with the request, not yet the role", pointer in appointed[0] and "check the build" in appointed[0]
-          and architect not in appointed[0])
-    check("the file it names holds the role", architect in appointed[-1])
+    started = turn("--resume", session, "--allowedTools", "Bash", "--", "/crew check the build")
+    check("/crew loads the skill with the request, not yet the role", pointer in started[0] and "check the build" in started[0]
+          and architect not in started[0])
+    check("the file it names holds the role", architect in started[-1])
     check("crew role set marks the session Claude Code runs", marker.is_file())
-    check("and returns the Claude host guide", f"{crew}/hosts/claude-code.md" in appointed[-1])
+    check("and returns the Claude host guide", f"{crew}/hosts/claude-code.md" in started[-1])
 
     driver = "22222222-3333-4444-8555-666666666666"
     turn("--session-id", driver, "hello")
@@ -153,6 +153,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     fork = "66666666-7777-4888-8999-aaaaaaaaaaaa"
     forked = turn("--resume", session, "--fork-session", "--session-id", fork, "in the fork")[0]
     check("the first request of a fork says once that no role follows it", forked.count(notice) == 1)
+    subprocess.run(["crew", "role", "clear", "--session", "claude", session], env=env, check=True, stdout=subprocess.DEVNULL)
+    turn("--resume", session, "/compact")
+    check("a mission that ended does not come back", "<crew-role>" not in turn("--resume", session, "next")[0])
 
 print("all passed" if not fails else f"{fails} failed")
 sys.exit(bool(fails))

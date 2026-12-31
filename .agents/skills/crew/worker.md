@@ -29,6 +29,7 @@ Follow a surprise that bears on your question, also where the brief did not poin
 - The branch and commits, or the finding and its evidence.
 - The last lines of your test commands, as printed.
 - Meaningful decisions and why.
+- What is worth keeping beyond this task, as a [proposal](project.md#feedback).
 - What you deleted, and what you propose to delete.
 - What surprised you, what you could not explain and what you could not do.
 - What looks wrong, in your item or in the plan, and what you would do differently.

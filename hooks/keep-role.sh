@@ -20,7 +20,7 @@ input=$(cat)
 id=$(field session_id)
 source=$(field source)
 if [ "$source" = fork ]; then
-  line='This session is a fork with a new ID, and no crew role follows it. If you are the appointed Architect or a Driver and carry that work on here, run `crew role set` again with your role and mission file, and your dispatch if you are a Driver. A side copy leaves it unset.'
+  line='This session is a fork with a new ID, and no crew role follows it. If you were the Architect of a mission or a Driver and carry that work on here, run `crew role set` again with that role and its mission file, and your dispatch if you are a Driver. A side copy leaves it unset.'
   printf '%s\n' "<crew-role>$line</crew-role>"
   log_delivery keep-role claude "$id" "$line"
   exit 0

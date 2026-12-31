@@ -26,7 +26,7 @@ The Architect writes a change into that file first and then mails you, so reread
 
 - **Questions** beyond your brief or still unresolved go to the Architect, including changes of outcome or limits. If Victor writes to you, do as he says and tell the Architect.
 - **Progress** is a passive `task-update --note`. Consolidate your Workers' decisions in your report.
-- **The result** is one consolidated `worker_done`, once the front is validated or has to end, and your Workers and Helpers are settled. Put the full report in a file: what the front established, with links to the raw evidence, the commits, the reviews and declined findings, what surprised you, what you **decided without asking**, and what remains. Run `crew role clear` right before you send it, or a later compaction would bring the finished front back. More work brings its own dispatch and brief: start again.
+- **The result** is one consolidated `worker_done`, once the front is validated or has to end, and your Workers and Helpers are settled. Put the full report in a file: what the front established, with links to the raw evidence, the commits, the reviews and declined findings, what surprised you, what you **decided without asking**, what is worth keeping beyond the mission, and what remains. Run `crew role clear` right before you send it, or a later compaction would bring the finished front back. More work brings its own dispatch and brief: start again.
 
 ## After a compaction
 

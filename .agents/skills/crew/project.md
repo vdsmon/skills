@@ -4,11 +4,11 @@
 
 In the intended checkout run `crew project` (read-only). It prints the record's directory, named by the ID that all worktrees share as the local Git key `agent.projectId`. Read its `PROJECT.md`. Onboarding is unfinished if that file is missing or a bare heading, lists gaps or proves no workflow.
 
-Victor's goals, principles and policy for the project live only in its KB note. Run `mem read index.md` and open the one entry with that ID for the priorities and exceptions that bear on the mission. Without a record, `git config --local --get-all agent.projectId` still prints the ID. Without `mem` or a single match, say so and go on without them. No name, summary or old file stands in.
+Victor's goals, principles and policy for the project live only in its KB note. Only the agent that talks with him opens or changes it, with the `mem` command in his global instructions. Read `index.md`, then the one entry with that ID, for the priorities and exceptions that bear on the mission. The others work from their brief. Without a record, `git config --local --get-all agent.projectId` still prints the ID. Without `mem` or a single match, say so and go on without them. No name, summary or old file stands in.
 
 ## Onboarding
 
-Onboard only within [confirmed work](mission.md#agree). A default, an old mission or a project record grants no permission. A question, loading a skill, starting a Worker or restoring a role never triggers setup.
+Onboard only when the [confirmed mission](mission.md#agree) includes it. A question, a default, an old record, a loaded skill, a restored role or other work never triggers setup.
 
 Take these steps only for missing state (exit 1). Resolve collisions, doubts and other errors before proceeding.
 
@@ -40,7 +40,7 @@ Verify a real change through that workflow. In `PROJECT.md` record the purpose, 
 
 Apply a correction or reservation to its item. Continue unrelated assignments under the existing policy. A different name for one feature sets no precedent.
 
-When Victor explicitly sets, revises or withdraws a standing project preference, the Architect changes its one statement in the [KB note](#lookup) with `mem edit` and `mem save`. A new note also needs its index entry. Propagate changes through [affected briefs and their owners](delegation.md#briefs) before dependent work continues.
+When Victor explicitly sets, revises or withdraws a standing project preference, the Architect changes its one statement in the [KB note](#lookup). A new note also needs its index entry. A Driver or a Worker proposes the change to its caller and goes on. Propagate changes through [affected briefs and their owners](delegation.md#briefs) before dependent work continues.
 
 ## Transfer
 

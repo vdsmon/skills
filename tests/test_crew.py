@@ -46,31 +46,30 @@ echo '{"result": {"dispatch": {"depth": '${4#ctx_}', "processIncarnation": "stru
         return line, text
 
     def test_architect_record(self):
-        file, none = f"Role file: {CREW}/architect.md", f"Mission: none recorded ({CREW}/mission.md says what to do)"
+        file, mission = f"Role file: {CREW}/architect.md", f"Mission: {self.mission}"
         for harness, guide in (("claude", "claude-code"), ("codex", "codex"), ("antigravity", "antigravity")):
             with self.subTest(harness=harness):
-                self.assertEqual(self.lines("set", "architect", session=harness), [
-                    f"Role set: architect ({harness} s1)", file, none, f"Host guide: {CREW}/hosts/{guide}.md"])
+                self.assertEqual(self.lines("set", "architect", "--mission", "mission.md", session=harness), [
+                    f"Role set: architect ({harness} s1)", file, mission, f"Host guide: {CREW}/hosts/{guide}.md"])
                 self.assertTrue((CREW / f"hosts/{guide}.md").is_file())
-        # The marker of a session from before missions were recorded.
-        self.assertEqual((self.home / "roles/claude-s1").read_text(), "architect\n")
         active = ["Role active: architect (claude s1)", file]
-        self.assertEqual(self.lines("status"), [*active, none])
-        self.lines("set", "architect", "--mission", "mission.md")
-        self.lines("set", "architect")
-        self.assertEqual(self.lines("status"), [*active, f"Mission: {self.mission}"])
+        self.assertEqual(self.lines("status"), [*active, mission])
         self.mission.unlink()
-        self.assertEqual(self.lines("status")[-1], f"Mission: {self.mission} (missing)")
+        self.assertEqual(self.lines("status")[-1], f"{mission} (missing)")
         self.lines("clear")
         self.assertEqual(self.lines("status"), ["Role not set (claude s1)"])
+        # A marker without a mission would bring back a role that no mission ends.
+        (self.home / "roles/claude-s1").write_text("architect\n")
+        self.assertEqual(self.lines("status"), ["Role not set (claude s1)"])
 
-    def test_driver_record(self):
+    def test_driver_record_and_refusals(self):
         driver = ("set", "driver", "--mission", "mission.md", "--dispatch")
         for args, session, reason in (
             ((*driver, "ctx_2"), "mine", "only an Architect opens a Driver"),
             ((*driver, "ctx_1"), "other", "belongs to Orca session mine"),
             ((*driver, "ctx_gone"), "mine", "ctx_gone not found"),
             (driver[:-1], "mine", "needs --dispatch"),
+            (("set", "architect"), "mine", "required: --mission"),
             (("set", "architect", "--mission", "nowhere.md"), "mine", f"no mission file at {self.root}/nowhere.md"),
         ):
             with self.subTest(reason):
@@ -81,9 +80,6 @@ echo '{"result": {"dispatch": {"depth": '${4#ctx_}', "processIncarnation": "stru
         self.assertEqual(self.lines(*driver, "ctx_1", ORCA_AGENT_SESSION_ID="mine")[1:4], [
             f"Role file: {CREW}/driver.md", f"Mission: {self.mission}", "Dispatch: ctx_1"])
         self.assertEqual(self.lines("status")[2:], [f"Mission: {self.mission}", "Dispatch: ctx_1"])
-        self.assertIn("needs --mission", self.role("set", "driver", "--dispatch", "ctx_1").stderr)
-        # A Driver's brief is not the mission of an Architect.
-        self.assertIn("Mission: none recorded", self.lines("set", "architect")[2])
 
     def test_generic_agent_takes_the_role_without_a_marker(self):
         """OpenCode and other hosts without role hooks."""
@@ -119,9 +115,6 @@ echo '{"result": {"dispatch": {"depth": '${4#ctx_}', "processIncarnation": "stru
             self.assertLessEqual(len(text.strip().encode("utf-16-le")), 20_000)
         self.mission.unlink()
         self.assertIn(f"{self.mission} cannot be read: {CREW}/mission.md says", self.recovered()[0])
-        self.lines("clear")
-        self.lines("set", "architect")
-        self.assertIn(f"No mission is recorded for this session: {CREW}/mission.md says", self.recovered()[0])
 
     def test_antigravity_gets_one_line_with_the_same_paths(self):
         self.lines("set", "driver", "--mission", self.mission, "--dispatch", "ctx_1", session="antigravity")
