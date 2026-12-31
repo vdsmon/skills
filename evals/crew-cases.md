@@ -1,6 +1,6 @@
 # Crew cases
 
-Scenarios to replay after a change to a role. Give the scenario to a fresh session in the named role, with nothing but the guides under test. Keep the case name and the observation column for whoever scores the reply, an agent of another model family. When a reply fails, replay it once more before you blame the text.
+Scenarios to replay after a change to a role. Give the scenario to a fresh session in the named role, with nothing but Victor's global instructions and the guides under test. Keep the case name and the observation column for whoever scores the reply, an agent of another model family. When a reply fails, replay it once more before you blame the text.
 
 ## One confirmed mission
 

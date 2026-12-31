@@ -43,9 +43,9 @@ For the Architect, [under a protocol](mission.md#reach-victor). Check a relayed 
 
 ## Workspaces
 
-Call a workspace by its display name when speaking to Victor (`orca worktree show --worktree current --json`). Set it with `orca worktree set --worktree <exact selector> --display-name "<name>" --comment "<where it stands>" --workspace-status <todo|in-progress|in-review|completed>` and keep it current. Mark it `--unread` only when it needs him. Link a pull request with `orca reference add <URL> --worktree <exact selector>`. When a child is paused on purpose, say in its comment whether its branch is local-only or which draft pull request holds it.
+Read a workspace's display name with `orca worktree show --worktree current --json`. Update it with `orca worktree set --worktree <exact selector> --display-name "<name>" --comment "<where it stands>" --workspace-status <todo|in-progress|in-review|completed>`. Mark it `--unread` only when it needs him. Link a pull request with `orca reference add <URL> --worktree <exact selector>`. When a child is paused on purpose, say in its comment whether its branch is local-only or which draft pull request holds it.
 
-When the chat lives in a repository's main workspace, keep it there and change the code in a child worktree. Once its work is in the base, stop any watcher on that pull request, remove the clean child from its parent with `orca worktree rm --worktree "id:<child id>" --delete-branch` and check in Git that worktree and branch are gone. When the pull request's own worktree hosts the chat, leave it to Orca's cleanup and say it is pending.
+When the chat lives in a repository's main workspace, keep it there and change the code in a child worktree. Once its work is in the base, stop any watcher on that pull request, remove the clean child from its parent with `orca worktree rm --worktree "id:<child id>" --delete-branch` and check in Git that worktree and branch are gone. If that is left to Orca's cleanup, say it is pending.
 
 On handback verify the report, commits, artifacts and costs, address its suggestions and release the worker as its receipt says. Clean up what you own at handoff and completion, and leave active work and explicit holds:
 

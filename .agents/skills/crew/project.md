@@ -24,9 +24,9 @@ Resume at the gaps. Investigate the real consumer, code, history, guides and pri
 - Purpose and exclusions, ranked measurable goals and checks per subsystem, and the design trade-offs behind them.
 - Who does what, how changes integrate and get reviewed, where knowledge lives and what access it requires.
 
-Bring Victor only material open choices, with a [recommendation and consequences](mission.md#decide). Where evidence warrants a project exception, propose one with a concrete case, what the agent would decide or bring to him and why.
+Bring Victor only material [open choices](mission.md#decide). Where evidence warrants a project exception, propose one with a concrete case, what the agent would decide or bring to him and why.
 
-Save only the exceptions Victor explicitly adopts, with scope and source, as [feedback](#feedback). An exception he adopts is a project rule within that scope. Honor delegated decisions without asking again. Never infer wider permission or revive expired approvals. If he chooses the default, note in `PROJECT.md` that the question is settled. Leave unresolved choices open.
+Save only the exceptions Victor explicitly adopts, with scope and source, as [feedback](#feedback). An exception he adopts is a project rule within that scope. If he chooses the default, note in `PROJECT.md` that the question is settled. Leave unresolved choices open.
 
 Link authoritative guides. Product and engineering rules belong in the repository, mission decisions in the mission record.
 
@@ -40,7 +40,7 @@ Verify a real change through that workflow. In `PROJECT.md` record the purpose, 
 
 Apply a correction or reservation to its item. Continue unrelated assignments under the existing policy. A different name for one feature sets no precedent.
 
-When Victor explicitly sets, revises or withdraws a standing project preference, the Architect changes its one statement in the [KB note](#lookup) with `mem edit` and `mem save`. A new note also needs its index entry. Examples never set policy. Propagate changes through [affected briefs and their owners](delegation.md#briefs) before dependent work continues.
+When Victor explicitly sets, revises or withdraws a standing project preference, the Architect changes its one statement in the [KB note](#lookup) with `mem edit` and `mem save`. A new note also needs its index entry. Propagate changes through [affected briefs and their owners](delegation.md#briefs) before dependent work continues.
 
 ## Transfer
 

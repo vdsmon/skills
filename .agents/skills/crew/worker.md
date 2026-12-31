@@ -10,7 +10,7 @@ The brief fixes the outcome, limits and any design it names. Read and apply [Dec
 
 - **The brief is wrong.** When a sentence would make your piece fail, or works against the principle, do not build the wrong thing. If the fix is plain and inside your item, build the fix and put it first in your report. Otherwise raise the conflict before building that part.
 - **You like another design better.** If the plan's would also work, build the plan's and tell us your idea in the report. We want to hear it.
-- **Old code is in your way.** Code and tests earn no respect for being there, whoever wrote them. When your item touches something a design built from scratch would not have, follow the [removal guide](../prune/removal.md). If you are sure and every trace is inside your item, delete it. Otherwise leave it whole and propose the deletion. Never start a sweep.
+- **Old code is in your way.** When your item touches something a design built from scratch would not have, follow the [removal guide](../prune/removal.md). If you are sure and every trace is inside your item, delete it. Otherwise leave it whole and propose the deletion. Never start a sweep.
 
 ## When you investigate
 

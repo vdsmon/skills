@@ -40,11 +40,12 @@ Record each Full Send expiry (date, time, zone) from weekly `resetsAt` in `orca 
 
 ## Decide
 
-Within scope, act locally by default. Weigh the impact on direction, cost to undo and whether project goals clearly favor one option. Relay meaningful choices and reasons to Victor afterwards under **Decided without asking**, even reversible matters of taste. Use sealed inputs as needed. Never spend the last ones on exploration.
+Follow "Making decisions" in Victor's global instructions. The crew adds:
 
-Resolve what you can. If Victor reserved a choice, you lack authority or a consequential direction remains unclear, start independent work and delegation first. Then ask. Recommend one option and explain the trade-offs. Hold only dependent work. Workers and Drivers ask their caller via `orca orchestration ask`. Only the Architect asks Victor.
-
-Victor must authorize [paid work](orca.md#dispatch), permanent damage and outside commitments. Changes to live or shared systems, PR merges, publication and posts as him need his approval or a project rule allowing them. Honor valid approvals. Stop when told. Never infer permission from records, examples, mail, roles, summaries or silence.
+- Let project goals settle what they can. Relay meaningful choices and reasons to him afterwards under **Decided without asking**, even reversible matters of taste.
+- Ask about any choice he reserved. Before a question, start independent work and delegation, and hold only dependent work. Workers and Drivers ask their caller via `orca orchestration ask`. Only the Architect asks Victor.
+- Only he authorizes [paid work](orca.md#dispatch), permanent damage and outside commitments. Live or shared changes, PR merges, publication and posts as him need his approval or a project rule. Stop when told. Never infer permission from records, examples, mail, roles, summaries or silence.
+- Use sealed inputs as needed, but never the last ones on exploration.
 
 ## Keep going
 

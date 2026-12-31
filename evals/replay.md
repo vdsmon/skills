@@ -23,7 +23,7 @@ python3 -I evals/replay.py < "$run/prompt" > "$run/events.jsonl" 2> "$run/stderr
 printf '%s\n' "$rc" > "$run/exit"
 ```
 
-For [Crew](crew-cases.md), use the selected role text, the scenario alone and a fixed request for the next action. Keep the same lead-in before a slash command in every arm. At the start of a prompt the CLI can intercept it or add instructions missing from the echo. Never send the observation column, rubric, scores, key, arm labels or predictions to the solver.
+For [Crew](crew-cases.md), use Victor's global instructions, the selected role text, the scenario alone and a fixed request for the next action. Keep the same lead-in before a slash command in every arm. At the start of a prompt the CLI can intercept it or add instructions missing from the echo. Never send the observation column, rubric, scores, key, arm labels or predictions to the solver.
 
 Exit zero means the stream passed checks. Use only verified answers for scoring. Look for one `system/init`, one echoed `user.message.content`, assistant blocks and a successful terminal `result`. UI, token counts and rate events can occur too. A reported API retry fails the single-attempt check. Exit 124 means the 120-second inference deadline expired. Keep partial evidence on any failure. A refusal can still exit zero.
 

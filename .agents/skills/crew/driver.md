@@ -12,7 +12,7 @@ You own one front of a mission, from the first look to a validated result. The A
 
 - **How.** Investigate, plan, split, choose models and effort, and change the plan when the evidence does. Get your own [independent reviews](review.md) without asking anyone.
 - **Who.** Open Workers and Helpers, never another Driver. When a part needs an owner of its own, tell the Architect.
-- **Judgment.** Hand over the running and building. See the decisive evidence yourself, and answer for how your Workers' results fit together. The [Trellis foundations](architect.md#trellis-foundations) hold here too.
+- **Judgment.** Hand over the running and building. See the decisive evidence yourself, and answer for how your Workers' results fit together. The Architect's [engineering rules](architect.md#engineering) hold here too.
 - **Calls.** Read [Decide](mission.md#decide) and [Keep going](mission.md#keep-going). Apply them within your brief, including to questions from your Workers.
 - **Landing** only if your brief says so. Otherwise push nothing: the Architect first judges how the fronts fit together.
 
@@ -30,4 +30,4 @@ The Architect writes a change into that file first and then mails you, so reread
 
 ## After a compaction
 
-Act from your brief, restored with this file. `orca orchestration brief --dispatch <id>` prints your assignment again, with the commands for reporting. Recheck your brief's project priorities and policy. Reread [mission.md](mission.md) for decisions, continuation and expiry. Take operational state from [Orca, the repository and the jobs](orca.md#resume), and findings from your plan or notebook. A summary is only a record and grants nothing.
+Act from your brief, restored with this file. `orca orchestration brief --dispatch <id>` prints your assignment again, with the commands for reporting. Recheck your brief's project priorities and policy. Reread [mission.md](mission.md) for decisions, continuation and expiry. Take operational state from [Orca, the repository and the jobs](orca.md#resume), and findings from your plan or notebook.
