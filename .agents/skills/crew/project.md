@@ -4,7 +4,7 @@
 
 In the intended checkout run `crew project` (read-only). It prints the record's directory, named by the ID that all worktrees share as the local Git key `agent.projectId`. Read its `PROJECT.md`. Onboarding is unfinished if that file is missing or a bare heading, lists gaps or proves no workflow.
 
-Victor's goals, principles and policy for the project live only in its KB note. Run `mem read index.md` and open the one entry with that ID for the priorities and exceptions that bear on the mission. Without `mem` or a single match, say so and go on without them. No name, summary or old file stands in.
+Victor's goals, principles and policy for the project live only in its KB note. Run `mem read index.md` and open the one entry with that ID for the priorities and exceptions that bear on the mission. Without a record, `git config --local --get-all agent.projectId` still prints the ID. Without `mem` or a single match, say so and go on without them. No name, summary or old file stands in.
 
 ## Onboarding
 
@@ -13,7 +13,7 @@ Onboard only within [confirmed work](mission.md#agree). A default, an old missio
 Take these steps only for missing state (exit 1). Resolve collisions, doubts and other errors before proceeding.
 
 1. Before binding a repo with history, check the KB index and `$CREW_HOME/projects` (default `~/.crew/projects`) for a prior project. Compare history and remotes with the records. A fresh clone can have a different name.
-2. Run `crew init` in the intended directory. It initializes Git if absent and keeps an existing ID. Add `--name NAME` to name a distinct project, `--reconnect ID` only for a verified match. If only the KB has that match, set `agent.projectId` to its ID first.
+2. Run `crew init` in the intended directory. It initializes Git if absent and keeps an existing ID. Add `--name NAME` for a distinct project, even one with the same name, and `--reconnect ID` only in a verified clone. If only the KB has that match, set `agent.projectId` to its ID first.
 
 For future clone checks, record a known commit or another non-secret reference in `PROJECT.md` as soon as there is one.
 
@@ -44,4 +44,4 @@ When Victor explicitly sets, revises or withdraws a standing project preference,
 
 ## Transfer
 
-If `crew.project` still binds a repository, the Architect moves it within confirmed work. Pause sessions that use its old policy files and draft the KB note from the original sources. Then run `crew init --transfer`, keep the undo it prints and save the note before work resumes.
+If `crew.project` still binds a repository, the Architect moves it within confirmed work. Pause sessions that use its old policy files and draft the KB note from the original sources. Then run `crew init --transfer` in each clone and keep the undo it prints. Reconcile the carried `PROJECT.md` and save the note with its index entry before work resumes.

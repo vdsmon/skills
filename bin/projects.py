@@ -21,6 +21,7 @@ PROJECT_ID = re.compile("[0-9a-f]{32}")
 # The binding and record layout that only transfer() reads. All of it goes with the last repository that has them.
 LEGACY = {"crew.project": re.compile("[A-Za-z0-9][A-Za-z0-9._-]*"), "crew.projectId": PROJECT_ID}
 LEGACY_LINES = ("# Project\n", "- [Goals](goals.md)\n", "- [Principles](principles.md)\n", "- [Policy](policy.md)\n")
+BINDING = f"^({'|'.join(map(re.escape, (KEY, *LEGACY))).lower()})$"
 NO_REPO = (
     r"fatal: not a git repository \(or any of the parent directories\): \.git\n"
     r"|fatal: not a git repository \(or any parent up to mount point /.*\)\n"
@@ -52,6 +53,16 @@ def present(path, expected=None):
     return True
 
 
+def crew_folder(name):
+    folder = crew_home().resolve() / name
+    present(folder, stat.S_ISDIR)
+    return folder
+
+
+def recorded(folder):
+    return present(folder, stat.S_ISDIR) and present(folder / RECORD, stat.S_ISREG)
+
+
 def discover():
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_CONFIG"):
         if key in os.environ:
@@ -81,8 +92,7 @@ def discover():
 
 def binding():
     """Every local value of the shared key and of the two that it replaces."""
-    keys = "|".join(map(re.escape, (KEY, *LEGACY))).lower()
-    found = git("config", "--local", "--null", "--get-regexp", f"^({keys})$", absent=(1, "")) or ""
+    found = git("config", "--local", "--null", "--get-regexp", BINDING, absent=(1, "")) or ""
     values = {}
     for entry in found.split("\0")[:-1]:
         key, _, value = entry.partition("\n")
@@ -122,39 +132,50 @@ def write_record(folder, text, rollback):
 
 
 def transfer(common, values, identity):
-    """Carry a verified crew.project binding and its named record to the shared ID."""
+    """Carry a verified crew.project binding to the shared ID, with its named record unless another clone moved that."""
     name, stored = (single(values, key, pattern) for key, pattern in LEGACY.items())
     if not name or not stored or identity not in (None, stored):
         raise ValueError(f"{', '.join((KEY, *LEGACY))} do not name one project, check git config --local --list")
-    home = crew_home().resolve()
-    old, new, retired = home / "projects" / name, home / "projects" / stored, home / "retired" / name
-    marker = old / ".crew-id"
-    if not (present(old, stat.S_ISDIR) and present(marker, stat.S_ISREG) and marker.read_text().strip() == stored):
-        raise ValueError(f"cannot verify {stored} at {marker}, check CREW_HOME and restore the matching record")
-    for path in (new, retired):
-        if present(path):
-            raise ValueError(f"{path} already exists, check what left it there")
-    # The heading holds the name. The links would lead to files that move away.
-    kept = [line for line in (old / RECORD).read_text().splitlines(keepends=True) if line not in LEGACY_LINES]
-    rest = ", ".join(sorted(path.name for path in old.iterdir() if path.name not in (RECORD, marker.name))) or "it"
+    projects = crew_folder("projects")
+    old, new, retired = projects / name, projects / stored, crew_folder("retired") / name
+    moves = present(old)
+    source = old if moves else retired
+    marker = source / ".crew-id"
+    if not (recorded(source) and present(marker, stat.S_ISREG) and marker.read_text().removesuffix("\n") == stored
+            and (moves or recorded(new))):
+        raise ValueError(f"cannot verify {stored} in the record at {old} or in a finished transfer to {new} and {retired}, "
+                         "check CREW_HOME")
+    if moves and (present(new) or present(retired)):
+        raise ValueError(f"{new} or {retired} already exists, check what left it there")
     with ExitStack() as rollback:
-        write_record(new, f"# {name}\n\n" + "".join(kept).lstrip("\n"), rollback)
-        retired.parent.mkdir(mode=0o700, exist_ok=True)
+        if moves:
+            # The heading holds the name. The links would lead to files that move away.
+            kept = [line for line in (old / RECORD).read_text().splitlines(keepends=True) if line not in LEGACY_LINES]
+            write_record(new, f"# {name}\n\n" + "".join(kept).lstrip("\n"), rollback)
+            retired.parent.mkdir(mode=0o700, exist_ok=True)
         bind(common, stored, rollback, retire=LEGACY)
         rollback.pop_all()
-    # The old route works until the binding changes. After that, whoever still writes to its path has to fail.
-    old.rename(retired)
-    undo = " &&\n  ".join((
-        f"test ! -e {shlex.quote(str(old))}",
-        f"git config --local crew.project {name}",
-        f"git config --local crew.projectId {stored}",
-        f"git config --local --unset-all {KEY}",
-        f"mv {shlex.quote(str(retired))} {shlex.quote(str(old))}",
-    ))
-    print(f"Transferred {name}. Crew reads only {new / RECORD} now, so check what it still says.\n"
-          f"The old record is whole in {retired}. Move what still applies in {rest} to the project's KB note.\n"
-          "To undo, run this in the repository, then install the crew that reads the old record. "
-          f"It leaves {new} for you to compare and move away:\n  {undo}", file=sys.stderr)
+
+    at_old, at_retired = shlex.quote(str(old)), shlex.quote(str(retired))
+    checks = [f"test \"$(git config --local --get-regexp {shlex.quote(BINDING)})\" = '{KEY.lower()} {stored}'"]
+    undo = [f"git config --local {key} {value}" for key, value in zip(LEGACY, (name, stored))]
+    if identity is None:
+        undo.append(f"git config --local --unset-all {KEY}")
+    if moves:
+        # The old route works until the binding changes. After that, whoever still writes to its path has to fail.
+        old.rename(retired)
+        rest = ", ".join(sorted(path.name for path in retired.iterdir() if path.name not in (RECORD, marker.name))) or "it"
+        checks += [f"test ! -e {at_old}", f"test ! -L {at_old}", f"test ! -L {at_retired}",
+                   f"test -f {at_retired}/{RECORD}", f'test "$(cat {at_retired}/{marker.name})" = {stored}']
+        undo.append(f"mv {at_retired} {at_old}")
+        notice = (f"Transferred {name}. Crew reads only {new / RECORD} now, so check what it still says.\n"
+                  f"The old record is whole in {retired}. Move what still applies in {rest} to the project's KB note.\n"
+                  f"To undo, run this in the repository. Undo every other clone too before you move {new} away "
+                  "and install the crew that reads the old record")
+    else:
+        notice = (f"Transferred the binding of this clone. {new} and {retired} were already in place and did not change.\n"
+                  "To undo, run this in the repository")
+    print(notice + ":\n  " + " &&\n  ".join(checks + undo), file=sys.stderr)
     return new
 
 
@@ -173,10 +194,9 @@ def project(common, default, write, options):
     if bound and options.reconnect not in (None, identity):
         raise ValueError(f"repository already bound to {identity}, run crew init without an ID")
 
-    projects = crew_home().resolve() / "projects"
-    folder = projects / (identity or options.reconnect or uuid4().hex)
+    folder = crew_folder("projects") / (identity or options.reconnect or uuid4().hex)
     record = folder / RECORD
-    if present(projects, stat.S_ISDIR) and present(folder, stat.S_ISDIR) and present(record, stat.S_ISREG):
+    if recorded(folder):
         if options.name not in (None, title(record)):
             raise ValueError(f"{record} already names this project, change its heading instead")
         text = None
@@ -185,7 +205,7 @@ def project(common, default, write, options):
     elif options.reconnect and not bound:
         raise ValueError(f"no project to reconnect at {record}, check the ID and CREW_HOME")
     else:
-        text = f"# {new_name(projects, default if options.name is None else options.name, bound)}\n"
+        text = f"# {new_name(options.name, default, bound)}\n"
     if write:
         with ExitStack() as rollback:
             if text:
@@ -196,15 +216,16 @@ def project(common, default, write, options):
     return folder
 
 
-def new_name(projects, name, bound):
-    name = (name or "").strip()
+def new_name(given, default, bound=False):
+    name = ((default if given is None else given) or "").strip()
     if not name or not name.isprintable():
         raise ValueError("no usable project name here, use --name NAME")
-    # A clone does not carry the ID, so a plain init in one would split its project in two.
-    for record in () if bound else projects.glob(f"*/{RECORD}"):
+    # A clone does not carry the ID, so a plain init in one could split its project in two.
+    others = crew_folder("projects").glob(f"*/{RECORD}")
+    for record in others if given is None and not bound else ():
         if name in (record.parent.name, title(record)):
-            raise ValueError(f"{record.parent} already records {name}, use --reconnect ID for the same project "
-                             "or --name NAME for another")
+            raise ValueError(f"{record.parent} already records {name}, use --reconnect ID in a clone of that project "
+                             "or --name NAME for another project, also with the same name")
     return name
 
 
@@ -227,10 +248,12 @@ def main(command, args, use_checkout):
             raise ValueError(f"{options.reconnect!r} is not a project ID, 32 lowercase hexadecimal digits")
         repo = discover()
         if repo is None:
-            if options.transfer:
+            if options.reconnect or options.transfer:
                 raise ValueError("no Git repository here")
             if not write:
                 raise Missing("no Git repository")
+            # A refusal must not leave a repository behind.
+            new_name(options.name, Path.cwd().name)
             git("init", "-q")
             repo = discover()
             if not repo or repo[0] != Path.cwd():
