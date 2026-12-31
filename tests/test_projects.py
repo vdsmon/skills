@@ -6,6 +6,9 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+KEY = "agent.projectId"
+ID, OTHER = "0a" * 16, "0b" * 16
+
 
 class Projects(unittest.TestCase):
     def setUp(self):
@@ -14,15 +17,26 @@ class Projects(unittest.TestCase):
         self.env = dict(HOME=str(self.home), PATH=f"{self.home}:{os.environ['PATH']}", GIT_CONFIG_NOSYSTEM="1")
         self.repo = self.home / "demo"
         self.repo.mkdir()
-        self.project = self.home / ".crew/projects/demo"
+        self.projects = self.home / ".crew/projects"
 
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.repo, env=self.env, text=True).strip()
 
+    def config(self, *args):
+        return self.git("config", "--local", *args)
+
+    def state(self):
+        files = [*(self.home / ".crew").rglob("*"), self.repo / ".git/config"]
+        return {str(path.relative_to(self.home)): path.read_text() for path in files if path.is_file()}
+
     def crew(self, *args, code=0, **env):
+        before = self.state()
         done = subprocess.run(["crew", *args], cwd=self.repo, env=self.env | env, text=True, capture_output=True)
         self.assertEqual(done.returncode, code, done.stderr)
-        self.assertEqual(done.stdout, "" if code else f"{self.project}\n")
+        if not code:
+            self.notice = done.stderr
+            return Path(done.stdout.removesuffix("\n"))
+        self.assertEqual((done.stdout, self.state()), ("", before))
         if code == 1:
             self.assertIn("crew init", done.stderr)
         return done.stderr
@@ -30,42 +44,43 @@ class Projects(unittest.TestCase):
     def test_init_and_repair(self):
         (self.repo / "keep").touch()
         self.crew("project", code=1)
-        self.assertFalse((self.repo / ".git").exists())
-        self.assertFalse(self.project.parent.exists())
-        self.crew("init")
+        self.crew("init", "--transfer", code=2)
+        self.assertFalse((self.repo / ".git").exists() or self.projects.exists())
+        folder = self.crew("init")
         self.assertEqual(self.git("status", "--porcelain"), "?? keep")
-        self.assertEqual(self.git("config", "--local", "--get-all", "crew.project"), "demo")
-        goals = self.project / "goals.md"
-        goals.write_text("keep")
-        policy = self.project / "policy.md"
-        policy.unlink()
+        self.assertEqual(folder, self.projects / self.config("--get-all", KEY))
+        record = folder / "PROJECT.md"
+        self.assertEqual(record.read_text(), "# demo\n")
+        record.write_text("# demo\nkeep")
+        before = self.state()
+        self.assertEqual([self.crew("init"), self.crew("project")], [folder, folder])
+        self.assertEqual(self.state(), before)
+        self.crew("init", "--name", "new", code=2)
+        folder.rename(self.home / "backup")
         self.crew("project", code=1)
-        self.assertFalse(policy.exists())
-        self.crew("init")
-        self.crew("project")
-        self.assertEqual(goals.read_text(), "keep")
-        self.assertEqual(policy.read_text(), "# Policy\n")
-        policy.unlink()
-        policy.symlink_to(self.repo / "keep")
+        self.assertEqual(self.crew("init"), folder)
+        record.unlink()
+        record.symlink_to(self.repo / "keep")
         self.crew("init", code=2)
-        self.project.rename(self.home / "backup")
-        self.crew("init")
-        self.crew("project")
 
-    def test_worktrees(self):
+    def test_worktrees_and_clone(self):
         self.git("init", "-q")
-        self.git("config", "--global", "crew.project", "ignore")
+        self.git("config", "--global", KEY, OTHER)
         self.crew("project", code=1)
-        self.git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "one")
-        main = self.repo
-        self.git("worktree", "add", "-q", "--detach", "../branch")
+        self.crew("init", "--reconnect", OTHER, code=2)
+        self.git("-c", "user.name=t", "-c", "user.email=t", "commit", "--allow-empty", "-qmone")
+        self.git("worktree", "add", "-q", "../branch")
+        self.git("clone", "-q", ".", "../other/demo")
         self.repo = self.home / "branch/sub"
         self.repo.mkdir()
-        self.crew("init")
-        self.repo = main
-        self.crew("project")
-        self.crew("init", "--reconnect", "other", code=2)
-        self.assertEqual(self.git("config", "--local", "crew.project"), "demo")
+        folder = self.crew("init")
+        self.repo = self.home / "demo"
+        self.assertEqual(self.crew("project"), folder)
+        self.crew("init", "--reconnect", OTHER, code=2)
+        self.repo = self.home / "other/demo"
+        self.crew("project", code=1)
+        self.crew("init", code=2)
+        self.assertEqual(self.crew("init", "--reconnect", folder.name), folder)
 
     def test_failed_binding_then_retry(self):
         self.git("init", "-q")
@@ -74,11 +89,14 @@ class Projects(unittest.TestCase):
         self.repo /= "nested"
         self.repo.mkdir()
         self.crew("init", code=2)
-        self.assertFalse(self.project.exists())
         lock.unlink()
-        self.crew("init")
+        self.crew("init", "--name", "../any title")
         self.assertFalse((self.repo / ".git").exists())
-        self.git("config", "--local", "crew.project", "../escape")
+        self.config(KEY, "../escape")
+        self.crew("project", code=2)
+        self.config(KEY, ID)
+        self.assertEqual(self.crew("init").name, ID)
+        self.config("--add", KEY, OTHER)
         self.crew("project", code=2)
         self.crew("init", code=2)
 
@@ -93,40 +111,49 @@ class Projects(unittest.TestCase):
         self.crew("init", code=2)
         self.assertIn("init", (self.repo / "calls").read_text().splitlines())
         self.assertFalse((self.repo / ".git").exists())
-        self.assertFalse(self.project.exists())
         broken.unlink()
         self.git("init", "-q")
         self.repo /= "nested"
         (self.repo / ".git").mkdir(parents=True)
         self.crew("init", code=2)
-        self.assertFalse(self.project.exists())
         self.assertFalse((self.repo / ".git/HEAD").exists())
 
-    def test_same_name_in_different_homes(self):
-        self.crew("init")
-        self.repo = self.home / "other/demo"
-        self.repo.mkdir(parents=True)
-        trial = self.home / "trial"
-        self.project = trial / "projects/demo"
-        self.crew("init", CREW_HOME=trial)
+    def test_transfer(self):
+        self.git("init", "-q")
+        self.config("crew.project", "demo")
+        self.config("crew.projectId", ID)
+        old = self.projects / "demo"
+        old.mkdir(parents=True)
+        (old / "PROJECT.md").write_text("# Project\n\n- [Policy](policy.md)\n- Ran it.\n")
+        (old / "policy.md").write_text("Breadth.")
+        marker = old / ".crew-id"
+        marker.write_text(OTHER)
+        transfer = "init", "--transfer"
+        self.crew(*transfer, code=2)
+        marker.write_text(ID + "\n")
+        before = self.state()
+        self.config(KEY, OTHER)
+        self.crew(*transfer, code=2)
+        self.config("--unset", KEY)
+        lock = self.repo / ".git/config.lock"
+        lock.touch()
+        self.crew(*transfer, code=2)
+        lock.unlink()
         self.crew("project", code=2)
         self.crew("init", code=2)
-        self.crew("project", CREW_HOME=trial)
 
-    def test_collision(self):
-        other = self.home / "elsewhere/demo"
-        other.mkdir(parents=True)
-        repos = (self.repo, other)
-        attempts = [subprocess.Popen(["crew", "init"], cwd=p, env=self.env,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for p in repos]
-        codes = [attempt.wait() for attempt in attempts]
-        self.assertEqual(sorted(codes), [0, 2])
-        self.repo = repos[codes.index(2)]
-        self.crew("project", code=1)
-        self.crew("init", "--name", "demo", code=2)
-        (self.project / "policy.md").write_text("keep")
-        self.crew("init", "--reconnect", "demo")
-        self.crew("project")
-        self.repo = repos[codes.index(0)]
-        self.crew("project")
-        self.assertEqual((self.project / "policy.md").read_text(), "keep")
+        new = self.crew(*transfer) / "PROJECT.md"
+        self.assertIn(" in policy.md ", self.notice)
+        after = {name.replace("projects", "retired"): text for name, text in before.items()}
+        after["demo/.git/config"] = before["demo/.git/config"].partition("[crew]")[0] + f"[agent]\n\tprojectId = {ID}\n"
+        carried = f".crew/projects/{ID}/PROJECT.md"
+        self.assertEqual(self.state(), after | {carried: "# demo\n\n- Ran it.\n"})
+        self.crew(*transfer, code=2)
+
+        undo = ["sh", "-c", self.notice.partition("away:\n")[2]]
+        old.mkdir()
+        self.assertTrue(subprocess.call(undo, cwd=self.repo))
+        old.rmdir()
+        new.write_text("later")
+        subprocess.check_call(undo, cwd=self.repo)
+        self.assertEqual(self.state(), before | {carried: "later"})

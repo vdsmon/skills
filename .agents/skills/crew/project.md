@@ -2,9 +2,9 @@
 
 ## Lookup
 
-In the intended project directory run `crew project` (read-only). In the directory it prints, read `PROJECT.md` and the relevant `goals.md`, `principles.md` and `policy.md` for the priorities and exceptions that bear on the mission. Onboarding is unfinished if files are missing, blank or just scaffolds, the workflow is unproven or the record lists gaps.
+In the intended checkout run `crew project` (read-only). It prints the record's directory, named by the ID that all worktrees share as the local Git key `agent.projectId`. Read its `PROJECT.md`. Onboarding is unfinished if that file is missing or a bare heading, lists gaps or proves no workflow.
 
-All worktrees share the local Git keys `crew.project` and `crew.projectId`. Keep the matching `.crew-id` with the project when moving or restoring Crew home.
+Victor's goals, principles and policy for the project live only in its KB note. Run `mem read index.md` and open the one entry with that ID for the priorities and exceptions that bear on the mission. Without `mem` or a single match, say so and go on without them. No name, summary or old file stands in.
 
 ## Onboarding
 
@@ -12,10 +12,10 @@ Onboard only within [confirmed work](mission.md#agree). A default, an old missio
 
 Take these steps only for missing state (exit 1). Resolve collisions, doubts and other errors before proceeding.
 
-1. Before binding a repo with history, check `$CREW_HOME/projects` (default `~/.crew/projects`) for a prior project. Compare history and remotes with the records. A fresh clone can have a different name.
-2. Run `crew init` in the intended directory. It initializes Git if absent. Use `crew init --name NAME` for a distinct project needing a safe name, `crew init --reconnect NAME` only for a verified match. Read the returned record as above.
+1. Before binding a repo with history, check the KB index and `$CREW_HOME/projects` (default `~/.crew/projects`) for a prior project. Compare history and remotes with the records. A fresh clone can have a different name.
+2. Run `crew init` in the intended directory. It initializes Git if absent and keeps an existing ID. Add `--name NAME` to name a distinct project, `--reconnect ID` only for a verified match. If only the KB has that match, set `agent.projectId` to its ID first.
 
-For future clone checks, record a known commit or another non-secret repository reference in `PROJECT.md` as soon as one is available.
+For future clone checks, record a known commit or another non-secret reference in `PROJECT.md` as soon as there is one.
 
 ### Decisions
 
@@ -26,9 +26,9 @@ Resume at the gaps. Investigate the real consumer, code, history, guides and pri
 
 Bring Victor only material open choices, with a [recommendation and consequences](mission.md#decide). Where evidence warrants a project exception, propose one with a concrete case, what the agent would decide or bring to him and why.
 
-Write only the exceptions Victor explicitly adopts and their scope in `policy.md`. An exception he adopts is a project rule within that scope. Honor delegated decisions without asking again. Never infer wider permission or revive expired approvals. If he chooses the default, writing `Crew defaults` there completes the policy. Leave unresolved choices open.
+Save only the exceptions Victor explicitly adopts, with scope and source, as [feedback](#feedback). An exception he adopts is a project rule within that scope. Honor delegated decisions without asking again. Never infer wider permission or revive expired approvals. If he chooses the default, note in `PROJECT.md` that the question is settled. Leave unresolved choices open.
 
-Link authoritative guides. Keep goals and principles in their respective files and mission decisions in the mission record.
+Link authoritative guides. Product and engineering rules belong in the repository, mission decisions in the mission record.
 
 ### Preparation
 
@@ -40,4 +40,8 @@ Verify a real change through that workflow. In `PROJECT.md` record the purpose, 
 
 Apply a correction or reservation to its item. Continue unrelated assignments under the existing policy. A different name for one feature sets no precedent.
 
-When Victor explicitly sets, revises or withdraws a standing project preference, add, update or remove that exception in `policy.md` under the [project directory](#lookup). Leave `Crew defaults` if he withdraws the last one. Examples never set policy. Propagate changes through [affected briefs and their owners](delegation.md#briefs) before dependent work continues.
+When Victor explicitly sets, revises or withdraws a standing project preference, the Architect changes its one statement in the [KB note](#lookup) with `mem edit` and `mem save`. A new note also needs its index entry. Examples never set policy. Propagate changes through [affected briefs and their owners](delegation.md#briefs) before dependent work continues.
+
+## Transfer
+
+If `crew.project` still binds a repository, the Architect moves it within confirmed work. Pause sessions that use its old policy files and draft the KB note from the original sources. Then run `crew init --transfer`, keep the undo it prints and save the note before work resumes.
