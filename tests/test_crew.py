@@ -39,14 +39,16 @@ echo '{"result": {"dispatch": {"depth": '${4#ctx_}', "processIncarnation": "stru
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         return done.stdout.splitlines()
 
-    def restore(self):
+    def restore(self, code=0):
         """What the hooks run, with the interpreter and the isolation they use."""
-        return subprocess.run(["python3", "-IB", ROOT / "bin/roles.py", "restore", "s1", self.root], text=True, env=self.env,
+        done = subprocess.run(["python3", "-IB", ROOT / "bin/roles.py", "restore", "s1", self.root], text=True, env=self.env,
                               capture_output=True)
+        self.assertEqual((done.returncode, done.stderr), (code, ""))
+        return done.stdout
 
     def recovered(self):
         """The one line and the text the hooks get."""
-        _, line, text = self.restore().stdout.split("\n", 2)
+        _, line, text = self.restore().split("\n", 2)
         return line, text
 
     def test_architect_record(self):
@@ -62,12 +64,17 @@ echo '{"result": {"dispatch": {"depth": '${4#ctx_}', "processIncarnation": "stru
         self.assertEqual(self.lines("status")[-1], f"{mission} (missing)")
         self.lines("clear")
         self.assertEqual(self.lines("status"), ["Role not set (claude s1)"])
-        # A marker without a mission would bring back a role that no mission ends.
-        for left in ("architect\n", "architect\nmission \n"):
+
+    def test_marker_without_a_mission(self):
+        """It would bring back a role that no mission ends."""
+        mission = self.mission.rename(self.root / "a real path keeps its last space ")
+        self.lines("set", "architect", "--mission", mission)
+        self.assertIn(f"Your mission, {mission}:\n\nMission text.\n", self.recovered()[1])
+        for left in ("architect\n", "architect\nmission \n", "architect\nmission   \n"):
             with self.subTest(left):
                 (self.home / "roles/claude-s1").write_text(left)
                 self.assertEqual(self.lines("status"), ["Role not set (claude s1)"])
-                self.assertEqual(self.restore().stdout, "")
+                self.assertEqual(self.restore(code=1), "")
 
     def test_driver_record_and_refusals(self):
         driver = ("set", "driver", "--mission", "mission.md", "--dispatch")

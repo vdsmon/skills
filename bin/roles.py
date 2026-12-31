@@ -65,7 +65,9 @@ def held_by(harness, sid):
     except FileNotFoundError:
         return None
     fields = dict(line.partition(" ")[::2] for line in lines)
-    return Held(role, fields["mission"], fields.get("dispatch")) if role in ROLES and fields.get("mission") else None
+    if role not in ROLES or not fields.get("mission", "").strip():
+        return None
+    return Held(role, fields["mission"], fields.get("dispatch"))
 
 
 def recovery(harness, held, crew):
