@@ -41,7 +41,3 @@ Verify a real change through that workflow. In `PROJECT.md` record the purpose, 
 Apply a correction or reservation to its item. Continue unrelated assignments under the existing policy. A different name for one feature sets no precedent.
 
 When Victor explicitly sets, revises or withdraws a standing project preference, the Architect changes its one statement in the [KB note](#lookup). A new note also needs its index entry. A Driver or a Worker proposes the change to its caller and goes on. Propagate changes through [affected briefs and their owners](delegation.md#briefs) before dependent work continues.
-
-## Transfer
-
-If `crew.project` still binds a repository, the Architect moves it within confirmed work. Pause sessions that use its old policy files and draft the KB note from the original sources. Then run `crew init --transfer` in each clone and keep the undo it prints. Reconcile the carried `PROJECT.md` and save the note with its index entry before work resumes.

@@ -34,23 +34,16 @@ class Projects(unittest.TestCase):
         done = subprocess.run(["crew", *args], cwd=self.repo, env=self.env | env, text=True, capture_output=True)
         self.assertEqual(done.returncode, code, done.stderr)
         if not code:
-            self.notice = done.stderr
             return Path(done.stdout.removesuffix("\n"))
         self.assertEqual((done.stdout, self.state()), ("", before))
         if code == 1:
             self.assertIn("crew init", done.stderr)
         return done.stderr
 
-    def undo(self, notice, code=0):
-        before = self.state()
-        self.assertEqual(subprocess.call(["sh", "-c", notice.partition(":\n  ")[2]], cwd=self.repo), code)
-        if code:
-            self.assertEqual(self.state(), before)
-
     def test_init_and_repair(self):
         (self.repo / "keep").touch()
         self.crew("project", code=1)
-        for args in (["--name", " "], ["--reconnect", OTHER], ["--transfer"]):
+        for args in (["--name", " "], ["--reconnect", OTHER]):
             self.crew("init", *args, code=2)
         self.assertFalse((self.repo / ".git").exists() or self.projects.exists())
         folder = self.crew("init")
@@ -97,7 +90,9 @@ class Projects(unittest.TestCase):
         self.repo = self.home / "other/demo"
         self.crew("project", code=1)
         self.crew("init", code=2)
+        config = self.config("--list")
         self.assertEqual(self.crew("init", "--reconnect", folder.name), folder)
+        self.assertEqual(self.config("--list"), f"{config}\n{KEY.lower()}={folder.name}")
 
     def test_failed_binding_then_retry(self):
         self.git("init", "-q")
@@ -134,79 +129,3 @@ class Projects(unittest.TestCase):
         (self.repo / ".git").mkdir(parents=True)
         self.crew("init", code=2)
         self.assertFalse((self.repo / ".git/HEAD").exists())
-
-    def test_transfer(self):
-        main, clone = self.repo, self.home / "clone"
-        clone.mkdir()
-        for repo in (clone, main):
-            self.repo = repo
-            self.git("init", "-q")
-            self.config("crew.project", "demo")
-            self.config("crew.projectId", ID)
-        transfer = "init", "--transfer"
-        old, retired = self.projects / "demo", self.home / ".crew/retired"
-        old.mkdir(parents=True)
-        record = old / "PROJECT.md"
-        record.write_text("# Project\n\n- [Policy](policy.md)\n- Ran it.\n")
-        (old / "policy.md").write_text("Breadth.")
-        (old / ".crew-id").write_text(OTHER)
-        self.crew(*transfer, code=2)
-        (old / ".crew-id").write_text(ID + "\n")
-        before = self.state()
-        self.config(KEY, OTHER)
-        self.crew(*transfer, code=2)
-        self.config("--unset", KEY)
-        retired.symlink_to(clone)
-        self.crew(*transfer, code=2)
-        retired.unlink()
-        lock = self.repo / ".git/config.lock"
-        lock.touch()
-        self.crew(*transfer, code=2)
-        lock.unlink()
-        aside = record.rename(self.home / "aside")
-        record.symlink_to(aside)
-        self.crew(*transfer, code=2)
-        aside.replace(record)
-        self.crew("project", code=2)
-        self.crew("init", code=2)
-
-        new = self.crew(*transfer) / "PROJECT.md"
-        notice = self.notice
-        self.assertIn(" in policy.md ", notice)
-        after = {name.replace("projects", "retired"): text for name, text in before.items()}
-        bound = before["demo/.git/config"].partition("[crew]")[0] + f"[agent]\n\tprojectId = {ID}\n"
-        carried = f".crew/projects/{ID}/PROJECT.md"
-        after |= {"demo/.git/config": bound, carried: "# demo\n\n- Ran it.\n"}
-        self.assertEqual(self.state(), after)
-        self.crew(*transfer, code=2)
-
-        # The record has already moved, and the KB had set the shared ID here.
-        self.repo = clone
-        self.config(KEY, ID)
-        keys = sorted(self.config("--list").splitlines())
-        marker = retired / "demo/.crew-id"
-        marker.write_text(OTHER)
-        self.crew(*transfer, code=2)
-        marker.write_text(ID + "\n")
-        new.rename(aside)
-        self.crew(*transfer, code=2)
-        aside.rename(new)
-        self.crew(*transfer)
-        del after["demo/.git/config"]
-        self.assertEqual(self.state(), after | {"clone/.git/config": bound})
-        self.undo(self.notice)
-        self.assertEqual(sorted(self.config("--list").splitlines()), keys)
-
-        self.repo = main
-        old.mkdir()
-        self.undo(notice, 1)
-        old.rmdir()
-        self.config(KEY, OTHER)
-        self.undo(notice, 1)
-        self.config(KEY, ID)
-        marker.write_text(OTHER)
-        self.undo(notice, 1)
-        marker.write_text(ID + "\n")
-        new.write_text("later")
-        self.undo(notice)
-        self.assertEqual(self.state(), before | {carried: "later"})

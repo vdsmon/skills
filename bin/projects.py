@@ -4,8 +4,6 @@ import argparse
 import fcntl
 import os
 import re
-import shlex
-import shutil
 import stat
 import subprocess
 import sys
@@ -13,15 +11,11 @@ from contextlib import ExitStack
 from pathlib import Path
 from uuid import uuid4
 
-from roles import SKILL, crew_home
+from roles import crew_home
 
 RECORD = "PROJECT.md"
 KEY = "agent.projectId"
 PROJECT_ID = re.compile("[0-9a-f]{32}")
-# The binding and record layout that only transfer() reads. All of it goes with the last repository that has them.
-LEGACY = {"crew.project": re.compile("[A-Za-z0-9][A-Za-z0-9._-]*"), "crew.projectId": PROJECT_ID}
-LEGACY_LINES = ("# Project\n", "- [Goals](goals.md)\n", "- [Principles](principles.md)\n", "- [Policy](policy.md)\n")
-BINDING = f"^({'|'.join(map(re.escape, (KEY, *LEGACY))).lower()})$"
 NO_REPO = (
     r"fatal: not a git repository \(or any of the parent directories\): \.git\n"
     r"|fatal: not a git repository \(or any parent up to mount point /.*\)\n"
@@ -53,14 +47,10 @@ def present(path, expected=None):
     return True
 
 
-def crew_folder(name):
-    folder = crew_home().resolve() / name
+def records():
+    folder = crew_home().resolve() / "projects"
     present(folder, stat.S_ISDIR)
     return folder
-
-
-def recorded(folder):
-    return present(folder, stat.S_ISDIR) and present(folder / RECORD, stat.S_ISREG)
 
 
 def discover():
@@ -91,35 +81,10 @@ def discover():
 
 
 def binding():
-    """Every local value of the shared key and of the two that it replaces."""
-    found = git("config", "--local", "--null", "--get-regexp", BINDING, absent=(1, "")) or ""
-    values = {}
-    for entry in found.split("\0")[:-1]:
-        key, _, value = entry.partition("\n")
-        values.setdefault(key, []).append(value)
-    return values
-
-
-def single(values, key, pattern):
-    found = values.get(key.lower(), [])
-    if len(found) > 1 or not all(map(pattern.fullmatch, found)):
-        raise ValueError(f"check repeated or invalid values in git config --local --get-all {key}")
+    found = (git("config", "--local", "--null", "--get-all", KEY, absent=(1, "")) or "").split("\0")[:-1]
+    if len(found) > 1 or not all(map(PROJECT_ID.fullmatch, found)):
+        raise ValueError(f"check repeated or invalid values in git config --local --get-all {KEY}")
     return found[0] if found else None
-
-
-def bind(common, identity, rollback, retire=()):
-    # Git sets one key at a time. Publish the whole binding at once under Git's config lock.
-    config, lock = common / "config", common / "config.lock"
-    try:
-        lock.touch(mode=0o600, exist_ok=False)
-    except FileExistsError:
-        raise ValueError(f"Git config locked at {lock}, retry after the lock is released") from None
-    rollback.callback(lock.unlink)
-    shutil.copy(config, lock)
-    for key in retire:
-        git("config", "--file", lock, "--unset-all", key)
-    git("config", "--file", lock, KEY, identity)
-    lock.replace(config)
 
 
 def write_record(folder, text, rollback):
@@ -131,72 +96,17 @@ def write_record(folder, text, rollback):
         stream.write(text)
 
 
-def transfer(common, values, identity):
-    """Carry a verified crew.project binding to the shared ID, with its named record unless another clone moved that."""
-    name, stored = (single(values, key, pattern) for key, pattern in LEGACY.items())
-    if not name or not stored or identity not in (None, stored):
-        raise ValueError(f"{', '.join((KEY, *LEGACY))} do not name one project, check git config --local --list")
-    projects = crew_folder("projects")
-    old, new, retired = projects / name, projects / stored, crew_folder("retired") / name
-    moves = present(old)
-    source = old if moves else retired
-    marker = source / ".crew-id"
-    if not (recorded(source) and present(marker, stat.S_ISREG) and marker.read_text().removesuffix("\n") == stored
-            and (moves or recorded(new))):
-        raise ValueError(f"cannot verify {stored} in the record at {old} or in a finished transfer to {new} and {retired}, "
-                         "check CREW_HOME")
-    if moves and (present(new) or present(retired)):
-        raise ValueError(f"{new} or {retired} already exists, check what left it there")
-    with ExitStack() as rollback:
-        if moves:
-            # The heading holds the name. The links would lead to files that move away.
-            kept = [line for line in (old / RECORD).read_text().splitlines(keepends=True) if line not in LEGACY_LINES]
-            write_record(new, f"# {name}\n\n" + "".join(kept).lstrip("\n"), rollback)
-            retired.parent.mkdir(mode=0o700, exist_ok=True)
-        bind(common, stored, rollback, retire=LEGACY)
-        rollback.pop_all()
-
-    at_old, at_retired = shlex.quote(str(old)), shlex.quote(str(retired))
-    checks = [f"test \"$(git config --local --get-regexp {shlex.quote(BINDING)})\" = '{KEY.lower()} {stored}'"]
-    undo = [f"git config --local {key} {value}" for key, value in zip(LEGACY, (name, stored))]
-    if identity is None:
-        undo.append(f"git config --local --unset-all {KEY}")
-    if moves:
-        # The old route works until the binding changes. After that, whoever still writes to its path has to fail.
-        old.rename(retired)
-        rest = ", ".join(sorted(path.name for path in retired.iterdir() if path.name not in (RECORD, marker.name))) or "it"
-        checks += [f"test ! -e {at_old}", f"test ! -L {at_old}", f"test ! -L {at_retired}",
-                   f"test -f {at_retired}/{RECORD}", f'test "$(cat {at_retired}/{marker.name})" = {stored}']
-        undo.append(f"mv {at_retired} {at_old}")
-        notice = (f"Transferred {name}. Crew reads only {new / RECORD} now, so check what it still says.\n"
-                  f"The old record is whole in {retired}. Move what still applies in {rest} to the project's KB note.\n"
-                  f"To undo, run this in the repository. Undo every other clone too before you move {new} away "
-                  "and install the crew that reads the old record")
-    else:
-        notice = (f"Transferred the binding of this clone. {new} and {retired} were already in place and did not change.\n"
-                  "To undo, run this in the repository")
-    print(notice + ":\n  " + " &&\n  ".join(checks + undo), file=sys.stderr)
-    return new
-
-
-def project(common, default, write, options):
-    values = binding()
-    identity = single(values, KEY, PROJECT_ID)
-    if values.keys() - {KEY.lower()}:
-        if options.transfer:
-            return transfer(common, values, identity)
-        raise ValueError(f"crew.project still binds this repository, see Transfer in {SKILL}/project.md")
-    if options.transfer:
-        raise ValueError("no crew.project binding to transfer here")
+def project(default, write, options):
+    identity = binding()
     bound = identity is not None
     if not bound and not write:
         raise Missing(f"no local {KEY}")
     if bound and options.reconnect not in (None, identity):
         raise ValueError(f"repository already bound to {identity}, run crew init without an ID")
 
-    folder = crew_folder("projects") / (identity or options.reconnect or uuid4().hex)
+    folder = records() / (identity or options.reconnect or uuid4().hex)
     record = folder / RECORD
-    if recorded(folder):
+    if present(folder, stat.S_ISDIR) and present(record, stat.S_ISREG):
         if options.name not in (None, title(record)):
             raise ValueError(f"{record} already names this project, change its heading instead")
         text = None
@@ -211,7 +121,7 @@ def project(common, default, write, options):
             if text:
                 write_record(folder, text, rollback)
             if not bound:
-                bind(common, folder.name, rollback)
+                git("config", "--local", KEY, folder.name)
             rollback.pop_all()
     return folder
 
@@ -221,9 +131,9 @@ def new_name(given, default, bound=False):
     if not name or not name.isprintable():
         raise ValueError("no usable project name here, use --name NAME")
     # A clone does not carry the ID, so a plain init in one could split its project in two.
-    others = crew_folder("projects").glob(f"*/{RECORD}")
+    others = records().glob(f"*/{RECORD}")
     for record in others if given is None and not bound else ():
-        if name in (record.parent.name, title(record)):
+        if name == title(record):
             raise ValueError(f"{record.parent} already records {name}, use --reconnect ID in a clone of that project "
                              "or --name NAME for another project, also with the same name")
     return name
@@ -236,19 +146,18 @@ def title(record):
 def main(command, args, use_checkout):
     write = command == "init"
     parser = argparse.ArgumentParser(prog=f"crew {command}", allow_abbrev=False)
-    parser.set_defaults(name=None, reconnect=None, transfer=False)
+    parser.set_defaults(name=None, reconnect=None)
     if write:
         group = parser.add_mutually_exclusive_group()
         group.add_argument("--name", metavar="NAME", help="display name of a new project")
         group.add_argument("--reconnect", metavar="ID", help="bind a verified clone to its recorded project")
-        group.add_argument("--transfer", action="store_true", help="carry a crew.project binding to the shared ID")
     options = parser.parse_args(args)
     try:
         if options.reconnect is not None and not PROJECT_ID.fullmatch(options.reconnect):
             raise ValueError(f"{options.reconnect!r} is not a project ID, 32 lowercase hexadecimal digits")
         repo = discover()
         if repo is None:
-            if options.reconnect or options.transfer:
+            if options.reconnect:
                 raise ValueError("no Git repository here")
             if not write:
                 raise Missing("no Git repository")
@@ -265,7 +174,7 @@ def main(command, args, use_checkout):
         try:
             if write:
                 fcntl.flock(fd, fcntl.LOCK_EX)
-            print(project(common, default, write, options))
+            print(project(default, write, options))
         finally:
             os.close(fd)
     except Missing as error:
