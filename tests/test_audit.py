@@ -6,10 +6,10 @@ import unittest
 from pathlib import Path
 
 
-SCAN = Path(__file__).resolve().parents[1] / ".agents/skills/trellis-audit/scripts/trellis_scan.py"
+SCAN = Path(__file__).resolve().parents[1] / ".agents/skills/audit/scripts/scan.py"
 
 
-class TrellisScanTest(unittest.TestCase):
+class AuditTest(unittest.TestCase):
     def setUp(self):
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
@@ -24,9 +24,9 @@ class TrellisScanTest(unittest.TestCase):
         return path
 
     def scan(self, *args):
-        json_path = self.scratch / "audit.json"
-        md_path = self.scratch / "audit.md"
-        subprocess.run([sys.executable, SCAN, "--repo", self.repo, "--target", "pkg", *args,
+        out = Path(tempfile.mkdtemp(dir=self.scratch))
+        json_path, md_path = out / "scan.json", out / "scan.md"
+        subprocess.run([sys.executable, "-EsB", SCAN, "--repo", self.repo, "--target", "pkg", *args,
                         "--json-out", json_path, "--md-out", md_path], check=True)
         self.markdown = md_path.read_text()
         return json.loads(json_path.read_text())
@@ -41,11 +41,12 @@ class TrellisScanTest(unittest.TestCase):
                    "    print(note.startswith('(not read:'))  # ty: ignore[bad-argument]\n"
                    "text = '# noqa # type: ignore'  # pyright: ignore\n").chmod(0o755)
         self.write("pkg/bin/sh", "#!/bin/sh\n")
-        report = self.scan("--max-lines", "5")
+        result = self.scan("--max-lines", "5")
+        report = result["python"]
         self.assertEqual(report["modules"]["files"], 4)
         self.assertEqual(report["modules"]["over_ceiling"], [{"file": "pkg/big.py", "lines": 6}])
         self.assertEqual([r["lines"] for r in report["modules"]["near_ceiling"]], [5, 4])
-        self.assertEqual(report["single_file_dirs"], ["pkg/one/near.py"])
+        self.assertEqual(result["single_file_dirs"], ["pkg/one/near.py"])
         self.assertEqual(report["tools"]["files"], 1)
         self.assertEqual(report["tools"]["loc"], 6)
         self.assertEqual(report["tools"]["noqa"], 1)
@@ -67,7 +68,7 @@ class TrellisScanTest(unittest.TestCase):
         self.write("pkg/f.py", "from . import e\n")
         self.write("pkg/g.py", "import typing as t\nif not t.TYPE_CHECKING:\n    from . import h\n")
         self.write("pkg/h.py", "from . import g\n")
-        report = self.scan()
+        report = self.scan()["python"]
         self.assertEqual(report["packages"], ["pkg", "pkg/nested"])
         self.assertEqual(report["top_level_cycles"], [["pkg/a.py", "pkg/nested/b.py"], ["pkg/g.py", "pkg/h.py"]])
         self.assertEqual(report["deferred_cycles"], [["pkg/c.py", "pkg/d.py"], ["pkg/e.py", "pkg/f.py"]])
@@ -84,13 +85,15 @@ class TrellisScanTest(unittest.TestCase):
         self.write("tests/test_shared.py", "from project_lib import unused\n")
         self.write("scripts/tool", "#!/usr/bin/python3\nfrom project_lib import unused\n")
         (self.repo / "pkg/__init__.py").unlink()
-        report = self.scan("--tests", "tests", "--extra-scan", "scripts")
+        report = self.scan("--tests", "tests", "--extra-scan", "scripts",
+                           "--entrypoint", "pkg/project_lib/steps/one.py",
+                           "--entrypoint", "pkg/project_lib/steps/two.py")["python"]
         leaks = {item["file"]: item for item in report["entrypoint_reachability"]}
         unused = leaks["pkg/project_lib/unused.py"]
         self.assertEqual(unused["entrypoints"], [])
         self.assertEqual(unused["other_callers"], ["scripts/tool"])
         self.assertEqual(unused["test_callers"], ["tests/test_shared.py"])
-        self.assertEqual(leaks["pkg/project_lib/utility.py"]["entrypoints"], ["steps/one"])
+        self.assertEqual(leaks["pkg/project_lib/utility.py"]["entrypoints"], ["pkg/project_lib/steps/one.py"])
         self.assertNotIn("pkg/project_lib/common.py", leaks)
         self.assertEqual(len(report["duplicate_basenames"]["stage_check"]), 2)
         self.assertEqual(len(report["twin_stems"]["stagecheck"]), 3)
@@ -123,13 +126,14 @@ class TrellisScanTest(unittest.TestCase):
     def test_strict_ty_override_coverage(self):
         self.write("pkg/main.py", "")
         self.write("pkg/sub/util.py", "")
-        self.assertEqual(self.scan()["strict_ty"]["total"], 3)
+        self.assertIsNone(self.scan()["python"]["strict_ty"])
         self.write("pyproject.toml", "[project]\nname='pkg'\n")
-        self.assertEqual(self.scan()["strict_ty"]["covered"], [])
+        self.assertIsNone(self.scan()["python"]["strict_ty"])
         self.write("pyproject.toml", "[[tool.ty.overrides]]\ninclude=['pkg/**/*.py']\nexclude=['pkg/__init__.py']\n"
                    "[tool.ty.overrides.rules]\nredundant-cast='error'\n"
                    "[[tool.ty.overrides]]\ninclude=['pkg/sub/**']\n[tool.ty.overrides.rules]\nredundant-cast='ignore'\n")
-        self.assertEqual(self.scan()["strict_ty"]["covered"], ["pkg/main.py"])
+        self.assertEqual(self.scan()["python"]["strict_ty"]["covered"], ["pkg/main.py"])
+        self.assertIsNone(self.scan("--exclude", "pyproject.toml")["python"]["strict_ty"])
 
     def test_excludes_apply_to_every_input_and_test_helper_search(self):
         self.write("pkg/vendor/bad.py", "syntax error!\n")
@@ -141,19 +145,81 @@ class TrellisScanTest(unittest.TestCase):
         self.write("tests/old/test_legacy.py", "from tests import orphan\n")
         report = self.scan("--tests", "tests", "--extra-scan", "tests_more", "--extra-scan", "pkg/vendor",
                            "--exclude", "pkg/vendor", "--exclude", "tests/old/**")
-        self.assertEqual(report["tests"]["orphan_helper_candidates"], ["tests/orphan.py"])
-        self.assertEqual(report["tests"]["files"], 2)
-        self.assertEqual(report["modules"]["files"], 2)
-        self.assertEqual(report["parse_errors"], [])
-        self.assertEqual(report["unused_public_symbol_candidates"], [])
+        self.assertEqual(report["python"]["orphan_helper_candidates"], ["tests/orphan.py"])
+        self.assertEqual(len(report["tests"]), 2)
+        self.assertEqual(report["python"]["modules"]["files"], 2)
+        self.assertEqual(report["python"]["parse_errors"], [])
+        self.assertEqual(report["python"]["unused_public_symbol_candidates"], [])
         self.assertEqual(report["broken_md_links"], [])
+
+    def test_entrypoints_are_explicit_and_target_can_be_a_file(self):
+        self.write("pkg/steps/start.py", "raise RuntimeError('do not run')\n")
+        result = self.scan()
+        self.assertIsNone(result["python"]["entrypoint_reachability"])
+        self.assertNotIn("ceiling", self.markdown)
+        self.assertNotIn("LOC", self.markdown)
+        single = self.scan("--target", "pkg/steps/start.py", "--entrypoint", "pkg/steps/start.py")
+        self.assertEqual(single["inventory"], {".py": ["pkg/steps/start.py"]})
+        self.assertEqual(single["python"]["entrypoint_reachability"], [])
+
+    def test_whole_non_python_repo_and_overlapping_tests(self):
+        (self.repo / "pkg/__init__.py").unlink()
+        self.write("api/src/main.blood", "fn main() {}\n")
+        self.write("web/app.ts", "const x = process.env.APP_MODE\n")
+        self.write("test/main.rs", "// regression\n")
+        self.write("check", "#!/bin/sh\nexit 0\n")
+        self.write("README.md", "[missing](api/gone.md)\n")
+        self.write("assets/logo", "a\0b")
+        self.write("node_modules/tool.js", "ignored")
+        self.write("pyproject.toml", "[invalid")
+        self.write("vendor/other.rb", "ignored")
+        (self.repo / "loop").symlink_to(self.repo)
+        out = self.scratch / "scan.json"
+        result = subprocess.run([sys.executable, "-EsB", SCAN, "--repo", self.repo, "--tests", "test",
+                                 "--env-prefix", "APP_", "--exclude", "vendor", "--json-out", out],
+                                capture_output=True, text=True, check=True)
+        report = json.loads(out.read_text())
+        self.assertIsNone(report["python"])
+        self.assertEqual(report["file_count"], 7)
+        self.assertEqual(report["tests"], ["test/main.rs"])
+        self.assertEqual(report["skipped"], {"assets/logo": "binary"})
+        self.assertEqual(report["inventory"][".blood"], ["api/src/main.blood"])
+        self.assertEqual(report["inventory"]["script"], ["check"])
+        self.assertEqual(report["env_drift"]["undeclared"], ["APP_MODE"])
+        self.assertEqual(report["broken_md_links"][0]["path"], "api/gone.md")
+        self.assertIn("web/app.ts", result.stdout)
+        self.assertNotIn("Strict ty", result.stdout)
+
+    def test_mixed_target_and_external_callers_stay_distinct(self):
+        self.write("pkg/lib.rs", "fn run() {}\n")
+        self.write("pkg/config.env", "APP_KEY=secret-value\n")
+        self.write("tools/outside.js", "retired_name()")
+        self.write("tests/scenario.ts", "test()")
+        self.write("pkg/large.dat", "a" * (2**21 + 1))
+        report = self.scan("--tests", "tests", "--extra-scan", "tools", "--legacy-pattern", "retired_")
+        self.assertEqual(report["file_count"], 4)
+        self.assertEqual(report["python"]["modules"]["files"], 1)
+        self.assertEqual(report["tests"], ["tests/scenario.ts"])
+        self.assertEqual(report["callers"], ["tools/outside.js"])
+        self.assertEqual(report["skipped"]["pkg/large.dat"], "too large")
+        self.assertNotIn("secret-value", json.dumps(report))
+        self.assertEqual(report["legacy"], [])
+
+    def test_report_does_not_replace_an_existing_file(self):
+        source = self.write("pkg/live.py", "live")
+        out = self.scratch / "scratch.md"
+        out.hardlink_to(source)
+        result = subprocess.run([sys.executable, "-EsB", SCAN, "--repo", self.repo, "--md-out", out],
+                                capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(source.read_text(), "live")
 
     def test_reports_preserve_tracked_files_and_allow_ignored_scratch(self):
         subprocess.run(["git", "init", "-q", self.repo], check=True)
         source = self.write("pkg/config.json", "{}\n")
         self.write(".gitignore", "*.json\n")
         subprocess.run(["git", "-C", self.repo, "add", "-f", source], check=True)
-        cmd = [sys.executable, SCAN, "--repo", self.repo, "--target", "pkg", "--json-out"]
+        cmd = [sys.executable, "-EsB", SCAN, "--repo", self.repo, "--target", "pkg", "--json-out"]
         blocked = subprocess.run([*cmd, source], capture_output=True)
         self.assertNotEqual(blocked.returncode, 0)
         self.assertEqual(source.read_text(), "{}\n")

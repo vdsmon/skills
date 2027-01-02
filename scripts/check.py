@@ -10,7 +10,7 @@ HOST_SYNTAX = re.compile(r"(?:^|\s)!`[^`]+`|^```!|\$\{?CLAUDE_(?:SKILL_DIR|PLUGI
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
 ENTRY_LIMIT = 3500
 # Ratchets, a little above the size of the day. Raise one when the growth is worth it, lower it after a prune.
-SIZE_LIMITS = {"Markdown instructions": 189_500, "test code": 126_100}
+SIZE_LIMITS = {"Markdown instructions": 186_100, "test code": 130_100}
 
 
 def prose(path):

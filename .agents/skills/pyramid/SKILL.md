@@ -1,7 +1,7 @@
 ---
 name: pyramid
 disable-model-invocation: true
-description: Asks one question of a diff or a small change. Can anything here move up the Trellis pyramid, so the next person relies less on memory or manual judgment? Any single step counts.
+description: Asks one question of a diff or a small change. Can anything here move up the pyramid, so the next person relies less on memory or manual judgment? Any single step counts.
 argument-hint: "[diff, commit range, file or rule; the current change by default]"
 ---
 
@@ -29,4 +29,4 @@ Then look at the instruction it replaces. Delete it when the new layer covers al
 - When someone only asks the question, answer it and change nothing.
 - When nothing qualifies, say so in one line and carry on. That is a normal answer and never holds up the change.
 
-Stay on this change. For a whole subsystem or repository, suggest a [Trellis audit](../trellis-audit/SKILL.md).
+Stay on this change. For a whole subsystem or repository, suggest [/audit](../audit/SKILL.md).

@@ -40,7 +40,7 @@ A sweep also reaches past the repository, so:
 
 Each removal can orphan something else, so hunt again. Stop when a full pass finds nothing new that is sure. Do not promote a leaning item to sure in order to finish.
 
-When the problem is the design and not dead weight, leave it and name it. [Trellis audit](../trellis-audit/SKILL.md) finds those and changes nothing.
+Leave design problems for [/audit](../audit/SKILL.md), which diagnoses them without changing the project.
 
 ## 4. Report
 
