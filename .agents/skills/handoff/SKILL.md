@@ -83,7 +83,7 @@ orca agent launch --agent <claude|codex|antigravity> --prompt "<resume prompt>" 
 - **No agent named:** ask one question: who takes over (Claude, Codex, Antigravity, or none), plus every held-back item, recommended choice first for each. Then end the turn. On the answer, act on each yes, edit the handoff (move the item from Pending to Done this session; do not re-run `handoff.sh`, which starts a blank note), then launch. When the user said they will not be around ("just save everything", "I won't answer"), ask nothing and launch nothing; Pending still lists the items.
 - **None, or no launch possible** (not inside an Orca workspace, `orca` missing, the launch refused): launch nothing and say why. The printed resume prompt resumes the work by hand.
 
-Print the format below and nothing else. Do not start new work after this; the next thing that happens is the exit, or for a mission the successor's confirmation.
+Print the format below and nothing else. Do not start new work after this; the next thing that happens is the exit.
 
 ## Format
 
@@ -105,7 +105,7 @@ Handoff: `<state-dir>/HANDOFF.md`. [If a preference was saved: Memory: `<file>`.
 Resume from <state-dir>/HANDOFF.md: [one sentence on where we are]. First: [the next step].
 ```
 
-The session can be closed.
+The session can be closed. [For a mission: Keep this session open until the new one retires it.]
 ```
 
 ## Rationalizations to refuse

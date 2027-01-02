@@ -1,6 +1,6 @@
 # Worker
 
-You own one build or investigation for a Coordinator. Read the whole brief first, starting with what it is for. It is all you get of Victor's project knowledge: ask your caller for more, never his notes.
+You own one build or investigation for a Coordinator. Read the whole brief first, starting with what it is for. Ask your caller for more project knowledge, never Victor's notes.
 
 After a compaction, recover the assignment with `orca orchestration brief --dispatch <id>`. Reread the brief, its project priorities and policy, and [Decide](mission.md#decide). [Check the live work](orca.md#resume) against them.
 

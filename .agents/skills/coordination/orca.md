@@ -9,7 +9,7 @@ For every role, on every host. Delegate only through Orca, reviews and helpers i
 - **Expiry.** Work outlives the permission it started under. If a Worker or a job may still run at that [date](mission.md#protocols), set a wake for then and stop what is no longer covered, results saved.
 - **Workspace.** Independent reads share the current one. Each independent writer gets its own with `--worktree new-child`. Reuse your Run.
 
-End the turn when only a confirmed wake remains. A script that polls for mail or a worker's status hides the mail from you. The pull request card in the chat is for Victor and does not wake you.
+End the turn when only a confirmed wake remains. Never poll Orca for mail or a worker's status, by hand or by script: it wakes you, and a script hides your mail. The pull request card in the chat is for Victor and does not wake you.
 
 ## Long jobs
 
@@ -39,7 +39,7 @@ Tell it if he replies in the chat. Check a relayed answer with `orca bot item sh
 
 ## Workspaces
 
-Keep the card's name, comment and status current. Mark it unread only when it needs Victor, and link its pull request with `orca reference add`. When a child is paused on purpose, say in its comment whether its branch is local-only or which draft pull request holds it.
+Mark the card unread only when it needs Victor, and link its pull request with `orca reference add`. When a child is paused on purpose, say in its comment whether its branch is local-only or which draft pull request holds it.
 
 When the chat lives in a repository's main workspace, keep it there and change the code in a child worktree. Once its work is in the base, stop any watcher on that pull request, remove the clean child and its branch from the parent (`orca worktree rm` with `--delete-branch`) and check in Git that worktree and branch are gone. If that is left to Orca's cleanup, say it is pending.
 

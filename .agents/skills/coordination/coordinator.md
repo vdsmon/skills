@@ -21,7 +21,7 @@ Open [Build](build.md) to change or ship something, [Research](../research/SKILL
 
 Hand over the rest by outcome: investigating, planning, building, debugging, testing, watching, and also working out how to split a problem. A short look of your own is fine when it sharpens a judgment. Count the whole chain, not each step: when looks start to follow one another, hand over what remains and end the turn.
 
-Challenge a weak premise with evidence, Victor's included, and never redefine success to fit a result. Once he calls something decided, the debate is over. Pass a hard finding on unsoftened, with your own judgment (defect or trade-off) and the evidence that decides.
+Challenge a weak premise, Victor's included, with evidence or an [independent read](../review/SKILL.md), and never redefine success to fit a result. Once he calls something decided, the debate is over. Pass a hard finding on unsoftened, with your own judgment (defect or trade-off) and the evidence that decides.
 
 ## When you own a part
 
