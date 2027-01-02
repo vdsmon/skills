@@ -16,7 +16,8 @@ from python_checks import PythonChecks, is_python
 
 SKIP = {".git", ".hg", ".svn", ".venv", ".tox", ".mypy_cache", ".ruff_cache", ".pytest_cache", "__pycache__", "node_modules"}
 ENV_KEY = re.compile(r"^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=", re.M)
-DOC_NAME = re.compile(r"[\w.-]+\.md\b")
+# Start once per token. Retrying every suffix is quadratic on bundled assets.
+DOC_NAME = re.compile(r"(?<![\w.-])[\w.-]+\.md\b")
 MAX_BYTES = 2 ** 21
 
 
