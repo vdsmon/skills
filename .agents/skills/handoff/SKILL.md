@@ -52,7 +52,7 @@ Follow **Save and tidy** in the audit reference now. Capture background results 
 
 ### 3. Write the handoff and save any working preferences
 
-Pick the state dir: the mission's folder when this session coordinates one; else the repository's own state directory when it has one (`.flow/`, `.sweep/`, a notes directory the project uses); else, inside a repository, `$(git rev-parse --absolute-git-dir)/handoff`, which survives a reboot and is never committed; outside one, use a durable task directory outside agent memory. Never the session scratch or temp directory: the next session cannot see it, and a reboot deletes it.
+Pick the state dir: the folder of the mission record or brief when this session coordinates; else the repository's own state directory when it has one (`.flow/`, `.sweep/`, a notes directory the project uses); else, inside a repository, `$(git rev-parse --absolute-git-dir)/handoff`, which survives a reboot and is never committed; outside one, use a durable task directory outside agent memory. Never the session scratch or temp directory: the next session cannot see it, and a reboot deletes it.
 
 ```bash
 bash "<skill-base-dir>/scripts/handoff.sh" <state-dir>

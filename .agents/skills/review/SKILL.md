@@ -5,8 +5,6 @@ description: Gets an independent read from a model family that wrote none of the
 
 # Independent review
 
-A review needs no role and no mission.
-
 ## Ask for a read
 
 Run `"<skill-base-dir>/scripts/review.sh" <kind> ...` from your Orca workspace, where `<skill-base-dir>` is the folder of this file:
@@ -26,7 +24,7 @@ Check [usage and workspace](../coordination/orca.md#dispatch) first. The command
 - **A refusal at the read limit:** follow the [stop rule](#weigh-the-findings).
 - **Any other error:** inspect the receipt and dispatch before retrying.
 
-To read a plan or diff again, keep the same output directory. The command matches answered plans by principle and diffs by commits. It gives the next reader the last answer and, when separable, the edits since then.
+To read a plan or diff again, keep the same output directory. The command matches plans by principle and diffs by commits, adjacent ones only for the same purpose. It gives the next reader the last answer and any separable edits since.
 
 A review belongs to the harness session that started it, which `collect` recognizes without a flag. A successor after a handoff, or a fork that carries the work on, takes it over by adding `--from self`, the address where Orca wakes it. The review changes hands once such a command starts another reader. A shell that names no session has to pass `--from` every time, also to start.
 
@@ -36,7 +34,7 @@ Only a family that shaped none of the work, whatever the quota. The command excl
 
 `REVIEW_MODEL` sets the model Codex reads with, `REVIEW_CLAUDE_MODEL` and `REVIEW_ANTIGRAVITY_MODEL` do the same for theirs, and `REVIEW_<AGENT>_EFFORT` sets the effort. None of them picks the family. Repeat the same overrides on `collect`, which may start a fallback.
 
-When Victor names the reader's model, set that agent's variable and exclude both other families, so nothing else reads in its place: `REVIEW_MODEL=<gpt model id>` with `--exclude claude --exclude gemini`. A named model never becomes independent of its own family's work. Exit 3 then means the named model cannot give this read. Pass on the reason it printed, so that Victor can choose another, through your caller if you have one.
+When Victor names the reader's model, set that agent's variable and exclude both other families, so nothing else reads: `REVIEW_MODEL=<gpt model id>` with `--exclude claude --exclude gemini`. A named model never becomes independent of its own family's work. Exit 3 then means the named model cannot give this read. Pass on the reason it printed, so that Victor can choose another, through your caller if you have one.
 
 ## Before a change lands
 

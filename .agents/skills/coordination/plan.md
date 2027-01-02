@@ -67,7 +67,7 @@ Resolve questions as they arise, but keep the plan out of the conversation until
 
 ## Cut the briefs
 
-Run `python3 "<skill-base-dir>/scripts/cut_briefs.py" <plan.md> <mission folder>/briefs`. It writes one [brief](delegation.md#briefs) per `(worker)` item, or says why it cannot. The cutter omits `Decisions`. Put what matters in the item or `Every brief`. Point each Worker at its brief and this skill. A part that needs a plan of its own is not an item here: it goes to [another Coordinator](delegation.md#briefs). If the plan was wrong, correct it, keep the item numbers and cut again before the item goes back to its Worker.
+Run `python3 "<skill-base-dir>/scripts/cut_briefs.py" <plan.md>`. It writes one [brief](delegation.md#briefs) per `(worker)` item into `briefs/` beside the plan, or says why it cannot. The cutter omits `Decisions`. Put what matters in the item or `Every brief`. Point each Worker at its brief and this skill. A part that needs a plan of its own is not an item here: it goes to [another Coordinator](delegation.md#briefs). If the plan was wrong, correct it, keep the item numbers and cut again before the item goes back to its Worker.
 
 ## Close
 

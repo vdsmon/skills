@@ -209,6 +209,8 @@ git -C c checkout -q one; seen=$(git -C c rev-parse one); commit c one-c claude
 check "new commits alone still count" 'read_is 3 one "$seen"'
 seen=$(git -C c rev-parse one); commit c one-d claude
 check "no fourth diff read" 'refused "Three reads" diff counted.md c "$seen" one rounds'
+echo "Another purpose" > counted.md
+check "the next change on top starts at read 1" 'read_is 1 one "$seen"'
 
 echo "--- whose review it is, and where its wakes go"
 # begin <codex outcome> [<name>]: the session "first" starts a review that codex reads and claude can take on.

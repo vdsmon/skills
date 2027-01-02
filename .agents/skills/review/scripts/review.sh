@@ -158,23 +158,28 @@ commit_marks() { # <repo> <git log arguments...>
 }
 
 # Sets read_count and previous from answered reads alone. A plan's change is its principle. A diff's is
-# its commits: an earlier read is of the same change when it covered one of them, or the commit this one starts from,
-# as in rounds that each read only the new commits.
+# its commits: an earlier read is of the same change when it covered one of them, or, for the same purpose, the commit
+# this one starts from, as in rounds that each read only the new commits. With another purpose, that is the change that
+# landed before this one.
 count_reads() { # <folder>
-  local folder=$1 kind reads d i marks
+  local folder=$1 kind reads d i commits starts same
   read_count=0 previous=""
   kind=$(basename "$folder"); kind=${kind%%-*}
   reads=("$(dirname "$folder")/$kind"-*)
-  marks=$(cat "$folder/commits" "$folder/start" 2>/dev/null)
+  commits=$(cat "$folder/commits" 2>/dev/null)
+  starts=$(cat "$folder/start" 2>/dev/null)
   # Newest first, so a chain of rounds is followed back to its first.
   for ((i = ${#reads[@]} - 1; i >= 0; i--)); do
     d=${reads[i]}
     [ -s "$d/answer.md" ] || continue
+    same=$(cmp -s "$d/principle.md" "$folder/principle.md" && echo yes)
     if [ "$kind" = diff ]; then
-      grep -qxF "$marks" "$d/commits" 2>/dev/null || continue
-      marks="$marks"$'\n'$(cat "$d/commits" "$d/start")
+      grep -qxF "$commits" "$d/commits" 2>/dev/null ||
+        { [ "$same" ] && grep -qxF "$starts" "$d/commits" 2>/dev/null; } || continue
+      commits="$commits"$'\n'$(cat "$d/commits")
+      starts="$starts"$'\n'$(cat "$d/start")
     else
-      cmp -s "$d/principle.md" "$folder/principle.md" || continue
+      [ "$same" ] || continue
     fi
     [ -n "$previous" ] || previous=$d
     read_count=$((read_count + 1))

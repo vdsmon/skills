@@ -7,7 +7,7 @@ Keep the session by default, also across related missions. A compaction brings t
 ## Handing off
 
 1. Stop at a clean point. Bring the [mission record](../../coordination/mission.md#record) and the plan or notebook up to date, so that they stand alone.
-2. Write the handoff with the mission's folder as the state dir. Under **Pending** add what neither those files nor the live state shows:
+2. Write the handoff with the folder of that record as the state dir. Under **Pending** add what neither those files nor the live state shows:
    - **Open questions**, with their message IDs, and the next check.
    - **Waits that die with this session.** Each background command or timer still running and what it waits for, or that there are none. Say when a job itself runs here, because closing the session kills it.
    - **This session.** The harness and session ID when `role.py status` prints one (add `--agent <harness>` if it finds more than one), plus the Orca session ID and title of a chat or the terminal handle of a terminal agent.

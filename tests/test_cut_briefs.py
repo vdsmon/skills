@@ -107,10 +107,10 @@ class CutBriefs(unittest.TestCase):
         self.root = Path(tmp.name).resolve()
         self.out = self.root / "briefs"
 
-    def cut(self, text, plan="plan.md", out=None):
+    def cut(self, text, plan="plan.md"):
         path = self.root / plan
         path.write_text(text, encoding="utf-8")
-        run = subprocess.run([sys.executable, "-I", CUT, path, out or self.out], capture_output=True, text=True)
+        run = subprocess.run([sys.executable, "-I", CUT, path], capture_output=True, text=True)
         self.assertEqual(path.read_text(encoding="utf-8"), text, "the plan was written to")
         return run
 
@@ -206,10 +206,12 @@ class CutBriefs(unittest.TestCase):
                 self.assertEqual(run.stderr.count("\n"), 2, run.stderr)
                 self.assertIn(reason, run.stderr)
 
-    def test_never_overwrites_the_plan(self):
-        run = self.cut(PLAN, plan="work-item-1.md", out=self.root)
-        self.assertEqual(run.returncode, 1)
-        self.assertIn("would overwrite the plan", run.stderr)
+    def test_a_delegated_plan_leaves_the_briefs_of_the_mission_alone(self):
+        self.cut(PLAN)
+        (self.root / "part").mkdir()
+        self.cut(PLAN.replace("Heater", "Switch"), plan="part/plan.md")
+        self.assertEqual((self.out / "work-item-1.md").read_text(), BRIEF_1)
+        self.assertIn("Switch", (self.root / "part/briefs/work-item-1.md").read_text())
 
     def test_guide_template_cuts(self):
         template = re.search(r"^```\n(# <name>.*?)^```$", GUIDE.read_text(), re.M | re.S)[1]

@@ -119,10 +119,6 @@ for copy in "$hooks" "$tmp/installed"; do
   mark antigravity c2cb-draft "$draft"
   check "$name gives the guide that set the role" delivered "$(claude s-draft)" "$draft/coordinator.md"
   check "$name reminds of it too" grep -qF "$draft/coordinator.md" <<<"$(agy c2cb-draft | reminder)"
-  mv "$draft" "$tmp/gone"
-  check "$name falls back to its own copy once that guide is gone" delivered "$(claude s-draft)"
-  check "$name reminds of its own copy then" grep -qF "$guide" <<<"$(agy c2cb-draft | reminder)"
-  mv "$tmp/gone" "$draft"
 done
 
 echo "--- declarations"

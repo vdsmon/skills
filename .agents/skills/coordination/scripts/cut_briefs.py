@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Cut one brief per worker work item out of a plan file.
 
-Usage: cut_briefs.py <plan.md> <out-dir>
+Usage: cut_briefs.py <plan.md>
 
 Each brief is the plan's own lines, in this order: the item's For field, the
 ## What this is for section when the plan has one, the ## Principle section, the
 item's heading and the rest of its body, the ## The ladder section, then the
 ## Every brief section. Nothing is re-rendered. Briefs land in
-<out-dir>/work-item-<n>.md; stale work-item-*.md files there are removed, so the
-dir always matches the plan.
+briefs/work-item-<n>.md beside the plan, so that two plans never share a folder.
+Stale work-item-*.md files there are removed, so it always matches the plan.
 
 Exits 0 when it wrote briefs or when the plan has no worker item (it says so),
 1 on a plan it cannot cut (it names every reason and writes nothing), 2 on bad usage.
@@ -179,10 +179,11 @@ def cut(plan_text):
 
 
 def main(argv):
-    if len(argv) != 3:
-        print("usage: cut_briefs.py <plan.md> <out-dir>", file=sys.stderr)
+    if len(argv) != 2:
+        print("usage: cut_briefs.py <plan.md>", file=sys.stderr)
         return 2
-    plan, out = Path(argv[1]).resolve(), Path(argv[2]).resolve()
+    plan = Path(argv[1]).resolve()
+    out = plan.parent / "briefs"
     try:
         briefs = cut(plan.read_text(encoding="utf-8"))
     except OSError as e:
@@ -194,12 +195,9 @@ def main(argv):
         print("cut_briefs: no brief written", file=sys.stderr)
         return 1
     targets = {out / f"work-item-{n}.md": text for n, text in briefs}
-    if plan in targets:
-        print(f"cut_briefs: a brief would overwrite the plan {plan}; no brief written", file=sys.stderr)
-        return 1
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("work-item-*.md"):
-        if old not in targets and old != plan:
+        if old not in targets:
             old.unlink()
     if not briefs:
         print(f"no worker item in {plan}; no brief written")
