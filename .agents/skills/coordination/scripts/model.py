@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Resolve the newest model of each family and tier from Orca's live catalog, without launching one.
 
-  crew model                            every available tier, by family
-  crew model <family>                   one family: claude, gpt (codex) or gemini (antigravity)
-  crew model [<family>] <alias> [--id]  one tier, such as opus, astra or neon
+  model.py                            every available tier, by family
+  model.py <family>                   one family: claude, gpt (codex) or gemini (antigravity)
+  model.py [<family>] <alias> [--id]  one tier, such as opus, astra or neon
 
 Exit 1: the catalog has no such model. Exit 2: bad usage.
 """
@@ -87,7 +87,7 @@ def load_catalog():
         reason = response.get("error") or f"exit {rc}"
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as err:
         reason = err
-    print(f"crew model: Orca listed no models ({reason}); only GPT can resolve, from Codex's cache", file=sys.stderr)
+    print(f"model.py: Orca listed no models ({reason}); only GPT can resolve, from Codex's cache", file=sys.stderr)
     return codex_cache()
 
 
@@ -165,7 +165,7 @@ def main(args):
     if one_tier:
         model = resolve(*names)
         if not model:
-            print(f"crew model: no model found for {' '.join(names)}", file=sys.stderr)
+            print(f"model.py: no model found for {' '.join(names)}", file=sys.stderr)
             return 1
         print(model["id"] if flags else line(model))
         return 0
@@ -176,7 +176,7 @@ def main(args):
         if tiers:
             found[name] = tiers
     if not found:
-        print(f"crew model: no models found{' for ' + names[0] if names else ''}", file=sys.stderr)
+        print(f"model.py: no models found{' for ' + names[0] if names else ''}", file=sys.stderr)
         return 1
     for name, tiers in found.items():
         print(name)
