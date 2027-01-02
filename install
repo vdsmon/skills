@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install this checkout's skills, crew command and global hooks."""
+"""Install this checkout's skills and global hooks."""
 import copy
 import json
 import os
@@ -15,7 +15,10 @@ ROOT = Path(__file__).resolve().parent
 HOME = Path.home()
 SKILLS = ROOT / ".agents/skills"
 HOOKS = ROOT / "hooks"
-CODEX = HOME / ".codex/hooks.json"
+HOOK_LINKS = HOME / ".agents/hooks"
+# Codex reads an empty CODEX_HOME as unset too, so its app server finds this same home from the same environment.
+CODEX_HOME = Path(os.environ.get("CODEX_HOME") or HOME / ".codex")
+CODEX = CODEX_HOME / "hooks.json"
 
 
 def main_checkout():
@@ -25,37 +28,40 @@ def main_checkout():
         sys.exit(f"Run ./install from the main checkout at {main}.")
 
 
-def link_changes():
-    additions, removals = [], []
-    targets = {skill.parent.name: skill.parent for skill in sorted(SKILLS.glob("*/SKILL.md"))}
-    homes = [HOME / ".agents/skills", HOME / ".claude/skills", HOME / ".gemini/config/skills"]
-    for folder in dict.fromkeys(path.resolve() for path in homes):
-        for link in folder.iterdir() if folder.is_dir() else ():
-            if link.name not in targets and link.is_symlink() and link.readlink() == SKILLS / link.name:
-                removals.append(link)
-        additions.extend((folder / name, target) for name, target in targets.items())
-    additions.append((HOME / ".local/bin/crew", ROOT / "bin/crew"))
-    missing = []
-    for link, target in additions:
-        if link.is_symlink() and link.readlink() == target:
-            continue
-        if os.path.lexists(link):
-            sys.exit(f"Cannot link {link}: an existing entry owns that name.")
-        missing.append((link, target))
-    return missing, removals
+def declarations():
+    """Each agent's hooks, whose commands run the installed links, and the checkout script behind each link."""
+    scripts = {}
 
-
-def fragment(agent):
     def expand(entry):
         if "command" in entry:
-            relative = Path(entry["command"])
-            script = (ROOT / relative).resolve()
-            if relative.is_absolute() or HOOKS not in script.parents or not script.is_file():
-                sys.exit(f"{agent}.json must name a checkout hook script, got {relative}")
-            entry["command"] = shlex.quote(str(script))
+            script = ROOT / entry["command"]
+            if script.parent != HOOKS or not script.is_file():
+                sys.exit(f"A declaration in {HOOKS} must name a script in hooks/, got {entry['command']}")
+            scripts[script.name] = script
+            entry["command"] = shlex.quote(str(HOOK_LINKS / script.name))
         return entry
 
-    return json.loads((HOOKS / f"{agent}.json").read_text(), object_hook=expand)
+    hooks = {path.stem: json.loads(path.read_text(), object_hook=expand) for path in sorted(HOOKS.glob("*.json"))}
+    return hooks, scripts
+
+
+def link_changes(scripts):
+    skills = {skill.parent.name: skill.parent for skill in sorted(SKILLS.glob("*/SKILL.md"))}
+    homes = [HOME / ".agents/skills", HOME / ".claude/skills", HOME / ".gemini/config/skills"]
+    places = [(folder, SKILLS, skills) for folder in dict.fromkeys(path.resolve() for path in homes)]
+    missing, retired = [], []
+    for folder, source, targets in [*places, (HOOK_LINKS, HOOKS, scripts)]:
+        for link in folder.iterdir() if folder.is_dir() else ():
+            if link.name not in targets and link.is_symlink() and link.readlink() == source / link.name:
+                retired.append(link)
+        for name, target in targets.items():
+            link = folder / name
+            if link.is_symlink() and link.readlink() == target:
+                continue
+            if os.path.lexists(link):
+                sys.exit(f"Cannot link {link}: an existing entry owns that name.")
+            missing.append((link, target))
+    return missing, retired
 
 
 def owned_hook(hook):
@@ -69,38 +75,45 @@ def owned_hook(hook):
     if not argv:
         return False
     script = Path(argv[0])
+    if script.parent == HOOK_LINKS:
+        # The run for one Codex home removes a retired link that another home can still name.
+        if not os.path.lexists(script):
+            return True
+        if script.is_symlink():
+            script = script.readlink()
     return HOOKS in script.parents and ".." not in script.parts
 
 
 def split_entry(entry, fixed_positions=False):
-    """Return the foreign and crew parts, preserving the surrounding matcher."""
+    """Return the foreign part and this checkout's, preserving the surrounding matcher."""
     if "hooks" not in entry:
         return (None, entry) if owned_hook(entry) else (entry, None)
-    other, crew = [], []
+    other, own = [], []
     for handler in entry["hooks"]:
         if owned_hook(handler):
-            crew.append(handler)
+            own.append(handler)
         else:
-            if crew and fixed_positions:
-                sys.exit(f"Cannot remove a crew hook from {CODEX} without shifting a later hook in the same matcher group: {handler}")
+            if own and fixed_positions:
+                sys.exit(f"Cannot remove a hook of this checkout from {CODEX} without shifting a later hook in the same matcher group: {handler}")
             other.append(handler)
-    if not crew:
+    if not own:
         return entry, None
-    return ({**entry, "hooks": other} if other else None), {**entry, "hooks": crew}
+    return ({**entry, "hooks": other} if other else None), {**entry, "hooks": own}
 
 
 def read_config(path):
     return json.loads(path.read_text()) if path.exists() else {}
 
 
-def check_claude():
+def check_claude(desired):
     actual = {}
     for event, entries in read_config(HOME / ".claude/settings.json").get("hooks", {}).items():
-        owned = [crew for entry in entries if (crew := split_entry(entry)[1]) is not None]
+        owned = [own for entry in entries if (own := split_entry(entry)[1]) is not None]
         if owned:
             actual[event] = owned
-    if actual != fragment("claude")["hooks"]:
-        sys.exit("Claude's crew hooks differ. Run these commands in order:\n"
+    if actual != desired["hooks"]:
+        sys.exit(f"Claude's settings must hold exactly these hooks of this checkout:\n{json.dumps(desired['hooks'])}\n"
+                 "Run these commands in order:\n"
                  "  chezmoi apply ~/.claude/settings.json\n  orca agent hooks on\n  ./install")
 
 
@@ -161,9 +174,8 @@ def trust_codex(desired):
         for group in groups
         for hook in group["hooks"]
     )
-    env = {**os.environ, "CODEX_HOME": str(CODEX.parent)}
     with subprocess.Popen(["codex", "app-server", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          text=True, cwd=ROOT, env=env) as server:
+                          text=True, cwd=ROOT) as server:
         sequence = 0
 
         def send(message):
@@ -196,11 +208,11 @@ def trust_codex(desired):
                     if hook["trustStatus"] != "trusted":
                         pending.append(hook)
             if seen != expected:
-                sys.exit(f"Codex did not report the crew hooks installed in {CODEX}.")
+                sys.exit(f"Codex did not report this checkout's hooks installed in {CODEX}.")
             return pending
 
         try:
-            request("initialize", {"clientInfo": {"name": "crew-install", "version": "1"},
+            request("initialize", {"clientInfo": {"name": "skills-install", "version": "1"},
                                    "capabilities": {"experimentalApi": True}})
             send({"method": "initialized"})
             pending = untrusted()
@@ -209,7 +221,7 @@ def trust_codex(desired):
                     {"keyPath": "hooks.state." + json.dumps(h["key"]) + ".trusted_hash",
                      "value": h["currentHash"], "mergeStrategy": "replace"} for h in pending]})
                 if untrusted():
-                    sys.exit("Codex still reports untrusted crew hooks.")
+                    sys.exit("Codex still reports this checkout's hooks as untrusted.")
                 print(f"Trusted {len(pending)} Codex hook(s)")
         finally:
             server.terminate()
@@ -217,19 +229,24 @@ def trust_codex(desired):
 
 def install():
     main_checkout()
-    additions, removals = link_changes()
-    check_claude()
-    for link, target in additions:
+    if os.environ.get("CODEX_HOME") and not CODEX_HOME.is_dir():
+        sys.exit(f"CODEX_HOME is {CODEX_HOME}, which is not an existing folder.")
+    hooks, scripts = declarations()
+    missing, retired = link_changes(scripts)
+    print(f"Codex home: {CODEX_HOME}", flush=True)
+    # A session can call a hook at any moment, so a link exists before a configuration names it and goes only after
+    # none does.
+    for link, target in missing:
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(target)
         print(f"Linked {link} -> {target}")
-    for link in removals:
+    check_claude(hooks["claude"])
+    merge_config(CODEX, hooks["codex"], codex=True)
+    merge_config(HOME / ".gemini/config/hooks.json", hooks["antigravity"])
+    trust_codex(hooks["codex"])
+    for link in retired:
         link.unlink()
         print(f"Removed {link}")
-    codex = fragment("codex")
-    merge_config(CODEX, codex, codex=True)
-    merge_config(HOME / ".gemini/config/hooks.json", fragment("antigravity"))
-    trust_codex(codex)
 
 
 if __name__ == "__main__":
