@@ -10,8 +10,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
-import models
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".agents/skills/coordination/scripts"))
+import model
 
 
 def entry(agent, *ids, efforts=("low", "high")):
@@ -46,11 +46,11 @@ class Models(unittest.TestCase):
     def run_cli(self, *args):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
-            code = models.main(list(args))
+            code = model.main(list(args))
         return code, out.getvalue().strip(), err.getvalue()
 
     def newest(self, *names, catalog=CATALOG):
-        return (models.resolve(*names, catalog=catalog) or {}).get("id")
+        return (model.resolve(*names, catalog=catalog) or {}).get("id")
 
     def test_versions_compare_as_numbers(self):
         self.assertEqual(self.newest("opus"), "claude-opus-5-10")
@@ -68,17 +68,17 @@ class Models(unittest.TestCase):
     def test_family_and_agent_names(self):
         for name, agent in (("claude", "claude"), ("gpt", "codex"), ("codex", "codex"),
                             ("gemini", "antigravity"), ("antigravity", "antigravity")):
-            self.assertEqual(models.FAMILIES[models.family_of(name)][0], agent)
-        self.assertIsNone(models.family_of("mistral"))
-        self.assertEqual(models.resolve("codex", "sol", CATALOG), {
+            self.assertEqual(model.FAMILIES[model.family_of(name)][0], agent)
+        self.assertIsNone(model.family_of("mistral"))
+        self.assertEqual(model.resolve("codex", "sol", CATALOG), {
             "family": "gpt", "agent": "codex", "alias": "sol", "id": "gpt-6.2-sol", "efforts": ["low", "high"]})
-        self.assertIsNone(models.resolve("claude", "astra", CATALOG))
-        self.assertIsNone(models.resolve("luna", catalog=CATALOG))
+        self.assertIsNone(model.resolve("claude", "astra", CATALOG))
+        self.assertIsNone(model.resolve("luna", catalog=CATALOG))
 
     def test_model_agent_reads_the_maker_not_the_host(self):
         for name, agent in (("claude-opus-9-9", "claude"), ("fable", "claude"), ("gpt-6.2-astra", "codex"), ("sol", "codex"),
                             ("gemini-pro-orchestrator", "antigravity"), ("neon", "antigravity"), ("custom", None), ("", None)):
-            self.assertEqual(models.model_agent(name), agent, name)
+            self.assertEqual(model.model_agent(name), agent, name)
 
     def test_effort_is_clamped_to_what_the_model_lists(self):
         for efforts, preferred, wanted in (
@@ -86,17 +86,17 @@ class Models(unittest.TestCase):
             (["low", "medium", "high", "xhigh", "ultra"], "max", "xhigh"), (["max", "xhigh"], "high", "xhigh"),
             (["unheard-of", "low"], "high", "low"), ([], "high", ""),
         ):
-            self.assertEqual(models.choose_effort(efforts, preferred), wanted, (efforts, preferred))
+            self.assertEqual(model.choose_effort(efforts, preferred), wanted, (efforts, preferred))
 
     def test_choose_a_model_and_effort_to_launch(self):
-        self.assertEqual(models.choose("claude", "opus", "xhigh"), ("claude-opus-5-10", "high"))
-        self.assertEqual(models.choose("claude", "opus", "xhigh", effort="max"), ("claude-opus-5-10", "max"))
-        self.assertEqual(models.choose("antigravity", "neon", "max", "claude-opus-9-9"), ("claude-opus-9-9", "high"))
+        self.assertEqual(model.choose("claude", "opus", "xhigh"), ("claude-opus-5-10", "high"))
+        self.assertEqual(model.choose("claude", "opus", "xhigh", effort="max"), ("claude-opus-5-10", "max"))
+        self.assertEqual(model.choose("antigravity", "neon", "max", "claude-opus-9-9"), ("claude-opus-9-9", "high"))
         # Antigravity lists this ID, Claude does not: another agent's list says nothing about it.
-        self.assertEqual(models.choose("claude", "opus", "xhigh", "claude-opus-9-9"), ("claude-opus-9-9", "xhigh"))
-        self.assertEqual(models.choose("gpt", "luna", "high", effort="low"), ("", ""))
+        self.assertEqual(model.choose("claude", "opus", "xhigh", "claude-opus-9-9"), ("claude-opus-9-9", "xhigh"))
+        self.assertEqual(model.choose("gpt", "luna", "high", effort="low"), ("", ""))
         self.answer({"ok": True, "result": [entry("codex", "gpt-7-astra", efforts=())]})
-        self.assertEqual(models.choose("gpt", "astra", "max"), ("gpt-7-astra", ""))
+        self.assertEqual(model.choose("gpt", "astra", "max"), ("gpt-7-astra", ""))
 
     def test_one_tier(self):
         self.assertEqual(self.run_cli("opus")[:2], (0, "claude claude-opus-5-10 efforts: low, high"))
@@ -127,7 +127,7 @@ class Models(unittest.TestCase):
         self.assertEqual(self.run_cli("astra")[0], 1)
         for break_orca in (lambda: self.answer({"ok": False, "error": {"code": "selector_not_found"}}, 1), self.orca.unlink):
             break_orca()
-            clean = {k: v for k, v in os.environ.items() if k not in models.STALE_WORKSPACE_VARS}
+            clean = {k: v for k, v in os.environ.items() if k not in model.STALE_WORKSPACE_VARS}
             with patch.dict(os.environ, clean, clear=True):
                 code, text, err = self.run_cli("astra")
                 self.assertEqual((code, text), (0, "codex gpt-8-astra efforts: max"))

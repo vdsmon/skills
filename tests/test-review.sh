@@ -2,13 +2,16 @@
 # Review dispatch and collection against a fake Orca host.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-review="$here/../bin/review.sh"
 fail=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 
 tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/review-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp" || exit 1
+# As installed, through a link, and under a path that the shell has to quote.
+skills=$(cd "$here/../.agents/skills" && pwd)
+ln -s "$skills" "$tmp/linked skills"
+script="$tmp/linked skills/review/scripts/review.sh"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 export HOME="$tmp" GIT_CONFIG_NOSYSTEM=1 ORCA_CLI_COMMAND="$here/fixtures/review-orca.py"
 unset REVIEW_MODEL REVIEW_CLAUDE_MODEL REVIEW_ANTIGRAVITY_MODEL REVIEW_CODEX_EFFORT REVIEW_CLAUDE_EFFORT REVIEW_ANTIGRAVITY_EFFORT
@@ -23,18 +26,18 @@ be() { # <who>: this shell becomes that session. Any other name is a Claude sess
     *) export CLAUDE_CODE_SESSION_ID=$1 ;;
   esac
 }
-# crew review <args...>, as bin/crew runs it: sets rc, last (stdout's last line) and err.
-crew() { shift; bash "$review" "$@" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?; last=$(tail -n 1 "$tmp/stdout"); err=$(cat "$tmp/stderr"); }
+# review <args...>: sets rc, last (stdout's last line) and err.
+review() { "$script" "$@" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?; last=$(tail -n 1 "$tmp/stdout"); err=$(cat "$tmp/stderr"); }
 # start <codex outcome> <args...>. Other agents default to success.
 start() {
   export FAKE_CODEX=$1 FAKE_ARGS; shift
   FAKE_ARGS=$(mktemp -d "$tmp/calls.XXXXXX"); call="$FAKE_ARGS/1"
-  crew review "$@"
+  review "$@"
 }
 # run <codex outcome> <args...>: a review collected each time Orca would wake its caller.
 run() {
   start "$@"
-  while { [ "$rc" -eq 0 ] || [ "$rc" -eq 5 ]; } && [ -s "$last/pending" ]; do crew review collect "$last"; done
+  while { [ "$rc" -eq 0 ] || [ "$rc" -eq 5 ]; } && [ -s "$last/pending" ]; do review collect "$last"; done
   folder=$(dirname "$last")
 }
 said() { grep -qF -- "$1" <<< "$err"; }
@@ -43,12 +46,12 @@ who() { cat "$FAKE_ARGS/$1/who" 2>/dev/null || echo none; } # <n>: the agent of 
 has_args() { grep -A1 -xF -- "$2" "$FAKE_ARGS/$1/args" | tail -n 1 | grep -qxF -- "$3"; }
 # asked <kind> <principle>
 asked() {
-  python3 - "$here/../bin/review-prompt-$1.md" "$2" "$call/spec" <<'PY'
+  python3 - "$skills/review/prompts/$1.md" "$2" "$call/spec" <<'PY'
 import sys
 template, principle, spec = sys.argv[1:]
 prompt = open(template).read().replace("{{PRINCIPLE}}", principle)
 if template.endswith(("plan.md", "diff.md", "fixes.md")):
-    prompt += open(template.rsplit("-", 1)[0] + "-blockers.md").read()
+    prompt += open(template.rsplit("/", 1)[0] + "/blockers.md").read()
 sys.exit(prompt not in open(spec).read())
 PY
 }
@@ -73,10 +76,10 @@ start ok plan plan.md out; folder=$last
 check "a start returns the folder before any report" '[ "$rc" -eq 0 ] && [ -s "$folder/pending" ] && [ ! -e "$folder/answer.md" ]'
 check "literal principle, absolute snapshot and reporting instructions" 'asked plan "$principle" && grep -qF "Review the snapshot in $tmp/out/plan-" "$call/spec" && grep -q "Leave the checkout and the snapshot untouched" "$call/spec" && grep -q "body of worker_done" "$call/spec" && cmp -s plan.md "$folder/plan.md"'
 check "and runs the newest model Orca lists" 'has_args 1 --model gpt-8-astra && has_args 1 --effort high'
-FAKE_CODEX=reading crew review collect "$folder"
+FAKE_CODEX=reading review collect "$folder"
 check "still reading" '[ "$rc" -eq 5 ] && [ "$(who 2)" = none ] && [ -s "$folder/pending" ] && [ ! -e "$folder/answer.md" ]'
 while read -r outcome why; do
-  FAKE_CODEX=$outcome crew review collect "$folder"
+  FAKE_CODEX=$outcome review collect "$folder"
   check "$outcome is no answer: it says why, starts nobody else and keeps the review open" '[ "$rc" -eq 4 ] && said "$why" && [ "$(who 2)" = none ] && [ ! -e "$folder/answer.md" ] && [ -s "$folder/pending" ]'
 done <<'OUTCOMES'
 fail 500 Internal Server Error
@@ -85,8 +88,8 @@ lost inspect 1 before retrying
 uncertain-stop stop_unknown
 wrong-sender did not come from the reviewer
 OUTCOMES
-crew review collect "$folder"
-check "report, reminder, attribution and closure" '[ "$rc" -eq 0 ] && [ "$last" = "$folder/answer.md" ] && [ "$(head -n 1 "$last")" = "The review." ] && grep -q "^From the review script.*Before you fix" "$last" && [ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ] && [ ! -e "$folder/pending" ]'
+review collect "$folder"
+check "report, reminder, attribution and closure" '[ "$rc" -eq 0 ] && [ "$last" = "$folder/answer.md" ] && [ "$(head -n 1 "$last")" = "The review." ] && grep -q "^From the review script.*Before you fix" "$last" && [ "$(sed -n "s/.*](\(.*\))\.$/\1/p" "$last")" = "$tmp/linked skills/review/SKILL.md#weigh-the-findings" ] && [ -f "$tmp/linked skills/review/SKILL.md" ] && [ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ] && [ ! -e "$folder/pending" ]'
 
 echo "--- a reader out of usage"
 prior=$last; echo Fix >> plan.md
@@ -132,8 +135,8 @@ printf 'persuasive prediction\n' > notebook.md
 run ok method --wrote claude comparison.md raw
 check "a blind read gets the rule and the raw evidence only" 'cmp -s comparison.md "$folder/comparison.md" && cmp -s raw "$folder/evidence" && ! grep -rq "persuasive prediction" "$folder" && asked method "" && ! grep -q "From the review script" "$last"'
 # A record as record.py starts one, with the placeholder the two scripts must agree on.
-unproposed=$(sed -n "s/^NO_PRINCIPLE='\(.*\)'$/\1/p" "$review")
-check "record.py and crew review share the placeholder of a principle not proposed yet" '[ -n "$unproposed" ] && grep -qF "## Principle\n\n$unproposed\n" "$here/../.agents/skills/grilling/scripts/record.py"'
+unproposed=$(sed -n "s/^NO_PRINCIPLE='\(.*\)'$/\1/p" "$script")
+check "record.py and review.sh share the placeholder of a principle not proposed yet" '[ -n "$unproposed" ] && grep -qF "## Principle\n\n$unproposed\n" "$skills/grilling/scripts/record.py"'
 printf '# kettle\n\nHeld by: claude\n\n## Principle\n\n%s\n\n## What this is for\n\nTea for the office.\n\n## Decisions\n' "$unproposed" > record.md
 run ok grilling record.md out
 check "a grilling uses the purpose and asks for questions" '[ "$rc" -eq 0 ] && asked grilling "Tea for the office." && cmp -s record.md "$folder/record.md" && grep -q "^From the review script.*as questions" "$last" && ! grep -q "Before you fix" "$last"'
@@ -156,12 +159,12 @@ check "the tree is that commit, named in revs.txt" 'same && grep -q "^head .* $h
 git -C exact checkout -q "$base"; git -C exact apply "$folder/diff.patch"
 check "and the patch leads to it from the base" same
 check "trade-offs beside the purpose" 'asked diff "$principle" && [ "$(cat "$folder/accepted-trade-offs.md")" = "- The write race." ]'
-crew review collect "$folder"
+review collect "$folder"
 check "the tree outlives a fallback" '[ "$rc" -eq 5 ] && [ "$(who 2)" = antigravity ] && same'
-FAKE_ANTIGRAVITY=reading crew review collect "$folder"; reading_rc=$rc
-FAKE_ANTIGRAVITY=fail crew review collect "$folder"
+FAKE_ANTIGRAVITY=reading review collect "$folder"; reading_rc=$rc
+FAKE_ANTIGRAVITY=fail review collect "$folder"
 check "a reader still at work, and a failed one" '[ "$reading_rc $rc" = "5 4" ] && same'
-crew review collect "$folder"
+review collect "$folder"
 check "and goes once the answer is saved" '[ "$rc" -eq 0 ] && [ -s "$folder/answer.md" ] && [ ! -e "$folder/tree" ] && [ -s "$folder/diff.patch" ]'
 check "an empty range is refused" 'refused "no diff writer found" diff purpose.md repo "$base" "$base" out'
 check "so is a revision that is not there" 'refused "not a commit" diff purpose.md repo "$base" no-such-rev out'
@@ -208,8 +211,8 @@ seen=$(git -C c rev-parse one); commit c one-d claude
 check "no fourth diff read" 'refused "Three reads" diff counted.md c "$seen" one rounds'
 
 echo "--- whose review it is, and where its wakes go"
-# begin <codex outcome>: the session "first" starts a review that codex reads and claude can take on.
-begin() { be first; start "$1" plan --wrote gemini unheld.md "$(mktemp -d "$tmp/session.XXXXXX")"; held=$last; }
+# begin <codex outcome> [<name>]: the session "first" starts a review that codex reads and claude can take on.
+begin() { be first; start "$1" plan --wrote gemini unheld.md "$(mktemp -d "$tmp/${2:-session}.XXXXXX")"; held=$last; }
 woken_at() { has_args "$1" --from "$2"; } # <n-th reader> <handle>
 collected_by() { cat "$FAKE_ARGS/$1/collected-by" 2>/dev/null || echo nobody; }
 untouched() { [ "$rc" -eq 4 ] && [ "$(collected_by 1)" = nobody ] && [ ! -e "$call/fenced" ] && [ -s "$held/pending" ]; }
@@ -221,25 +224,26 @@ check "a terminal at its own handle" '[ "$rc" -eq 0 ] && woken_at 1 term_first'
 unset ORCA_TERMINAL_HANDLE
 check "an unknown address requires --from" 'refused "pass --from <your terminal handle>" plan plan.md wakes && start ok plan --from term_given plan.md wakes && woken_at 1 term_given'
 
-begin ok; printed=$(sed -n 's/.*Then run: //p' stderr); eval "$printed"
-check "the subject gives the same working collect command" '[ "$(sed -n "s/.*Review done, run //p" "$call/spec")" = "$printed" ] && [ "$rc" -eq 0 ] && [ "$(collected_by 1)" = term_first ]'
-begin usage; ORCA_TERMINAL_HANDLE=term_resumed; crew review collect "$held"
+begin ok "a review"; printed=$(sed -n 's/.*Then run: //p' stderr)
+answer=$(cd / && eval "$printed" 2> /dev/null)
+check "the subject gives the same working collect command, from any folder" '[ "$(sed -n "s/.*Review done, run //p" "$call/spec")" = "$printed" ] && [ "$answer" = "$held/answer.md" ] && [ -s "$answer" ] && [ "$(collected_by 1)" = term_first ]'
+begin usage; ORCA_TERMINAL_HANDLE=term_resumed; review collect "$held"
 check "a session resumed in another terminal has the fallback wake it there" '[ "$rc" -eq 5 ] && woken_at 2 term_resumed'
 
 begin usage
 for other in second nameless two-names chat; do
-  be "$other"; crew review collect "$held"
+  be "$other"; review collect "$held"
   check "$other is refused before it can stop the reader" 'untouched && said "held by claude first"'
 done
-be second; FAKE_CODEX=reading crew review collect --from self "$held"; be first; crew review collect "$held"
+be second; FAKE_CODEX=reading review collect --from self "$held"; be first; review collect "$held"
 check "a takeover of a pending review moves nothing" '[ "$rc" -eq 5 ] && woken_at 2 term_first'
-begin usage; be second; crew review collect --from self "$held"
+begin usage; be second; review collect --from self "$held"
 check "one that starts the next reader moves the review and its wakes" '[ "$rc" -eq 5 ] && woken_at 2 term_second'
-be first; crew review collect "$held"; first_rc=$rc; be second; crew review collect "$held"
+be first; review collect "$held"; first_rc=$rc; be second; review collect "$held"
 check "so the first session is refused and the second needs no flag" '[ "$first_rc" -eq 4 ] && [ "$rc" -eq 0 ] && [ "$(collected_by 2)" = term_second ]'
-begin ok; be chat; crew review collect --from self "$held"
+begin ok; be chat; review collect --from self "$held"
 check "a chat takes one over as itself" '[ "$rc" -eq 0 ] && [ "$(collected_by 1)" = chat ]'
-be nameless; start ok plan --from term_given plan.md wakes; held=$last; crew review collect "$held"
+be nameless; start ok plan --from term_given plan.md wakes; held=$last; review collect "$held"
 check "a nameless shell cannot claim a review" untouched
 
 if [ "$fail" -ne 0 ]; then echo "test-review: FAILED"; exit 1; fi

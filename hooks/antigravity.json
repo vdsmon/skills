@@ -1,5 +1,5 @@
 {
-  "crew-role-reminder": {
+  "session-role-reminder": {
     "PreInvocation": [
       {
         "type": "command",

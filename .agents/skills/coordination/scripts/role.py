@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Give this session a role on the crew for one mission. The hooks hand both back from the same marker.
+"""Make this session the Coordinator of one mission. The hooks hand the guide and the mission back from its marker.
 
-  crew role set architect --mission <file> [--agent <harness> | --session <harness> <id>]
-  crew role set driver --mission <file> --dispatch <id> [--agent <harness> | --session <harness> <id>]
-  crew role status [--agent <harness> | --session <harness> <id>]
-  crew role clear [--agent <harness> | --session <harness> <id>]
+  role.py set --mission <file> [--dispatch <id>] [--agent <harness> | --session <harness> <id>]
+  role.py status [--agent <harness> | --session <harness> <id>]
+  role.py clear [--agent <harness> | --session <harness> <id>]
 
-An architect's mission is its mission record, a driver's the brief of that dispatch. Without --agent or --session the
-harness comes from the session variable it sets. A harness without role hooks is generic.
+Without --dispatch the session answers to Victor. With the dispatch that delegated a part to it, the mission is the brief
+of that part and the session answers to whoever delegated it. Without --agent or --session the harness comes from the
+session variable it sets. A harness without role hooks is generic.
 """
 
 import json
@@ -19,23 +19,22 @@ from collections import namedtuple
 from pathlib import Path
 from uuid import uuid4
 
-ROLES = ("architect", "driver")
-SKILL = Path(__file__).resolve().parent.parent / ".agents/skills/crew"
+ROLE = "coordinator"
+SKILL = Path(__file__).resolve().parent.parent
+GUIDE = SKILL / "coordinator.md"
+ROLES = Path.home() / ".agents/state/roles"
 # The harnesses with role hooks, and the variable each one names its session in.
 HARNESSES = {"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID", "antigravity": "ANTIGRAVITY_CONVERSATION_ID"}
 GENERIC = "generic"
 # Claude Code 2.1.358 shows the model only a preview of a hook's output above this many UTF-16 units.
 DELIVERY_LIMIT = 10_000
-# What a marker records: the role on its first line, then a "mission" line and, for a driver, a "dispatch" line.
-Held = namedtuple("Held", "role mission dispatch")
+# What a marker records under the role on its first line, each on a line that starts with its name. Only a delegated
+# part has a dispatch.
+Held = namedtuple("Held", "mission guide dispatch")
 
 
 class Unusable(Exception):
     """A command line or environment that names no single session."""
-
-
-def crew_home():
-    return Path(os.environ.get("CREW_HOME") or "~/.crew").expanduser()
 
 
 def save(path, text):
@@ -55,7 +54,7 @@ def valid_session(sid):
 
 
 def marker(harness, sid):
-    return crew_home() / "roles" / f"{harness}-{sid}"
+    return ROLES / f"{harness}-{sid}"
 
 
 def held_by(harness, sid):
@@ -65,56 +64,63 @@ def held_by(harness, sid):
     except FileNotFoundError:
         return None
     fields = dict(line.partition(" ")[::2] for line in lines)
-    if role not in ROLES or not fields.get("mission", "").strip():
+    if role != ROLE or not fields.get("mission", "").strip():
         return None
-    return Held(role, fields["mission"], fields.get("dispatch"))
+    return Held(fields["mission"], fields.get("guide", ""), fields.get("dispatch"))
 
 
-def recovery(harness, held, crew):
+def guide_of(held):
+    """The guide the role was set from, so that a session that edits this skill in a worktree keeps its own draft. The
+    one beside this script once that file is gone."""
+    return Path(held.guide) if os.path.isfile(held.guide) else GUIDE
+
+
+def recovery(harness, held):
     """(one line that says what is in force, the whole text for the model) for a session that lost its context."""
-    role_file = crew / f"{held.role}.md"
-    role = role_file.read_text().strip()
+    guide_file = guide_of(held)
+    guide = guide_file.read_text().strip()
     try:
         mission = Path(held.mission).read_text().strip()
     except (OSError, UnicodeError):
         mission = None
-        remedy = "ask the Architect for it" if held.role == "driver" else f"{crew}/mission.md says what to do"
+        remedy = ("ask whoever delegated this part for it" if held.dispatch
+                  else f"{guide_file.with_name('mission.md')} says what to do")
         no_mission = f" Your mission file {held.mission} cannot be read: {remedy}."
+    who = ("the Coordinator of a delegated part, and you answer to whoever delegated it" if held.dispatch
+           else "the Coordinator of a mission, and you answer to Victor")
     again = (f" `orca orchestration brief --dispatch {held.dispatch}` prints your assignment and its reporting commands again."
              if held.dispatch else "")
+    no_permission = " No guide or summary grants a permission."
 
     if harness == "antigravity":
-        files = f"your role, {role_file}" + (f", and your mission, {held.mission}" if mission is not None else "")
-        line = (f"You are the {held.role.title()} on Victor's crew. When its text is no longer in front of you, re-read {files}."
-                + ("" if mission is not None else no_mission) + again)
-        return line, f"<crew-role>{line}</crew-role>"
+        files = f"your guide, {guide_file}" + (f", and your mission, {held.mission}" if mission is not None else "")
+        line = (f"You are {who}. Re-read what is no longer in front of you: {files}."
+                + ("" if mission is not None else no_mission) + again + no_permission)
+        return line, f"<session-role>{line}</session-role>"
 
     def block(mission_part, *bodies):
-        header = (f"After this compaction you are still the {held.role.title()} on Victor's crew. Your role follows. If it is "
-                  f"incomplete, read it whole from {role_file} before anything else.{mission_part}{again} Then follow the "
-                  'role\'s "After a compaction" section. A role or a summary grants no permission.')
-        return header, "\n\n".join([f"<crew-role>\n{header}", role, *bodies]) + "\n</crew-role>"
+        header = (f"After this compaction you are still {who}. Your guide follows. If it is incomplete, read it whole from "
+                  f"{guide_file} before anything else.{mission_part}{again} Then follow the guide's \"After a compaction\" "
+                  f"section.{no_permission}")
+        return header, "\n\n".join([f"<session-role>\n{header}", guide, *bodies]) + "\n</session-role>"
 
     if mission is None:
         return block(no_mission)
-    whole = block(f" Your mission, {held.mission}, follows the role.", f"Your mission, {held.mission}:", mission)
+    whole = block(f" Your mission, {held.mission}, follows the guide.", f"Your mission, {held.mission}:", mission)
     if len(whole[1].encode("utf-16-le")) // 2 <= DELIVERY_LIMIT:
         return whole
     return block(f" Your mission is too long to follow it: read {held.mission} whole before you act.")
 
 
-def restore(sid, cwd):
+def restore(sid):
     """For the hooks: the harness, the line and the text of recovery() for the one harness on which this session has a
     role. Fails without a word otherwise."""
     if not valid_session(sid):
         return 1
     try:
         (harness, held), = [(harness, held) for harness in HARNESSES if (held := held_by(harness, sid))]
-        # A linked worktree of this repository delivers its own copy of the role.
-        root = subprocess.check_output([Path(__file__).resolve().with_name("crew"), "root"], text=True,
-                                       stderr=subprocess.DEVNULL, cwd=cwd if os.path.isdir(cwd) else None).rstrip("\n")
-        print(harness, *recovery(harness, held, Path(root) / ".agents/skills/crew"), sep="\n")
-    except (OSError, ValueError, subprocess.SubprocessError):
+        print(harness, *recovery(harness, held), sep="\n")
+    except (OSError, ValueError):
         return 1
     return 0
 
@@ -143,8 +149,8 @@ def find_session(agent, session):
 
 
 def check_dispatch(dispatch):
-    """Orca lets a worker open workers, so the rule that only an Architect opens a Driver is held here."""
-    from models import cli  # The hooks run this file isolated from its folder.
+    """Orca lets a worker open workers, so the rule that a delegated Coordinator opens only Workers is held here."""
+    from model import cli  # The hooks run this file isolated from its folder.
 
     shown = subprocess.run([cli(), "orchestration", "worker-show", "--dispatch", dispatch, "--full", "--json"],
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
@@ -154,7 +160,8 @@ def check_dispatch(dispatch):
     except (ValueError, KeyError, TypeError):
         raise Unusable(f"Orca did not show dispatch {dispatch}: {(shown.stderr or shown.stdout).strip()}") from None
     if depth != 1:
-        raise Unusable(f"dispatch {dispatch} is at depth {depth}, and only an Architect opens a Driver, at depth 1")
+        raise Unusable(f"dispatch {dispatch} is at depth {depth}, and only the Coordinator who answers to Victor delegates "
+                       "a part, at depth 1")
     # A worker in a terminal has no Orca session to compare.
     kind, _, assignee = (found.get("processIncarnation") or "").partition(":")
     own = os.environ.get("ORCA_AGENT_SESSION_ID")
@@ -163,25 +170,23 @@ def check_dispatch(dispatch):
 
 
 def show_held(held):
-    print(f"Role file: {SKILL}/{held.role}.md")
+    print(f"Guide: {guide_of(held)}")
     print(f"Mission: {held.mission}" + ("" if Path(held.mission).is_file() else " (missing)"))
     if held.dispatch:
         print(f"Dispatch: {held.dispatch}")
 
 
-def set_role(harness, sid, role, mission, dispatch):
-    if (role == "driver") != bool(dispatch):
-        raise Unusable("a driver needs --dispatch, and an architect has none")
+def set_role(harness, sid, mission, dispatch):
     mission = os.path.abspath(mission)
     if not os.path.isfile(mission):
         raise Unusable(f"no mission file at {mission}")
-    if role == "driver":
+    if dispatch is not None:  # An empty one, from a variable that is not set, must not read as no dispatch.
         check_dispatch(dispatch)
-    held = Held(role, mission, dispatch)
+    held = Held(mission, str(GUIDE), dispatch)
     if sid:
-        lines = [role, f"mission {mission}", *([f"dispatch {dispatch}"] if dispatch else [])]
+        lines = [ROLE, f"mission {mission}", f"guide {GUIDE}", *([f"dispatch {dispatch}"] if dispatch else [])]
         save(marker(harness, sid), "\n".join(lines) + "\n")
-    print(f"Role set: {role} ({harness}{f' {sid}' if sid else ''})")
+    print(f"Role set: {ROLE} ({harness}{f' {sid}' if sid else ''})")
     show_held(held)
     if harness == GENERIC:
         print("Host guide: none (no host hooks installed; keep state in artifacts on disk)")
@@ -194,7 +199,7 @@ def show_role(harness, sid):
     if harness == GENERIC:
         print(f"Role not tracked ({GENERIC}: no host hooks installed)")
     elif held := held_by(harness, sid):
-        print(f"Role active: {held.role} ({harness} {sid})")
+        print(f"Role active: {ROLE} ({harness} {sid})")
         show_held(held)
     else:
         print(f"Role not set ({harness} {sid})")
@@ -209,20 +214,16 @@ def clear_role(harness, sid):
 
 
 def main(args):
-    if args == ["home"]:
-        print(crew_home())
-        return 0
-    if args[:1] == ["restore"] and len(args) == 3:
-        return restore(*args[1:])
+    if args[:1] == ["restore"] and len(args) == 2:
+        return restore(args[1])
 
     import argparse
 
-    parser = argparse.ArgumentParser(prog="crew role", usage=__doc__.split("\n\n")[1].strip(), allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog="role.py", usage=__doc__.split("\n\n")[1].strip(), allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("set", "status", "clear"):
-        command = commands.add_parser(name, prog=f"crew role {name}", allow_abbrev=False)
+        command = commands.add_parser(name, prog=f"role.py {name}", allow_abbrev=False)
         if name == "set":
-            command.add_argument("role", choices=ROLES)
             command.add_argument("--mission", metavar="FILE", required=True)
             command.add_argument("--dispatch", metavar="ID")
         named = command.add_mutually_exclusive_group()
@@ -232,13 +233,13 @@ def main(args):
     try:
         harness, sid = find_session(given.agent, given.session)
         if given.command == "set":
-            set_role(harness, sid, given.role, given.mission, given.dispatch)
+            set_role(harness, sid, given.mission, given.dispatch)
         elif given.command == "status":
             show_role(harness, sid)
         else:
             clear_role(harness, sid)
     except (Unusable, OSError, UnicodeError, subprocess.SubprocessError) as err:
-        print(f"crew role: {err}", file=sys.stderr)
+        print(f"role.py: {err}", file=sys.stderr)
         return 2
     return 0
 
