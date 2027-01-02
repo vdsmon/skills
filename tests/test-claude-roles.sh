@@ -143,6 +143,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     started = turn("--resume", session, "--allowedTools", "Bash", "--", "/coordination check the build")
     check("/coordination loads the skill with the request, not yet the role", loads("coordination", started[0])
           and "check the build" in started[0] and guide not in started[0])
+    check("the skill names the guide, and the guide the command", "(coordinator.md)" in started[0] and "role.py" in guide)
     check("the guide arrives whole", guide in started[-1])
     check("role.py set marks the session Claude Code runs", marker.is_file())
     check("and returns the Claude host guide", f"{coordination}/hosts/claude-code.md" in started[-1])

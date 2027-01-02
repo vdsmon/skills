@@ -89,7 +89,7 @@ uncertain-stop stop_unknown
 wrong-sender did not come from the reviewer
 OUTCOMES
 review collect "$folder"
-check "report, reminder, attribution and closure" '[ "$rc" -eq 0 ] && [ "$last" = "$folder/answer.md" ] && [ "$(head -n 1 "$last")" = "The review." ] && grep -q "^From the review script.*Before you fix" "$last" && [ "$(sed -n "s/.*](\(.*\))\.$/\1/p" "$last")" = "$tmp/linked skills/review/SKILL.md#weigh-the-findings" ] && [ -f "$tmp/linked skills/review/SKILL.md" ] && [ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ] && [ ! -e "$folder/pending" ]'
+check "report, reminder, attribution and closure" '[ "$rc" -eq 0 ] && [ "$last" = "$folder/answer.md" ] && [ "$(head -n 1 "$last")" = "The review." ] && grep -q "^From the review script.*Before you fix" "$last" && [ "$(sed -n "s/.*](\(.*\))\.$/\1/p" "$last")" = "$tmp/linked skills/review/SKILL.md#weigh-the-findings" ] && grep -qx "## Weigh the findings" "$tmp/linked skills/review/SKILL.md" && [ "$(tail -n 1 "$last")" = "Read by codex, a family that wrote none of it (written by claude)." ] && [ ! -e "$folder/pending" ]'
 
 echo "--- a reader out of usage"
 prior=$last; echo Fix >> plan.md
