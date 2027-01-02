@@ -12,7 +12,7 @@ The Claude Docs connector (tools `mcp__claude_ai_Claude_Docs__*`) is available o
 
 ## Steps for a non-Claude agent
 
-1. **Read first, read-only.** Resolve the latest Sonnet ID with `crew model claude sonnet --id`. Write the spec to a file with your file tool (no heredocs), then start the worker:
+1. **Read first, read-only.** Resolve the latest Sonnet ID with `"<skill-base-dir>/../coordination/scripts/model.py" claude sonnet --id`, where `<skill-base-dir>` is the folder of this file. Write the spec to a file with your file tool (no heredocs), then start the worker:
 
    ```text
    ORCA orchestration worker-start --environment local --worktree current --agent claude --model <sonnet ID> --spec-file <spec.md>

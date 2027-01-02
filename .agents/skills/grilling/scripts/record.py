@@ -5,9 +5,9 @@ Usage:
   record.py start <name> <subject...> [--agent <agent>]
   record.py check <plan.md>
 
-start creates <plans>/<name>/plan.md, holds it for the agent's session, then checks it.
-The plans directory is ${CREW_PLANS:-${CREW_HOME:-~/.crew}/plans}. The name must be
-kebab-case of at most 40 characters, checked before anything is created. A file that already exists is left
+start creates ~/.agents/missions/<name>/plan.md, holds it for the agent's session, then
+checks it. The name must be kebab-case of at most 40 characters, checked before anything is
+created. A file that already exists is left
 untouched, not held, and only checked, so a second session continues the same record
 without taking it over. The file's path is always the last line.
 
@@ -48,12 +48,6 @@ REMINDER = (
     'has not used or agreed to, or "New words: none". Agreed so far: the words above, '
     "and the words of the repo's glossary when it has one."
 )
-
-
-def plans_root():
-    if plans := os.environ.get("CREW_PLANS"):
-        return Path(plans).expanduser()
-    return Path(os.environ.get("CREW_HOME") or "~/.crew").expanduser() / "plans"
 
 
 def valid_name(name):
@@ -199,7 +193,7 @@ def run_start(name, subject, held):
         print(f'record.py: "{name}" does not fit: use kebab-case (lowercase letters, digits and hyphens), '
               f"at most {NAME_MAX} characters", file=sys.stderr)
         return 1
-    path = plans_root() / name / "plan.md"
+    path = Path.home() / ".agents/missions" / name / "plan.md"
     if not path.exists():
         try:
             path.parent.mkdir(parents=True, exist_ok=True)

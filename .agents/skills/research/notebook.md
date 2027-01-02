@@ -1,6 +1,6 @@
 # Lean notebook
 
-Keep one notebook per question at `lab/<name>/notebook.md` under Crew home (nonempty `CREW_HOME` or `~/.crew`), beside a Driver's brief, or in the project's tracker when it has one. Only the Architect or Driver who owns the question writes it. Limits and permissions live in the [mission record](../mission.md#record) or the Driver's brief, and what runs now in Orca, Git and the jobs. Copy neither here.
+Keep one notebook per question, in the project's tracker when it has one, otherwise as `notebook.md` in the [mission's folder](../coordination/mission.md#record). A question outside any mission gets such a folder of its own. Only whoever owns the question writes it. Limits and permissions live in the mission record or the brief, and what runs now in Orca, Git and the jobs. Copy neither here.
 
 ## Living state
 

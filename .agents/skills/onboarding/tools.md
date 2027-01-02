@@ -1,6 +1,6 @@
 # Project tools
 
-The crew knows no project, so notice a gap in the project's own tools and close it without waiting to be asked. The signs are a claim nobody can check cheaply, a step redone by hand, a failure that reached the consumer unseen, or domain knowledge every new agent has to rediscover. One important gap is enough, unless the tool would cost more than it saves.
+These skills know no project, so notice a gap in the project's own tools and close it without waiting to be asked. The signs are a claim nobody can check cheaply, a step redone by hand, a failure that reached the consumer unseen, or domain knowledge every new agent has to rediscover. One important gap is enough, unless the tool would cost more than it saves.
 
 ## Choose the smallest form
 
@@ -14,7 +14,7 @@ Look first at what the project, its dependencies and the installed skills alread
 
 ## Bounds
 
-A tool is part of the work you already own, under the same limits and the project's own rules. Keep it inside that project. Installing globally, using credentials or touching another project is [Victor's call](mission.md#decide).
+A tool is part of the work you already own, under the same limits and the project's own rules. Keep it inside that project. Installing globally, using credentials or touching another project is [Victor's call](../coordination/mission.md#decide).
 
 Before adopting outside material, read its source, scripts and install hooks for what they run, send and write, and check that the license allows this use. Do not run it to find out. Pin the revision, keep the license and origin with it, and take only the part you need.
 

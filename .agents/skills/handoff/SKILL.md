@@ -19,6 +19,8 @@ allowed-tools:
 
 A fresh session (another agent, another machine, another day) starts only from disk and from persistent memory. Nothing of this conversation reaches it: no summary, no background task output, no session-only schedule, no task list. Even a resumed conversation never gets background output back, and the user may never resume. So save as if the next session starts fresh. This skill audits what the conversation still holds, saves it where the next session will look, writes one note, and hands the work to a fresh agent in this Orca workspace, often another agent because this one is out of usage.
 
+When this session coordinates a mission, [Handing off a mission](references/mission.md) says what the change of owner adds to these steps.
+
 `better-compact` is the sibling for compaction, where a summary survives and carries context. Here plan for nothing surviving, so every finding becomes a file or a memory entry, never a message.
 
 Below, `<skill-base-dir>` is this skill's base directory, the folder holding this file.
@@ -50,7 +52,7 @@ Follow **Save and tidy** in the audit reference now. Capture background results 
 
 ### 3. Write the handoff and save any working preferences
 
-Pick the state dir: the repository's own state directory when it has one (`.flow/`, `.sweep/`, a notes directory the project uses); else, inside a repository, `$(git rev-parse --absolute-git-dir)/handoff`, which survives a reboot and is never committed; outside one, use a durable task directory outside agent memory. Never the session scratch or temp directory: the next session cannot see it, and a reboot deletes it.
+Pick the state dir: the mission's folder when this session coordinates one; else the repository's own state directory when it has one (`.flow/`, `.sweep/`, a notes directory the project uses); else, inside a repository, `$(git rev-parse --absolute-git-dir)/handoff`, which survives a reboot and is never committed; outside one, use a durable task directory outside agent memory. Never the session scratch or temp directory: the next session cannot see it, and a reboot deletes it.
 
 ```bash
 bash "<skill-base-dir>/scripts/handoff.sh" <state-dir>
@@ -81,7 +83,7 @@ orca agent launch --agent <claude|codex|antigravity> --prompt "<resume prompt>" 
 - **No agent named:** ask one question: who takes over (Claude, Codex, Antigravity, or none), plus every held-back item, recommended choice first for each. Then end the turn. On the answer, act on each yes, edit the handoff (move the item from Pending to Done this session; do not re-run `handoff.sh`, which starts a blank note), then launch. When the user said they will not be around ("just save everything", "I won't answer"), ask nothing and launch nothing; Pending still lists the items.
 - **None, or no launch possible** (not inside an Orca workspace, `orca` missing, the launch refused): launch nothing and say why. The printed resume prompt resumes the work by hand.
 
-Print the format below and nothing else. Do not start new work after this; the next thing that happens is the exit.
+Print the format below and nothing else. Do not start new work after this; the next thing that happens is the exit, or for a mission the successor's confirmation.
 
 ## Format
 
@@ -125,8 +127,3 @@ The session can be closed.
 | "The benchmark is dead, the chip is moot, I will close them" | Only a checkable fact closes an item: the run finished, the PR merged. Judgments about pending items belong to the next session. Record what you saw (the log stopped at size 2 of 3; the README has no badge) and leave the items open. |
 | "I will answer the other session's question myself" | Record it as unanswered with the current status. The person answers. |
 | "The next step is really something else, I will re-scope it" | Write the next step as agreed. Put the observation under decisions and facts; the next session decides. |
-
-## Notes
-
-- The saves run without asking. What needs a yes is asked once, batched, never twice, and by the new agent when one was named.
-- The resume prompt is the next session's first message, so it must stand alone: the handoff path, one sentence of state, the first action.

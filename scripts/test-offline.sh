@@ -11,7 +11,7 @@ trap 'rm -rf "$work"' EXIT
 export work GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
-unset CODEX_HOME CREW_HOME CREW_PLANS ORCA_CLI_COMMAND ORCA_STRUCTURED_SESSION
+unset CODEX_HOME ORCA_CLI_COMMAND ORCA_STRUCTURED_SESSION
 
 suite() { # <name>
   local home status

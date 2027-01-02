@@ -21,7 +21,7 @@ Interpret the map within its scope. Cycles are groups of explicitly imported mod
 
 ## 2. Choose the audit
 
-Dispatch through Orca, following the crew's [delegation rules](../crew/delegation.md) and [Orca guide](../crew/orca.md). Resolve each model below with `crew model`. Put the revision, owned scope, caller boundaries, scratch output path, read-only rules and evidence standard in each brief. Each worker owns a distinct report.
+Dispatch through Orca, following the [delegation rules](../coordination/delegation.md) and the [Orca guide](../coordination/orca.md). Resolve each model below as the [models section](../coordination/delegation.md#models-and-effort) says. Put the revision, owned scope, caller boundaries, scratch output path, read-only rules and evidence standard in each brief. Each worker owns a distinct report.
 
 **Focused dual lens.** Use for one subsystem around 25k LOC or less, or around 120 Python files or fewer when LOC is unavailable. Count extensionless tools in the LOC budget. Start two independent readers together in the current workspace.
 
@@ -30,7 +30,7 @@ Dispatch through Orca, following the crew's [delegation rules](../crew/delegatio
 
 **Map-reduce.** Use for whole-project requests, multiple subsystems or a target above roughly 25k LOC. Audit the caller's recorded HEAD. Identify local edits separately. If the requested scope includes uncommitted content, audit that content in the caller's workspace and identify it explicitly in the report. A child checkout contains only the committed snapshot.
 
-1. If you are a Driver on the crew, you are the Master Auditor: do the steps below in a clean checkout of the recorded commit. Otherwise start one (`gpt astra`, high effort) in a new child worktree based on the current branch, or on the recorded commit for a detached HEAD. Skip project setup. The master verifies its HEAD matches the recorded commit before scanning.
+1. If a brief already makes you the [Coordinator of this audit](../coordination/coordinator.md#when-you-own-a-part), you are the Master Auditor: do the steps below in a clean checkout of the recorded commit. Otherwise start one as such a Coordinator (`gpt astra`, high effort) in a new child worktree based on the current branch, or on the recorded commit for a detached HEAD. The master verifies its HEAD matches the recorded commit before scanning.
 2. The master scans each subsystem into scratch and assigns every source, test, tool, doc and configuration boundary to one slice. Aim for 10–15k LOC per slice. Name the producer and consumer at each seam. In its own Run and workspace, it starts one reader per slice (`gpt sol`, medium effort) with that slice's scan.
 3. The master reads every returned report and cross-checks both ends of shared contracts. Recover missing slices through Orca or audit them directly. Mark the result partial if a scope remains blocked. Reproduce disputed outcomes with safe offline probes. Reduce repeated causes into one fix. Build the per-subsystem Trellis maturity scorecard and write the unified backlog in scratch. On an active refactor branch, an optional critic with the focused critic's settings can synthesize the scorecard and key cross-boundary facades.
 4. Verify the unified backlog, scan pairs and slice evidence are readable outside it, and that it still points at the recorded SHA and is clean including untracked files. Then remove the child you opened for the audit, if any, and its branch. Preserve and report any unexpected work.
@@ -46,4 +46,4 @@ Group items into dependency-ordered waves. Give each one an ID, priority, timing
 - **P2** Strictness, clarity, duplication or API friction with a concrete consequence.
 - **P3** Narrow cleanup or documentation drift.
 
-Include **Checked & intentionally left alone** with verified-clean areas, trade-offs and the evidence for keeping them. Name unverified areas separately. Close with the backlog's absolute path and an explicit handoff, such as “Give wave 1 and its acceptance tests to /crew, in dependency order.” Implementation starts with a separate request.
+Include **Checked & intentionally left alone** with verified-clean areas, trade-offs and the evidence for keeping them. Name unverified areas separately. Close with the backlog's absolute path and an explicit handoff, such as “Build wave 1 with its acceptance tests, in dependency order.” Implementation starts with a separate request.

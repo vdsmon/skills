@@ -1,6 +1,11 @@
+---
+name: research
+description: Answers an open question with evidence, by the cheapest observation that separates the explanations. Use when looking for a cause that is not obvious, comparing candidates, running experiments, evals or ablations, deciding whether a result justifies adoption, or extracting something with hidden dependencies. Not for looking up a fact.
+---
+
 # Research
 
-Seek the cheapest observation that separates competing explanations. Before a probe, name the prediction, the rival explanation and what would stop the line.
+Seek the cheapest observation that separates competing explanations. Before a probe, name the prediction, the rival explanation and what would stop the line. One agent can do this alone. When a question needs several, [coordinate it](../coordination/SKILL.md).
 
 ## Guardrails
 
@@ -12,7 +17,7 @@ Seek the cheapest observation that separates competing explanations. Before a pr
 
 ## Acting on a result
 
-When much will be built on a result or undoing it is costly, first get a read from [someone who shaped none of it](../review.md). Apply [Decide](../mission.md#decide) to adoption, even when a verified change is locally reversible.
+When much will be built on a result or undoing it is costly, first get a `premortem` from [someone who shaped none of it](../review/SKILL.md). Adoption is a decision, even when a verified change is locally reversible: settle it by [who may decide what](../coordination/mission.md#decide).
 
 ## Course correction
 
@@ -28,4 +33,4 @@ Pivot only on a new observable fact, as deep as it reaches: another harness, wor
 - [Lean notebook](notebook.md) to start or resume a question.
 - [Decisive comparison](confirm.md) before a run that could settle adoption or rejection.
 - [Expand and trim](expand-and-trim.md) for coupled work with hidden dependencies.
-- [Delegation](../delegation.md) for arms, premortems and blind reads.
+- [Long jobs](../coordination/orca.md#long-jobs) for a run that outlasts your turn.

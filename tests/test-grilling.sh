@@ -8,7 +8,8 @@ check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 tmp=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/grilling-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" CLAUDE_CODE_SESSION_ID=sess-g LC_ALL=C
-unset CREW_HOME CREW_PLANS ORCA_STRUCTURED_SESSION ORCA_CLI_COMMAND
+unset ORCA_STRUCTURED_SESSION ORCA_CLI_COMMAND
+missions="$HOME/.agents/missions"
 mkdir -p "$HOME" "$tmp/work"
 cd "$tmp/work" || exit 1
 reminder='Before this round goes out, print "New words:" with each term in it that the user has not used or agreed to, or "New words: none". Agreed so far: the words above, and the words of the repo'"'"'s glossary when it has one.'
@@ -19,24 +20,9 @@ run() {
   python3 "$record" "$@" > "$tmp/stdout" 2> "$tmp/stderr"; rc=$?
   out=$(cat "$tmp/stdout"); err=$(cat "$tmp/stderr"); last=$(tail -n 1 "$tmp/stdout")
 }
-plan() {
-  local path=$2/$1/plan.md
-  run start "$1" "Pour."
-  check "$1 plan path" '[ "$rc" -eq 0 ] && [ "$last" = "$path" ] && [ -f "$last" ]'
-}
-plan default "$HOME/.crew/plans"
-CREW_HOME= CREW_PLANS= plan empty "$HOME/.crew/plans"
-export CREW_HOME='~/crew state'
-plan home "$HOME/crew state/plans"
-CREW_PLANS= plan fallback "$HOME/crew state/plans"
-CREW_PLANS='~/other' plan both "$HOME/other"
-check "no state in skill home" '[ ! -e "$HOME/.agents" ]'
-unset CREW_HOME
-export CREW_PLANS=$tmp/plans
-
 echo "--- start: a fresh record"
 run start kettle "Tea for the office, & nothing / else."
-file="$tmp/plans/kettle/plan.md"
+file="$missions/kettle/plan.md"
 check "start exits 0" '[ "$rc" -eq 0 ]'
 check "last line is the file's path" '[ "$last" = "$file" ] && [ -f "$file" ]'
 cat > "$tmp/expected.md" <<EOF
@@ -94,7 +80,7 @@ check "an existing refused record exits 1, still ends with the path, untouched" 
 
 echo "--- start: the name rule, and no session"
 run start Big_Kettle "Tea."
-check "a name that does not fit is refused before anything is created" '[ "$rc" -eq 1 ] && printf "%s" "$err" | grep -q "kebab-case" && [ ! -e "$tmp/plans/Big_Kettle" ]'
+check "a name that does not fit is refused before anything is created" '[ "$rc" -eq 1 ] && printf "%s" "$err" | grep -q "kebab-case" && [ ! -e "$missions/Big_Kettle" ]'
 run start "$(printf 'k%.0s' $(seq 41))" "Tea."
 check "a name over 40 characters is refused" '[ "$rc" -eq 1 ]'
 CLAUDE_CODE_SESSION_ID= run start mug "Coffee."
@@ -103,10 +89,10 @@ check "with no session the record is written, named for its repository and held 
 echo "--- start: on its own, from a worktree, in an Orca chat"
 cp "$record" "$tmp/alone.py"
 python3 -I "$tmp/alone.py" start alone "Copied out of the repository." --agent claude > "$tmp/stdout" 2>&1; rc=$?
-check "the script runs with nothing beside it" '[ "$rc" -eq 0 ] && grep -qxF "Held by: claude sess-g" "$tmp/plans/alone/plan.md"'
+check "the script runs with nothing beside it" '[ "$rc" -eq 0 ] && grep -qxF "Held by: claude sess-g" "$missions/alone/plan.md"'
 git init -q "$tmp/repo" && git -C "$tmp/repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m one && git -C "$tmp/repo" worktree add -q "$tmp/linked" 2>/dev/null
 (cd "$tmp/linked" && run start linked "From a worktree.")
-check "a record started in a worktree names the main checkout" 'grep -qxF "Repository: $tmp/repo" "$tmp/plans/linked/plan.md"'
+check "a record started in a worktree names the main checkout" 'grep -qxF "Repository: $tmp/repo" "$missions/linked/plan.md"'
 printf '#!/bin/sh\necho "$*" >> "%s/renames"\n' "$tmp" > "$tmp/orca"; chmod +x "$tmp/orca"
 ORCA_STRUCTURED_SESSION=1 ORCA_CLI_COMMAND="$tmp/orca" run start chatty "In an Orca chat."
 ORCA_STRUCTURED_SESSION=1 ORCA_CLI_COMMAND="$tmp/orca" run start chatty "In an Orca chat."
@@ -236,13 +222,13 @@ echo "--- usage"
 run check "$tmp/missing.md"
 check "an unreadable file exits 2" '[ "$rc" -eq 2 ]'
 CODEX_THREAD_ID=019a-cx python3 "$record" start --agent codex cup-codex "A record held from Codex." > "$tmp/stdout" 2>&1
-check "a record started from Codex is held by its Codex session" 'grep -qxF "Held by: codex 019a-cx" "$tmp/plans/cup-codex/plan.md"'
+check "a record started from Codex is held by its Codex session" 'grep -qxF "Held by: codex 019a-cx" "$missions/cup-codex/plan.md"'
 for flag in "--agent mistral" "--session claude sess-x"; do
   python3 "$record" start odd "Tea." $flag > /dev/null 2>&1; rc=$?
-  check "$flag exits 2 and creates nothing" '[ "$rc" -eq 2 ] && [ ! -e "$tmp/plans/odd" ]'
+  check "$flag exits 2 and creates nothing" '[ "$rc" -eq 2 ] && [ ! -e "$missions/odd" ]'
 done
 run start flagged "--dry-run should preview changes"
-check "a subject may start with a flag's name" '[ "$rc" -eq 0 ] && grep -qF -- "--dry-run should preview changes" "$tmp/plans/flagged/plan.md"'
+check "a subject may start with a flag's name" '[ "$rc" -eq 0 ] && grep -qF -- "--dry-run should preview changes" "$missions/flagged/plan.md"'
 run start onlyname
 check "start without a subject exits 2" '[ "$rc" -eq 2 ] && printf "%s" "$err" | grep -q "^usage:"'
 run

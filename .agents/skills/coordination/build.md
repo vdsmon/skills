@@ -1,31 +1,26 @@
 # Build
 
-"You" here is whoever holds the change, the Architect or a Driver.
+"You" here is whoever holds the change, normally a Coordinator.
 
 ## Risk path
 
 Use the highest risk. Reassess when scope changes.
 
-- **Direct.** One clear, bounded, local, reversible change one writer can verify as a whole. Skip the plan. Edit inline only if the edit and focused tests are quick together. Otherwise brief one Worker. Before pushing logic, scripts or hooks, use a one-sentence purpose file for the [diff review](#review-before-pushing).
-- **Planned.** [Plan](plan.md) everything else, including coupling that needs coordination, multiple Workers, new architecture, persisted state, migrations, shared contracts, paid or external effects, or a second fix in the same spot. For design choices only Victor can make, the Architect runs `/grilling` with him first.
+- **Direct.** One clear, bounded, local, reversible change one writer can verify as a whole. Skip the plan. Edit inline only if the edit and focused tests are quick together. Otherwise brief one Worker. Logic, scripts and hooks still get a [diff review](../review/SKILL.md#before-a-change-lands), with a one-sentence purpose file.
+- **Planned.** [Plan](plan.md) everything else, including coupling that needs coordination, multiple Workers, new architecture, persisted state, migrations, shared contracts, paid or external effects, or a second fix in the same spot. For design choices only Victor can make, the Coordinator who talks with him runs `/grilling` first.
 
 ## Execution
 
-- Once per change, even a small one, check before accepting it whether [anything can move up the pyramid](../../pyramid/SKILL.md). Make a move that fits the work you own and name any other. Finding none is fine.
-- Follow the target repository's guide for branches, tests and delivery.
+- **Show him early.** When only Victor can judge the result, as with a game or a look, show him the first version he can react to, before polish and review, and a few options side by side while the direction is open.
+- **Parallel vertical slices.** [Hand over](delegation.md) independent changes, one writer and child worktree per slice, as many at once as quota and your reading of their work allow. Have a Worker run the combined checks unless they are quick.
+- **Fitting tools.** When the project lacks a check or workflow the work needs, [build or adopt it](../onboarding/tools.md) unprompted.
 - For a coupled extraction or migration, consider [expand and trim](../research/expand-and-trim.md).
-- [Hand over](../delegation.md) independent changes as disjoint vertical slices in child worktrees. Have a Worker run the combined checks unless they are quick.
-- What the work leaves unneeded goes, every trace, by the [removal guide](../../prune/removal.md). Name uncertain or unrelated leftovers and leave them. When they add up, suggest `/prune`, a sweep that only Victor starts.
+- Once per change, even a small one, check before accepting it whether [anything can move up the pyramid](../pyramid/SKILL.md). Make a move that fits the work you own and name any other. Finding none is fine.
+- Follow the target repository's guide for branches, tests and delivery.
+- What the work leaves unneeded goes, every trace, by the [removal guide](../prune/removal.md). When unrelated leftovers add up, suggest `/prune`, a sweep that only Victor starts.
 
-## Review before pushing
+## Landing
 
-- **An independent reader looks for defects.** Run `crew review diff <plan-or-purpose-file> <repo> <base> <head>` on the combined committed diff, with a fresh reader from a family that wrote none of it, and [collect the answer](../review.md) when Orca wakes you.
-- **You judge what that reader cannot:** coherence, interfaces, growth and fit with the mission. Start from `git diff --stat <base> <head>`. For whatever grew most, cut it or know why it is worth keeping. Read what is decisive, such as a shared contract, a risky path or whatever a report calls surprising, and leave the rest to the reader.
-
-For a plan or a diff, weigh each blocker before fixing anything. Write one line on whether the failure was seen or derived, where else the mechanism lives and whether a fresh design would keep the fix. Fix real defects. Record each decline and its reason under `Accepted trade-offs` in the plan or purpose file. Apply [Decide](../mission.md#decide). For changes to objective, criteria or limits, include the reader's own words.
-
-**Normally one or two reads, at most three per plan or diff.** Stop when there is nothing to fix. Check fixes yourself. Get another read only if a fix changes the design or you cannot prove it with your own check. That read covers only whether the fixes worked and what they broke. If the same spot needs another repair, redesign or cut it.
-
-After the third read, verify the last fixes yourself and proceed with declines on record. Cut or redesign any part that still fails or that you cannot verify.
+Get the [diff review](../review/SKILL.md#before-a-change-lands) of the combined committed change first. Someone who owns a part lands only if the brief says so, because the Coordinator who talks with Victor first judges how the parts fit together.
 
 For a local fast-forward from another worktree, record reviewed and tested IDs separately. One authorized writer checks the target branch, clean checkout and unchanged base. If it moved, reassess and retest the combination. Run `git merge --ff-only --no-overwrite-ignore <tested-id>` and verify HEAD matches.

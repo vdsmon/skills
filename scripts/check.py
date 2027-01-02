@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the shared skill tree and the commands it gives agents."""
+"""Check the shared skill tree and the files it sends agents to."""
 import re
 import sys
 from pathlib import Path
@@ -7,7 +7,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / ".agents/skills"
 HOST_SYNTAX = re.compile(r"(?:^|\s)!`[^`]+`|^```!|\$\{?CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT)\b", re.M)
-DIRECT_SCRIPT = re.compile(r"\breview\.sh\b")
 OPT_OUT = re.compile(r"^policy:\s*\n((?:[ \t]+[^\n]*\n?)+)", re.M)
 ENTRY_LIMIT = 3500
 # Ratchets, a little above the size of the day. Raise one when the growth is worth it, lower it after a prune.
@@ -37,13 +36,13 @@ def navigation():
                 if not (skill.parent / path).is_file():
                     yield f"{doc.relative_to(ROOT)}: missing file {path}"
 
-    crew = SKILLS / "crew"
-    for entry in (ROOT / "AGENTS.md", crew / "SKILL.md", crew / "architect.md", crew / "driver.md",
-                  crew / "mission.md", crew / "delegation.md", *sorted(crew.glob("*/INDEX.md"))):
+    coordination = SKILLS / "coordination"
+    for entry in (ROOT / "AGENTS.md", SKILLS / "research/SKILL.md", coordination / "SKILL.md",
+                  *(coordination / f"{guide}.md" for guide in ("coordinator", "mission", "delegation", "build"))):
         if entry.stat().st_size > ENTRY_LIMIT:
             yield f"{entry.relative_to(ROOT)} exceeds {ENTRY_LIMIT} bytes"
     measured = {
-        "Markdown instructions": (ROOT / "AGENTS.md", *SKILLS.rglob("*.md"), *(ROOT / "bin").glob("*.md")),
+        "Markdown instructions": (ROOT / "AGENTS.md", *SKILLS.rglob("*.md")),
         "test code": (path for path in (ROOT / "tests").rglob("*") if path.suffix in (".py", ".sh")),
     }
     for kind, paths in measured.items():
@@ -72,23 +71,20 @@ def problems():
             if not policy or not re.search(r"^  allow_implicit_invocation: false[ \t]*$", policy[1], re.M):
                 yield f"{config.relative_to(ROOT)} must disable implicit invocation under policy"
 
-    for folder in (SKILLS, ROOT / "hooks", ROOT / "bin"):
-        for path in sorted(folder.rglob("*")):
-            if not path.is_file() or "__pycache__" in path.parts:
-                continue
-            try:
-                source = path.read_text()
-            except UnicodeDecodeError:
-                continue
-            for number, line in enumerate(source.splitlines(), 1):
-                if folder == SKILLS and HOST_SYNTAX.search(line):
-                    yield f"{path.relative_to(ROOT)}:{number} uses Claude-only syntax"
-                if path != ROOT / "bin/crew" and DIRECT_SCRIPT.search(line):
-                    yield f"{path.relative_to(ROOT)}:{number} names a script that the crew command runs"
+    for path in sorted(SKILLS.rglob("*")):
+        if not path.is_file() or "__pycache__" in path.parts:
+            continue
+        try:
+            source = path.read_text()
+        except UnicodeDecodeError:
+            continue
+        for number, line in enumerate(source.splitlines(), 1):
+            if HOST_SYNTAX.search(line):
+                yield f"{path.relative_to(ROOT)}:{number} uses Claude-only syntax"
 
 
 if __name__ == "__main__":
     errors = list(problems())
     if errors:
         sys.exit("\n".join(errors))
-    print("Skill layout and crew commands verified.")
+    print("Skill layout, links and script paths verified.")

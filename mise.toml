@@ -1,7 +1,7 @@
 #:schema https://mise.jdx.dev/schema/mise.json
 
 [tasks.verify]
-description = "Check skill layout, invocation policy and command references"
+description = "Check skill layout, invocation policy, links and file paths"
 run = "python3 scripts/check.py"
 
 [tasks.test]
