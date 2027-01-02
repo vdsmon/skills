@@ -31,21 +31,7 @@ def inventory(sizes, ceiling, hits):
     }
 
 
-def module_name(path, repo, packages):
-    # Use the outermost package so a package target keeps its own modules and nested packages.
-    parents = list(path.relative_to(repo).parents)
-    base = path.parent
-    for parent in reversed(parents):
-        if repo / parent in packages:
-            base = (repo / parent).parent
-            break
-    parts = list(path.relative_to(base).with_suffix("").parts)
-    if parts[-1] == "__init__":
-        parts.pop()
-    return base, ".".join(parts)
-
-
-def import_sites(tree, package):
+def import_sites(tree):
     guards = {"TYPE_CHECKING"}
     typing_modules = {"typing", "typing_extensions"}
     for node in tree.body:
@@ -72,16 +58,10 @@ def import_sites(tree, package):
     def visit(node, deferred):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                yield alias.name, "", deferred, node.lineno
+                yield 0, alias.name, "", deferred, node.lineno
         elif isinstance(node, ast.ImportFrom):
-            parts = package.split(".") if package else []
-            if node.level > len(parts):
-                return
-            prefix = parts[:len(parts) + 1 - node.level] if node.level else []
-            if node.module:
-                prefix.append(node.module)
             for alias in node.names:
-                yield ".".join(prefix), alias.name, deferred, node.lineno
+                yield node.level, node.module or "", alias.name, deferred, node.lineno
         elif isinstance(node, ast.If):
             condition = runtime_condition(node.test)
             for child in node.body:
@@ -144,26 +124,53 @@ def cyclic_groups(graph):
     return sorted(groups)
 
 
-def import_graph(modules, sites, owned, test_paths, repo, packages, starts):
-    by_name = defaultdict(list)
-    for path, (root, name) in modules.items():
-        if path.endswith(".py"):
-            by_name[name].append((root, path))
+def module_index(paths, roots):
+    # A namespace package needs no __init__.py. Relative imports stay anchored to
+    # their physical directory even when several source roots expose the same name.
+    by_path = defaultdict(set)
+    by_name = defaultdict(set)
+    for path in paths:
+        p = Path(path)
+        if p.suffix != ".py":
+            continue
+        module = p.parent if p.name == "__init__.py" else p.with_suffix("")
+        by_path[module].add(path)
+        for root in module.parents:
+            if root in roots:
+                by_name[".".join(module.relative_to(root).parts)].add(path)
+    return by_path, by_name
+
+
+def import_graph(sites, owned, test_paths, roots, starts):
+    by_path, by_name = module_index(sites, roots)
+    local_names = {name.partition(".")[0] for name in by_name}
     eager = {p: set() for p in owned}
     all_edges = {p: set() for p in owned}
     callers = defaultdict(set)
-    evidence = []
+    evidence, unresolved = [], []
     for path, imports in sites.items():
-        root = modules[path][0]
+        source = Path(path)
         edges = set()
-        for base, child, deferred, line in imports:
+        for level, base, child, deferred, line in imports:
             name = ".".join(filter(None, (base, child)))
-            candidates = by_name.get(name) or by_name.get(base, [])
-            local = [p for r, p in candidates if r == root]
-            matches = local or [p for r, p in candidates if r == repo or r / base.split(".")[0] in packages]
-            if len(matches) != 1 or matches[0] == path:
+            if level:
+                root = source.parents[level - 1] if level < len(source.parents) else None
+                matches = set()
+            else:
+                matches = by_name.get(name) or by_name.get(base, set())
+                # Standalone scripts can load siblings from their own directory.
+                root = source.parent if source.parent not in by_path else None
+            if not matches and root is not None:
+                module = root.joinpath(*base.split(".")) if base else root
+                matches = by_path.get(module / child) or by_path.get(module, set())
+            if len(matches) != 1:
+                if level or matches or name.partition(".")[0] in local_names:
+                    unresolved.append({"file": path, "line": line, "name": "." * level + name,
+                                       "candidates": sorted(matches)})
                 continue
-            dest = matches[0]
+            dest, = matches
+            if dest == path:
+                continue
             callers[dest].add(path)
             if path in owned and dest in owned:
                 all_edges[path].add(dest)
@@ -178,7 +185,8 @@ def import_graph(modules, sites, owned, test_paths, repo, packages, starts):
         if any((all_edges[p] - eager[p]) & members for p in group):
             deferred_groups.append(group)
 
-    return {"top_level_cycles": cyclic_groups(eager), "deferred_cycles": deferred_groups, "imports": evidence,
+    return {"top_level_cycles": cyclic_groups(eager), "deferred_cycles": deferred_groups,
+            "imports": evidence, "unresolved_imports": unresolved,
             "entrypoint_reachability": entrypoint_reachability(owned, all_edges, callers, test_paths, starts)}
 
 
@@ -228,7 +236,7 @@ def python_hits(tree, path, text, hits):
                         {"file": path, "line": token.start[0], "kind": kind})
 
 
-def analyze_python(path, text, package, in_target, hits):
+def analyze_python(path, text, in_target, hits):
     try:
         tree = ast.parse(text, filename=path)
     except (SyntaxError, ValueError) as error:
@@ -242,7 +250,7 @@ def analyze_python(path, text, package, in_target, hits):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 if not node.name.startswith("_") and node.name != "main":
                     definitions.append({"file": path, "line": node.lineno, "symbol": node.name})
-    return list(import_sites(tree, package)), definitions
+    return list(import_sites(tree)), definitions
 
 
 @cache
@@ -280,7 +288,7 @@ def strict_ty(config, paths):
 class PythonChecks:
     def __init__(self, repo):
         self.repo = repo
-        self.modules = {}
+        self.roots = {Path(".")}
         self.sites = {}
         self.definitions = []
         self.counts = Counter()
@@ -301,15 +309,12 @@ class PythonChecks:
         words = WORDS.findall(text)
         self.counts.update(words)
         self.mentions.update(set(words) - {path.stem})
-        for parent in path.parents:
-            if not parent.is_relative_to(self.repo):
-                break
-            if (parent / "__init__.py").is_file() or parent.name.endswith("_lib"):
+        for parent in Path(rel).parents:
+            if parent.name == "src":
+                self.roots.add(parent)
+            if (self.repo / parent / "__init__.py").is_file():
                 self.packages.add(parent)
-        root, name = module_name(path, self.repo, self.packages)
-        self.modules[rel] = (root, name)
-        package = name if path.name == "__init__.py" else name.rpartition(".")[0]
-        self.sites[rel], public = analyze_python(rel, text, package, in_target, self.hits)
+        self.sites[rel], public = analyze_python(rel, text, in_target, self.hits)
         self.definitions.extend(public)
         return text
 
@@ -320,6 +325,9 @@ class PythonChecks:
             raise ValueError(f"expected Python entrypoints within the scanned target: {sorted(missing)}")
         if not owned:
             return None
+        if target.is_dir() and target.relative_to(self.repo) not in self.packages:
+            self.roots.add(target.relative_to(self.repo))
+        self.roots.update(p.parent for p in self.packages if p.parent not in self.packages)
         paths = {p: self.sizes[p] for p in owned if p.endswith(".py")}
         tools = {p: self.sizes[p] for p in owned - paths.keys()}
         basenames = defaultdict(list)
@@ -345,10 +353,10 @@ class PythonChecks:
             "modules": inventory(paths, ceiling, self.hits),
             "tools": inventory(tools, ceiling, self.hits),
             "tool_paths": sorted(tools),
-            "packages": sorted(p.relative_to(self.repo).as_posix() for p in self.packages
-                               if p.is_relative_to(target)),
+            "packages": sorted(p.as_posix() for p in self.packages if (self.repo / p).is_relative_to(target)),
+            "source_roots": sorted(p.as_posix() for p in self.roots),
             "entrypoints": sorted(starts),
-            **import_graph(self.modules, self.sites, owned, tests, self.repo, self.packages, starts),
+            **import_graph(self.sites, owned, tests, self.roots, starts),
             "duplicate_basenames": {k: v for k, v in basenames.items() if len(v) > 1},
             "twin_stems": {k: v for k, v in stems.items() if len({Path(p).stem for p in v}) > 1},
             "unused_public_symbol_candidates": [d for d in self.definitions if self.counts[d["symbol"]] == 1],

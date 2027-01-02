@@ -28,7 +28,7 @@ def files(root, repo, excludes):
     def allowed(path):
         name = path.relative_to(repo).as_posix()
         return (path.name not in SKIP and not path.is_symlink()
-                and not any(fnmatch.fnmatchcase(name, pat) for pat in excludes))
+                and not any(fnmatch.fnmatchcase(name if '/' in pat else path.name, pat) for pat in excludes))
 
     found = set()
     if any(not allowed(p) for p in (root, *root.parents) if p.is_relative_to(repo) and p != repo):
@@ -154,7 +154,7 @@ def scan(repo, target, tests, extras, excludes, prefixes, legacy, ceiling, start
     prefixes = sorted(set(prefixes) | {k.split("_", 1)[0] + "_" for k in declared if "_" in k})
     children = defaultdict(list)
     subdirs = set()
-    for p in sorted(target_files):
+    for p in sorted(target_files - {target}):
         children[p.parent].append(p)
         subdirs.update(p.parents[1:])
     if python.sizes and config not in inputs and config.is_file() and files(config, repo, excludes):
@@ -200,6 +200,10 @@ def python_summary(lines, report, ceiling):
         lines.extend(["", f"Strict ty override membership {len(ty['covered'])}/{ty['total']} modules "
                       f"({ty['percent']}% with an error rule)."])
     lines.extend(["", f"- {len(report['imports'])} resolved import sites within the target"])
+    if gaps := report["unresolved_imports"]:
+        lines.append(f"- {len(gaps)} unresolved or ambiguous local imports. Reachability may be incomplete.")
+        for hit in gaps[:10]:
+            lines.append(f"  - {hit['file']}:{hit['line']} — {hit['name']}")
     for key in ("top_level_cycles", "deferred_cycles"):
         for group in report[key]:
             lines.append(f"- {key.replace('_', ' ')} group — " + ", ".join(group))
@@ -252,7 +256,7 @@ def main():
     parser.add_argument("--entrypoint", type=Path, action="append", default=[], help="Python entry file in the target")
     parser.add_argument("--tests", type=Path)
     parser.add_argument("--extra-scan", type=Path, action="append", default=[], help="Additional caller directory")
-    parser.add_argument("--exclude", action="append", default=[], help="Repo-relative glob (directories prune a subtree)")
+    parser.add_argument("--exclude", action="append", default=[], help="Name glob at any depth, or a repo-relative glob with a slash")
     parser.add_argument("--env-prefix", action="append", default=[])
     parser.add_argument("--legacy-pattern", action="append", default=[], metavar="REGEX")
     parser.add_argument("--max-lines", type=int)

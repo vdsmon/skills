@@ -100,6 +100,42 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(report["unused_public_symbol_candidates"],
                          [{"file": "pkg/project_lib/unused.py", "symbol": "abandoned", "line": 1}])
 
+    def test_namespace_packages_preserve_cycles_reachability_and_callers(self):
+        self.write("app/main.py", "from app import db, services\nfrom app.routers import users\n")
+        self.write("app/routers/users.py", "from .. import db\n")
+        self.write("app/db.py", "from . import services\n")
+        self.write("app/services.py", "import app.db\n")
+        self.write("tests/test_db.py", "from app import db\n")
+        for explicit in (False, True):
+            if explicit:
+                self.write("app/__init__.py", "")
+                self.write("app/routers/__init__.py", "")
+            graph = self.scan("--target", ".", "--tests", "tests", "--entrypoint", "app/main.py")["python"]
+            self.assertEqual(len(graph["imports"]), 7)
+            self.assertEqual(graph["top_level_cycles"], [["app/db.py", "app/services.py"]])
+            db = next(r for r in graph["entrypoint_reachability"] if r["file"] == "app/db.py")
+            self.assertEqual(db["entrypoints"], ["app/main.py"])
+            self.assertEqual(db["test_callers"], ["tests/test_db.py"])
+            self.assertEqual(len(db["other_callers"]), 3)
+            self.assertEqual(graph["unresolved_imports"], [])
+
+    def test_a_package_target_does_not_make_siblings_top_level_modules(self):
+        self.write("pkg/typing.py", "")
+        self.write("pkg/main.py", "import typing\nfrom . import typing\n")
+        self.assertEqual([e["line"] for e in self.scan()["python"]["imports"]], [2])
+
+    def test_ambiguous_and_missing_local_imports_are_visible(self):
+        self.write("a/src/app/main.py", "from . import db\n")
+        self.write("a/src/app/db.py", "")
+        self.write("b/src/app/db.py", "")
+        self.write("test.py", "import os\nimport app.db\nfrom app import absent\nimport app.main\n")
+        graph = self.scan("--target", ".")["python"]
+        self.assertEqual([r["imports"] for r in graph["imports"]], ["a/src/app/db.py", "a/src/app/main.py"])
+        ambiguous, missing = graph["unresolved_imports"]
+        self.assertEqual(ambiguous["candidates"], ["a/src/app/db.py", "b/src/app/db.py"])
+        self.assertEqual(missing["name"], "app.absent")
+        self.assertIn("unresolved", self.markdown)
+
     def test_environment_prefixes_and_optional_legacy_matches(self):
         self.write("pkg/config/.env", "export ACME_USED=secret-value\nACME_STALE=1\n")
         self.write("pkg/defaults.env", "APP_LIMIT=20\n")
@@ -152,6 +188,16 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(report["python"]["unused_public_symbol_candidates"], [])
         self.assertEqual(report["broken_md_links"], [])
 
+    def test_bare_exclusions_prune_nested_and_explicit_inputs(self):
+        self.write("pkg/web/dist/bundle.js", "APP_OLD")
+        self.write("pkg/api/vendor/lib/README.md", "[missing](broken.md)")
+        self.write("pkg/api/src/app.ts", "APP_NEW")
+        result = self.scan("--exclude", "dist", "--exclude", "vend*", "--tests", "pkg/api/vendor/lib",
+                           "--extra-scan", "pkg/web/dist", "--env-prefix", "APP_")
+        self.assertEqual(result["file_count"], 2)
+        self.assertEqual(result["tests"] + result["callers"] + result["broken_md_links"], [])
+        self.assertEqual(result["env_drift"]["undeclared"], ["APP_NEW"])
+
     def test_entrypoints_are_explicit_and_target_can_be_a_file(self):
         self.write("pkg/steps/start.py", "raise RuntimeError('do not run')\n")
         result = self.scan()
@@ -159,6 +205,7 @@ class AuditTest(unittest.TestCase):
         self.assertNotIn("ceiling", self.markdown)
         self.assertNotIn("LOC", self.markdown)
         single = self.scan("--target", "pkg/steps/start.py", "--entrypoint", "pkg/steps/start.py")
+        self.assertFalse(single.get("single_file_dirs"))
         self.assertEqual(single["inventory"], {".py": ["pkg/steps/start.py"]})
         self.assertEqual(single["python"]["entrypoint_reachability"], [])
 
@@ -223,6 +270,9 @@ class AuditTest(unittest.TestCase):
         blocked = subprocess.run([*cmd, source], capture_output=True)
         self.assertNotEqual(blocked.returncode, 0)
         self.assertEqual(source.read_text(), "{}\n")
+        fresh = self.repo / "new.md"
+        self.assertNotEqual(subprocess.run([*cmd, fresh], capture_output=True).returncode, 0)
+        self.assertFalse(fresh.exists())
         output = self.repo / "scratch" / "audit.json"
         subprocess.run([*cmd, output], stdout=subprocess.DEVNULL, check=True)
         self.assertEqual(json.loads(output.read_text())["target"], "pkg")
