@@ -11,8 +11,9 @@ import re
 import subprocess
 import sys
 
-from models import choose, cli, model_agent
-from roles import Unusable, find_session
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "coordination/scripts"))
+from model import choose, cli, model_agent
+from role import Unusable, find_session
 
 # Each reader's tier and preferred effort.
 READERS = {"codex": ("astra", "high"), "claude": ("opus", "xhigh"), "antigravity": ("neon", "high")}
@@ -69,7 +70,7 @@ def resolve_caller(asked, folder=""):
 
 def caller():
     """The --from a send needs. Orca knows a chat without it."""
-    address = os.environ["CREW_REVIEW_ADDRESS"]
+    address = os.environ["REVIEW_ADDRESS"]
     return [] if address == "chat" else ["--from", address]
 
 
@@ -98,7 +99,7 @@ def quota_escalation(dispatch, run):
     return False
 
 
-# Exit codes crew review reads: an answer (or a started reviewer), still reading. 3 is a reviewer out of usage.
+# Exit codes review.sh reads: an answer (or a started reviewer), still reading. 3 is a reviewer out of usage.
 DONE, READING = 0, 5
 
 
@@ -131,7 +132,7 @@ def reader(family):
     return model, model_agent(model) or "", effort
 
 
-def start(family, folder, log, model, effort):
+def start(family, folder, log, model, effort, collect_command):
     spec = log.with_suffix(".md")
     receipt = log.with_suffix(".receipt")
     kind = folder.name.split("-")[0]
@@ -149,12 +150,12 @@ def start(family, folder, log, model, effort):
             "Return the full review as the body of worker_done, including all blockers and notes. "
         )
     spec.write_text(
-        brief + f"Make its subject: Review done, run crew review collect {folder}\n\n" + sys.stdin.read()
+        brief + f"Make its subject: Review done, run {collect_command}\n\n" + sys.stdin.read()
     )
     options = ["--model", model, *(["--effort", effort] if effort else [])]
     started = orca(
         "orchestration", "worker-start", "--spec-file", str(spec),
-        "--task-title", f"Crew {kind} review", "--worktree", "current",
+        "--task-title", f"Independent {kind} review", "--worktree", "current",
         "--agent", family, *options, *caller(), receipt=receipt,
     )
     print(started["dispatchId"], started["taskId"], started["runId"])
@@ -196,8 +197,8 @@ if __name__ == "__main__":
         elif command == "reader":
             print(*reader(*rest), sep="\n")
         elif command == "start":
-            family, folder, log, model, effort = rest
-            sys.exit(start(family, Path(folder), Path(log), model, effort))
+            family, folder, log, model, effort, collect_command = rest
+            sys.exit(start(family, Path(folder), Path(log), model, effort, collect_command))
         elif command == "collect":
             family, answer, dispatch, task, run = rest
             sys.exit(collect(family, Path(answer), dispatch, task, run))

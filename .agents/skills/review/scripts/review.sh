@@ -2,15 +2,14 @@
 # Ask a fresh Orca worker from a model family that wrote none of what it reads
 # for a review of a clean copy, without waiting for it.
 #
-#   crew review plan [--wrote <family>]... <plan-file> [<out-dir>]
-#   crew review grilling [--wrote <family>]... <plan-file> [<out-dir>]
-#   crew review diff [--wrote <family>]... <plan-file|purpose-file> <repo> <base> <head> [<out-dir>]
-#   crew review <method|analysis> --wrote <family> [--exclude <family>] <comparison.md> <evidence-file> [<out-dir>]
-#   crew review premortem --wrote <family> [--exclude <family>] <framing-file> [<out-dir>]
-#   crew review collect <folder>
+#   review.sh plan [--wrote <family>]... <plan-file> [<out-dir>]
+#   review.sh grilling [--wrote <family>]... <plan-file> [<out-dir>]
+#   review.sh diff [--wrote <family>]... <plan-file|purpose-file> <repo> <base> <head> [<out-dir>]
+#   review.sh <method|analysis> --wrote <family> [--exclude <family>] <comparison.md> <evidence-file> [<out-dir>]
+#   review.sh premortem --wrote <family> [--exclude <family>] <framing-file> [<out-dir>]
+#   review.sh collect <folder>
 #
-# .agents/skills/crew/review.md says who may collect a review and how to name writers, readers, models
-# and efforts.
+# ../SKILL.md says who may collect a review and how to name writers, readers, models and efforts.
 #
 # A read makes a fresh folder under <out-dir>, by default reviews/ beside its first file. Every command returns at
 # once, with what it made as the last line:
@@ -22,6 +21,7 @@ set -u
 set -o pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
+skill=$(dirname "$here")
 # The order a reviewer is picked in.
 FAMILIES="codex claude antigravity"
 PREMORTEM_FAMILIES="claude codex antigravity"
@@ -33,7 +33,7 @@ NO_PRINCIPLE='Not proposed yet.'
 wrote=""
 excluded=""
 
-fail() { echo "crew review: $*" >&2; exit 4; }
+fail() { echo "review.sh: $*" >&2; exit 4; }
 
 usage() {
   sed -n '5,10p' "$0" | sed 's/^#  *//' >&2
@@ -138,8 +138,8 @@ commit_writers() { # <repo> <fork> <head>
 }
 
 # Splits on the token instead of sed or ${//}: the principle may hold & / or \.
-build_prompt() { # <template-name> <principle-file> <folder>
-  local tpl_file="$here/$1" tpl principle
+build_prompt() { # <prompt> <principle-file> <folder>
+  local tpl_file="$skill/prompts/$1.md" tpl principle
   readable "$tpl_file" "prompt template"
   tpl=$(cat "$tpl_file") || fail "cannot read $tpl_file"
   principle=$(cat "$2") || fail "cannot read $2"
@@ -207,8 +207,8 @@ prepare_read() { # <kind> <folder> [<repo> <fork> <head>]
     cp "$previous/answer.md" "$folder/previous.md" || fail "cannot copy the last answer"
     fixes_patch "$previous" "$folder" "$@" > "$folder/fixes.patch" 2>/dev/null || rm -f "$folder/fixes.patch"
   fi
-  build_prompt "review-prompt-$template.md" "$folder/principle.md" "$folder"
-  cat "$here/review-prompt-blockers.md" >> "$folder/prompt.md" || fail "cannot append the review criteria"
+  build_prompt "$template" "$folder/principle.md" "$folder"
+  cat "$skill/prompts/blockers.md" >> "$folder/prompt.md" || fail "cannot append the review criteria"
 }
 
 # The owner decides on fixes here, often without reopening the build guide.
@@ -222,20 +222,22 @@ add_reminder() { # <folder>
   fi
   case $kind in plan | diff) ;; *) return ;; esac
   count_reads "$folder"
-  printf '\n---\n\nFrom the review script. Read %s. Before you fix anything, [weigh the findings and apply the stop rule](%s/../.agents/skills/crew/build/INDEX.md#review-before-pushing).\n' \
-    "$read_count" "$here" >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
+  printf '\n---\n\nFrom the review script. Read %s. Before you fix anything, [weigh the findings and apply the stop rule](%s/SKILL.md#weigh-the-findings).\n' \
+    "$read_count" "$skill" >> "$folder/answer.md" || fail "cannot write the reminder into $folder/answer.md"
 }
 
 # Starts the first free family in <order> on <folder>, records it in <folder>/pending, and
 # exits <started> (0 from a start, 5 from collect) with the folder; with none free, exits 3.
 start_review() { # <folder> <order> <started> [<skipped> [<why>]]
   local folder=$1 order=$2 started=$3 skipped=${4:-} why=${5:-}
-  local installed fam rest log choice model maker effort ids
+  local installed fam rest log choice model maker effort ids collect
   if [ -n "$excluded" ]; then
     printf '%s\n' "$excluded" > "$folder/excluded" || fail "cannot save excluded families"
   elif [ -f "$folder/excluded" ]; then
     excluded=$(cat "$folder/excluded") || fail "cannot read excluded families"
   fi
+  # The shell runs it as printed, here and in the subject that Orca wakes the caller with.
+  collect=$(printf '%q collect %q' "$here/review.sh" "$folder")
   installed=$(python3 -B "$here/review-worker.py" installed) || exit 4
   rest=" $order "
   for fam in $order; do
@@ -258,8 +260,8 @@ start_review() { # <folder> <order> <started> [<skipped> [<why>]]
       why="$why$fam model $model belongs to family $maker. "; continue
     fi
     log="$folder/review-$fam.log"
-    if ! ids=$(python3 -B "$here/review-worker.py" start "$fam" "$folder" "$log" "$model" "$effort" < "$folder/prompt.md" 2> "$log"); then
-      echo "crew review: $fam could not start. Log tail ($log):" >&2
+    if ! ids=$(python3 -B "$here/review-worker.py" start "$fam" "$folder" "$log" "$model" "$effort" "$collect" < "$folder/prompt.md" 2> "$log"); then
+      echo "review.sh: $fam could not start. Log tail ($log):" >&2
       tail -n 30 "$log" >&2
       exit 4
     fi
@@ -269,13 +271,13 @@ start_review() { # <folder> <order> <started> [<skipped> [<why>]]
     printf 'fam=%s\ndispatch=%s\ntask=%s\nrun=%s\norder=%s\nskipped=%s\nwhy=%s\n' \
       "$fam" "$1" "$2" "$3" "$(echo $rest)" "$skipped" "$why" > "$folder/pending" \
       || fail "cannot write $folder/pending"
-    [ -z "$skipped" ] || echo "crew review: $skipped was out of usage; $fam is reading it now." >&2
-    echo "crew review: $fam is reading it (dispatch $1). End your turn: Orca wakes you when it reports. Then run: crew review collect $folder" >&2
+    [ -z "$skipped" ] || echo "review.sh: $skipped was out of usage; $fam is reading it now." >&2
+    echo "review.sh: $fam is reading it (dispatch $1). End your turn: Orca wakes you when it reports. Then run: $collect" >&2
     printf '%s\n' "$folder"
     exit "$started"
   done
   rm -f "$folder/pending"
-  echo "crew review: no family is free to read this: ${why% }" >&2
+  echo "review.sh: no family is free to read this: ${why% }" >&2
   printf '%s\n' "$folder"
   exit 3
 }
@@ -308,18 +310,18 @@ cmd_collect() {
       printf '%s\n' "$answer"
       exit 0 ;;
     5)
-      echo "crew review: $fam is still reading (dispatch $dispatch). End your turn: Orca wakes you when it reports." >&2
+      echo "review.sh: $fam is still reading (dispatch $dispatch). End your turn: Orca wakes you when it reports." >&2
       printf '%s\n' "$folder"
       exit 5 ;;
     3)
-      echo "crew review: $fam refused for usage. Log tail ($log):" >&2
+      echo "review.sh: $fam refused for usage. Log tail ($log):" >&2
       tail -n 3 "$log" >&2
       start_review "$folder" "$order" 5 "${skipped:+$skipped and }$fam" "$why$fam is out of usage. " ;;
     *)
       # The report may still be in Orca when reading it failed, so the review stays open.
-      echo "crew review: $fam failed (exit $rc), with no answer. Log tail ($log):" >&2
+      echo "review.sh: $fam failed (exit $rc), with no answer. Log tail ($log):" >&2
       tail -n 30 "$log" >&2
-      echo "crew review: collect again once it can be read, or remove $folder/pending to give this review up." >&2
+      echo "review.sh: collect again once it can be read, or remove $folder/pending to give this review up." >&2
       exit 4 ;;
   esac
 }
@@ -339,7 +341,7 @@ cmd_plan_file() { # <plan|grilling> <name-in-folder> <plan-file> [<out-dir>]
   if [ "$kind" = plan ]; then
     prepare_read plan "$folder"
   else
-    build_prompt review-prompt-grilling.md "$folder/principle.md" "$folder"
+    build_prompt grilling "$folder/principle.md" "$folder"
   fi
   start_review "$folder" "$FAMILIES" 0
 }
@@ -353,7 +355,7 @@ cmd_lab() {
   local folder
   folder=$(new_folder "${3:-$(dirname "$1")/reviews}" "$cmd") || exit 4
   { cp "$1" "$folder/comparison.md" && cp "$2" "$folder/evidence" &&
-    cp "$here/review-prompt-$cmd.md" "$folder/prompt.md" &&
+    cp "$skill/prompts/$cmd.md" "$folder/prompt.md" &&
     printf '%s\n' "$wrote" > "$folder/wrote"; } || fail "cannot copy into $folder"
   start_review "$folder" "$FAMILIES" 0
 }
@@ -365,7 +367,7 @@ cmd_premortem() {
   [ -s "$1" ] || fail "the framing is empty: $1"
   local folder
   folder=$(new_folder "${2:-$(dirname "$1")/reviews}" premortem) || exit 4
-  { cp "$1" "$folder/framing.md" && cp "$here/review-prompt-premortem.md" "$folder/prompt.md" &&
+  { cp "$1" "$folder/framing.md" && cp "$skill/prompts/premortem.md" "$folder/prompt.md" &&
     printf '%s\n' "$wrote" > "$folder/wrote"; } || fail "cannot copy into $folder"
   start_review "$folder" "$PREMORTEM_FAMILIES" 0
 }
@@ -444,7 +446,7 @@ case $cmd in
 esac
 # Settled before the command touches anything, so another session cannot stop a reviewer.
 caller=$(python3 -B "$here/review-worker.py" caller "$asked_as" "$folder") || exit 4
-export CREW_REVIEW_ADDRESS=${caller##*$'\n'}
+export REVIEW_ADDRESS=${caller##*$'\n'}
 
 case $cmd in
   plan) cmd_plan_file plan plan.md "$@" ;;
